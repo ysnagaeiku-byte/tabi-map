@@ -600,8 +600,12 @@
   #festTiltBox input{position:absolute;left:50%;top:50%;width:100px;height:28px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--accent-btn);cursor:pointer;}
   body:has(#routeSheet.open:not(.collapsed)) #festTiltBox{display:none !important;}
   /* 本祭支援ツール：使わない機能・ボタンを出さない（機能を絞って分かりやすく） */
-  html.fest #tmLP,html.fest #tmHighway,html.fest #tmSapa,html.fest #tmFestOsm,html.fest #settleBtn,html.fest #advSec,html.fest #verTrack{display:none !important;}
+  html.fest #tmLP,html.fest #tmHighway,html.fest #tmSapa,html.fest #tmFestOsm,html.fest #settleBtn,html.fest #advSec,html.fest #verRail{display:none !important;}
   html.fest .ver-switch #verTest{flex:2;}
+  /* 鉄道マップ：車の機能（交通情報・SA/PA・タクシー・追跡・割り勘・燃料/高速の設定・航空写真）と天気予報を出さない */
+  html.rail #tmTraffic,html.rail #tmHighway,html.rail #tmSapa,html.rail #tmWeather,html.rail #tmTaxi,html.rail #trackFab,html.rail #settleBtn,
+  html.rail #baseSeg button[data-b="sat"],html.rail #prefSeg,html.rail #orsHint,html.rail #costDetails,html.rail #routeLegend,html.rail #navStartBtn,
+  html.rail #splitRow,html.rail #optBtn,html.rail #segExport,html.rail #saveRouteBtn,html.rail .tm-sec.rail-hide{display:none !important;}
   html.fest #festRotBtn{bottom:calc(289px + env(safe-area-inset-bottom));}
   html.fest body:has(#routeSheet.open:not(.collapsed)) #festRotBtn{bottom:calc(46dvh + 207px);}
   #layerPanel,#settlePanel{display:none;position:fixed;right:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:1090;width:min(320px,88vw);max-height:56vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);padding:12px 14px;}
@@ -1888,7 +1892,7 @@
 
 <div class="overlay" id="overlay"><div class="modal">
   <div class="modal-h"><b>設定</b><button id="setClose">✕</button></div>
-  <div class="set-sec"><div class="set-label">バージョン切替</div><div class="ver-switch"><a href="index-google.html" id="verGoogle" class="on">Google版</a><a href="index-senshu.html" id="verTest">本祭支援ツール</a><a href="track.html" id="verTrack">研究版</a></div></div>
+  <div class="set-sec"><div class="set-label">バージョン切替</div><div class="ver-switch"><a href="index-google.html" id="verGoogle" class="on">Google版</a><a href="index-senshu.html" id="verTest">本祭支援ツール</a><a href="index-rail.html" id="verRail">鉄道マップ</a></div></div>
   <div class="set-sec" id="advSec"><div class="set-label">高度な検索</div><button class="adv-toggle" id="advSearchBtn">高度な検索を有効化</button><div class="set-help">オンにすると、ピンをタップした時に<b>営業時間・電話・ウェブサイト・写真</b>などの詳細情報を自動取得します（Google Placesの課金項目 Atmosphere/Contact Data が増えます）。<b>オフ（既定）</b>では基本情報のみ表示し、必要な時だけポップアップの<b>「＋詳細を取得」</b>ボタンで取得します。</div></div>
   <div class="set-sec"><div class="set-label">Google Maps APIキー</div><input id="gmapInput" placeholder="Google Maps APIキー" autocomplete="off" /><div class="set-help">この版は地図表示・渋滞ETAにGoogleを使用（課金あり）。「Maps JavaScript API」＋「Directions API」＋<b>「Routes API」</b>（区間ごとの実渋滞表示に必須）を有効化し<b>HTTPリファラー制限</b>を設定。キーは端末内のみ保存。</div><button class="set-save" id="gmapSave">保存して再読込</button><div class="set-msg" id="gmapMsg"></div></div>
   <div class="set-sec" id="festSetSec" style="display:none;"><div class="set-label">本祭支援ツール：3D</div><input id="festMapIdInput" placeholder="Map ID（Google Cloud の地図管理で作成）" autocomplete="off" /><button class="set-save" id="festMapIdSave">保存して再読込</button><div class="set-msg" id="festMapIdMsg"></div><div class="set-help">Google Cloud の<b>地図管理</b>で「JavaScript・<b>ベクター</b>」のMap IDを作成し（<b>傾斜</b>と<b>回転</b>を有効化）ここに貼ると、3Dで建物が立体表示されます。Map IDは秘密情報ではありません。<b>ベクター地図では配色がCloud側のスタイルに従う</b>ため、当方の建物・道路強調スタイルは <a href="fest-map-style.json" target="_blank" rel="noopener">ライト用</a>／<a href="fest-map-style-dark.json" target="_blank" rel="noopener">ダーク用</a> のJSON（Cloud用の新形式）を、スタイル作成画面の「JSON」タブの中身と丸ごと置き換えて保存し、Map IDに紐付けると再現できます（テーマ切替で自動的に使い分け）。</div></div>
@@ -1981,6 +1985,20 @@ if(FEST){   // 同じオリジンでも保存キーを分ける（APIキーと�
   const vg=document.getElementById('verGoogle'),vt=document.getElementById('verTest');
   if(vg)vg.classList.remove('on');if(vt)vt.classList.add('on');
 }
+const RAIL=!FEST&&/[?&]m=rail(?:&|$)/.test(location.search);   // 鉄道マップ（JR線の経路・運賃計算。Google版を土台に車の機能を外す）
+if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴・お気に入りは共用）
+  try{
+    const raw=window.localStorage, SHARE=['tabi_gmap_key','tabi_mapbox_key','tabi_theme','tabi_search_hist','tabi_favs','tabi_advsearch'];
+    const mk=k=>(typeof k==='string'&&k.indexOf('tabi_')===0&&SHARE.indexOf(k)<0)?('rail_'+k):k;
+    const shim={getItem:k=>raw.getItem(mk(k)),setItem:(k,v)=>raw.setItem(mk(k),v),removeItem:k=>raw.removeItem(mk(k)),
+      clear:()=>raw.clear(),key:i=>raw.key(i),get length(){return raw.length;}};
+    Object.defineProperty(window,'localStorage',{configurable:true,get:()=>shim});
+  }catch(e){console.warn('rail storage',e);}
+  document.title='たびマップ 鉄道マップ';
+  document.documentElement.classList.add('rail');
+  const vg=document.getElementById('verGoogle'),vr=document.getElementById('verRail');
+  if(vg)vg.classList.remove('on');if(vr)vr.classList.add('on');
+}
 // dev: ローカル検証用のキー引継ぎ（localhost限定）。#k={g,m} をlocalStorageへ取り込みURLから即除去。本番ドメインでは動作しない
 if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.hash.indexOf('#k=')===0){
   try{const _o=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(_o.g)localStorage.setItem('tabi_gmap_key',_o.g);if(_o.m)localStorage.setItem('tabi_mapbox_key',_o.m);}catch(e){}
@@ -1999,6 +2017,7 @@ const CATS={
 const cssvar=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const catColor=k=>cssvar(CATS[k]?CATS[k].cv:'--muted')||'#888';
 const TAB_ORDER=FEST?['custom','iso','route']   // 試験用（学園祭）では「温泉郷」は使わないので出さない
+  :RAIL?['custom','iso','route']   // 鉄道マップ：観光特集は出さない
   :['tour','custom','iso','route']; // 温泉郷・温泉/銭湯・駐車場・SA/PA などはカスタムタブの中で切り替える
 const TAB_META={onsengo:{label:'温泉郷',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'到達圏',emoji:'',cv:'--accent'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
 // 均一料金区間（普通車ベース・ETC概算／車種はVEH係数で按分）— 距離別ではなく定額の有料区間
@@ -2025,6 +2044,7 @@ function travelText(html){
 }
 function flatRoad(html){const t=travelText(html);for(const f of FLAT_ROADS){if(f.re.test(t))return f;}return null;}
 const CUSTOM_OPTIONS=FEST?['onsen','parking','fuel']   // 本祭支援ツールでは宿泊・SA/PA・道の駅・コンビニ・飲食店は出さない
+  :RAIL?['onsen','hotel','conveni','food']   // 鉄道マップ：駐車場・SA/PA・道の駅・ガソリンスタンドは出さない
   :['onsen','parking','sapa','michinoeki','conveni','fuel'];   // 宿泊施設・飲食店は出さない
 const ONSEN_GO=[
   {name:'登別温泉',lat:42.49,lng:141.15,area:'北海道',note:'温泉のデパート',s:5,tax:311074},
@@ -2339,7 +2359,7 @@ function refreshLineLayers(){applyMapStyles();Object.keys(lineLayers).forEach(k=
 function buildLineToggles(){
   const wrap=document.createElement('div');wrap.style.cssText='width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;';
   wrap.innerHTML='<div style="width:100%;font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:-2px;">路線・道路の強調</div>';
-  (FEST?['highway','rail']:['highway','rail','ferry']).forEach(key=>{const d=LINE_DEFS[key],L=lineLayers[key],on=!!L,loading=!!(L&&L.loading);const b=document.createElement('button');b.className='chk';b.type='button';b.style.cssText='cursor:pointer;'+(on?'background:var(--accent-weak);border-color:var(--accent);':'');b.innerHTML=`<span class="dot" style="background:${d.swatch};${d.ring?'box-shadow:inset 0 0 0 1px #fff;':''}"></span>${statusTrim(d.label)}${loading?' <small style="color:var(--muted);font-weight:700;">取得中…</small>':''}`;b.onclick=()=>{toggleLineLayer(key);};wrap.appendChild(b);});
+  (FEST?['highway','rail']:RAIL?['ferry']:['highway','rail','ferry']).forEach(key=>{const d=LINE_DEFS[key],L=lineLayers[key],on=!!L,loading=!!(L&&L.loading);const b=document.createElement('button');b.className='chk';b.type='button';b.style.cssText='cursor:pointer;'+(on?'background:var(--accent-weak);border-color:var(--accent);':'');b.innerHTML=`<span class="dot" style="background:${d.swatch};${d.ring?'box-shadow:inset 0 0 0 1px #fff;':''}"></span>${statusTrim(d.label)}${loading?' <small style="color:var(--muted);font-weight:700;">取得中…</small>':''}`;b.onclick=()=>{toggleLineLayer(key);};wrap.appendChild(b);});
   customPanel.appendChild(wrap);
 }
 let tempPin=null; // 検索時の「仮ピン」（地図に残さない／ポップアップを閉じると消える）
@@ -2424,14 +2444,15 @@ window.initGMap=function(){
   map.addListener('dragstart',()=>{if(liveWatchId!=null&&liveFollow){liveFollow=false;liveFabUi();}}); // 地図ドラッグで追従解除（追跡は継続）
   applyTheme(localStorage.getItem('tabi_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
   buildTabs(); updateGasNote();
-  google.maps.event.addListenerOnce(map,'idle',()=>{restoreState();if(!activeTab)setPlain();   // 地図の準備ができる前にタブを開いていたら、そのまま残す
-    if(FEST)festInit();else{showStatus('検索、または下のチップで観光特集・ルートなどを表示',false);hideStatusLater();try{awakeInit();}catch(e){console.warn('awake',e);}}   // 表示している間はスリープさせない（既定ON）
+  google.maps.event.addListenerOnce(map,'idle',()=>{(RAIL&&window.railReady?window.railReady:Promise.resolve()).catch(e=>console.warn('rail',e)).then(()=>{restoreState();if(!activeTab)setPlain();   // 地図の準備ができる前にタブを開いていたら、そのまま残す
+    if(FEST)festInit();else{showStatus(RAIL?'駅名・路線名で検索、またはルートタブで駅を追加':'検索、または下のチップで観光特集・ルートなどを表示',false);hideStatusLater();try{awakeInit();}catch(e){console.warn('awake',e);}}   // 表示している間はスリープさせない（既定ON）
     // 防災トグルの復元（地図準備後）。津波情報・地震情報・緊急地震速報は既定で受信する（メニューで止めた端末は止めたまま）
     if(localStorage.getItem(TSU_KEY)!=='0')setTsunami(true,true);
     if(localStorage.getItem(QK_KEY)!=='0')setQuake(true,true);
-    if(!FEST&&localStorage.getItem(WXM_KEY)!=='0')toggleWeatherMode(true);   // ドライブ版は天気予報（都道府県を押すと天気）も既定でON
+    if(!FEST&&!RAIL&&localStorage.getItem(WXM_KEY)!=='0')toggleWeatherMode(true);   // ドライブ版は天気予報（都道府県を押すと天気）も既定でON
     if(!FEST){baseBarInit();prefLineInit();}                                  // 地図の種類（標準・白地図・航空）と、都道府県の境界の極細線
-  });
+    if(RAIL&&window.railBoot)window.railBoot();                               // 鉄道マップ：路線の表示・都道府県タップ
+  });});
 };
 // キー取得：端末localStorage（個別上書き）→ 配信時注入の共有キー の順。未置換プレースホルダ(__xxx__)は無視。
 function cfgKey(name){
@@ -5126,6 +5147,7 @@ async function suggestRests(){
   const sec=document.getElementById('restSec'),box=document.getElementById('restBox');
   clearArr(restMarkers);lastRests=[];
   if(FEST){restMin=0;sec.style.display='none';renderItinerary();return;}   // 本祭支援ツール：休憩は扱わない
+  if(RAIL){sec.style.display='none';renderItinerary();return;}   // 鉄道マップ：休憩の提案はしない（経由地の滞在時間は編集できる）
   if(!placesSvc||!lastRouteTimeline||!lastRouteTimeline.length){sec.style.display='none';renderItinerary();return;}
   sec.style.display='block';
   // 「休憩なし」：休憩を提案せず、休憩時間も計算（到着時刻・費用）に含めない
@@ -5705,7 +5727,7 @@ function renderItinerary(){
     if(sIdx!==curSeg){                              // 区間が変わったら色帯グループを開き直す
       if(curSeg!==-1)html+='</div></div>';
       curSeg=sIdx;const sp=segPrefAt(segStart[sIdx]);
-      html+=`<div class="itin-seg"><button class="seg-rail ${sp==='avoid'?'avoid':'fast'}" data-si="${segStart[sIdx]}" title="この区間を高速/下道で切替（橙=高速・緑=下道）"></button><div class="seg-rows">`;
+      html+=`<div class="itin-seg"><button class="seg-rail ${sp==='avoid'?'avoid':'fast'}" data-si="${segStart[sIdx]}" title="${RAIL?'この区間を新幹線・特急利用／在来線（普通列車）のみで切替（橙=新幹線・特急・緑=在来線のみ）':'この区間を高速/下道で切替（橙=高速・緑=下道）'}"></button><div class="seg-rows">`;
     }
     const arrSec=nd.t+restAccum;
     if(nd.kind==='point'){
@@ -5733,7 +5755,7 @@ function renderItinerary(){
       const fac=sapaItinHtml(nd.data);
       html+=`<div class="sch-row rest${fac?' hasfac':''}"><div class="sch-rest-main"><span class="sch-t">着${fmtClockAdd(dep,arrSec)}<small>発<input type="time" class="restdep-in" data-i="${nd.idx}" value="${fmtClockAdd(dep,depSec)}" title="出発時刻を編集"></small></span><span class="sch-ic">休</span><span class="sch-label">${escapeHtml(nd.label)}<small> ${escapeHtml(nd.sub||'')}</small></span><span class="sch-stay">休憩<input type="number" min="0" max="600" class="stay-in" data-i="${nd.idx}" value="${lastRests[nd.idx].stay||0}">分</span><button class="rest-del" data-i="${nd.idx}" title="この休憩を削除（削除しても以降の休憩間隔は変わりません）">✕</button></div>${fac}</div>`;
     }else{
-      const ic='▸',tag=nd.kind==='in'?'入口/料金所':(nd.kind==='out'?'出口/料金所':'JCT');
+      const ic='▸',tag=nd.kind==='in'?'入口/料金所':(nd.kind==='out'?'出口/料金所':nd.kind==='xfer'?'乗換':nd.kind==='pass'?'通過':'JCT');
       const road=nd.label||'',icn=nd.ic||'';
       const cleanRoad=(/(自動車道|高速道路|有料道路|バイパス|スカイライン|道路|高速)$/.test(road)&&road.length<=16&&road!==icn)?road:''; // 冗長な案内文は括弧に入れない
       const evLabel=icn?(cleanRoad?`<b>${escapeHtml(icn)}</b>（${escapeHtml(cleanRoad)}）`:`<b>${escapeHtml(icn)}</b>`):escapeHtml(cleanRoad||road);
@@ -5741,10 +5763,11 @@ function renderItinerary(){
     }
   });
   if(curSeg!==-1)html+='</div></div>';             // 最後の区間グループを閉じる
-  html+=`<div class="itin-note"><b>左の色帯をタップ</b>で区間ごとに高速/下道を切替（<span style="color:#f76707;font-weight:800;">橙＝高速優先</span>・<span style="color:#2f9e44;font-weight:800;">緑＝下道優先</span>${multiSeg?'。区間＝出発／目的地／帰宅で区切り':'。目的地を追加すると区間が増えます'}）。<br>休憩ルール：経由地・目的地の<b>前後30分以内</b>に重なる休憩は立寄り時に休憩したものとして<b>省略</b>します（経由地直後でも次の地点まで1時間以上なら残す）。${lastRestSkipped>0?`今回 ${lastRestSkipped}件 を省略しました。`:''}</div>`;
+  if(RAIL)html+=`<div class="itin-note"><b>左の色帯をタップ</b>で区間ごとに<span style="color:#f76707;font-weight:800;">橙＝新幹線・特急を使う</span>／<span style="color:#2f9e44;font-weight:800;">緑＝在来線（普通列車）のみ</span>を切替。経由地の発時刻を編集すると滞在時間になります。所要時間は営業キロからの<b>目安</b>（時刻表ではありません）。</div>`;
+  else html+=`<div class="itin-note"><b>左の色帯をタップ</b>で区間ごとに高速/下道を切替（<span style="color:#f76707;font-weight:800;">橙＝高速優先</span>・<span style="color:#2f9e44;font-weight:800;">緑＝下道優先</span>${multiSeg?'。区間＝出発／目的地／帰宅で区切り':'。目的地を追加すると区間が増えます'}）。<br>休憩ルール：経由地・目的地の<b>前後30分以内</b>に重なる休憩は立寄り時に休憩したものとして<b>省略</b>します（経由地直後でも次の地点まで1時間以上なら残す）。${lastRestSkipped>0?`今回 ${lastRestSkipped}件 を省略しました。`:''}</div>`;
   box.innerHTML=html;sec.style.display='block';
   // 区間の色帯タップ→その区間の高速/下道を切替→再計算
-  box.querySelectorAll('.seg-rail').forEach(b=>b.onclick=()=>{const si=+b.dataset.si;if(!points[si])return;const nv=(segPrefAt(si)==='avoid')?'fast':'avoid';points[si].segPref=nv;showStatus('この区間を'+(nv==='avoid'?'下道優先':'高速優先')+'で再計算中…',true);computeRoute();});
+  box.querySelectorAll('.seg-rail').forEach(b=>b.onclick=()=>{const si=+b.dataset.si;if(!points[si])return;const nv=(segPrefAt(si)==='avoid')?'fast':'avoid';points[si].segPref=nv;showStatus('この区間を'+(RAIL?(nv==='avoid'?'在来線のみ':'新幹線・特急利用'):(nv==='avoid'?'下道優先':'高速優先'))+'で再計算中…',true);computeRoute();});
   // 出発時刻(HH:MM) → 到着との差を実効滞在秒(depOv)として保存。直接指定は5分切り上げより最優先
   const depToOv=(arrSec,v)=>{
     if(arrSec==null||!/^\d{1,2}:\d{2}$/.test(v))return null;
@@ -5964,7 +5987,7 @@ function exportSchedule(){
     +'<tr><td class="k">1人当たり予算（'+splitN+'人）</td><td class="sum" id="budgetPer">'+yen(Math.ceil(travelCost/splitN))+'/人</td></tr></table>';
   // ドライブ版の予算表：車にかかる費用（燃料またはレンタカー・有料道路・保険）とキロ程だけ。合計は .cst を足す（保険は空欄なら記入できる）
   const bc=(k,v,sub)=>'<div class="bc"><span class="k">'+k+'</span>'+v+(sub?'<span class="cost-sub">'+sub+'</span>':'')+'</div>';
-  const costT='<div class="bg-h">BUDGET</div><div class="bgrid">'
+  const costT=(RAIL&&window.railBudgetHtml)?window.railBudgetHtml(bc,yen,splitN):'<div class="bg-h">BUDGET</div><div class="bgrid">'
     +bc('キロ程','<span class="bv km">'+lastDistanceKm.toFixed(1)+' km</span>')
     +(timesOn?bc('レンタカー予算','<span class="bv cst">'+yen(rental)+'</span>',TIMES_RANK_LBL[timesRank]+'・'+(timesNight?'ナイトパック':(timesHours+'時間')))
              :bc('燃料予算','<span class="bv cst">'+yen(gas)+'</span>',(price||'-')+'円/L・'+(eff||'-')+'km/L（'+liters.toFixed(1)+'L）'))
@@ -9147,5 +9170,6 @@ function taxiToggleEnabled(){
   }
 })();
 </script>
+<script>if(RAIL)document.write('<script src="rail-fare.js?v=1"><\/script><script src="rail-mode.js?v=1"><\/script>');</script>
 </body>
 </html>
