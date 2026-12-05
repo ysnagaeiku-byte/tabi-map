@@ -29,7 +29,7 @@ function nearestStation(lat,lng,maxKm){let bi=-1,bd=Infinity;const c=Math.cos(la
 
 /* ---------- 経路探索 ---------- */
 // 速度（営業キロ/時）の目安。新幹線の営業キロは在来線と同じ（実キロより長い）ため、営業キロ基準の速度で見積もる
-function lineSpeed(li){const l=G.l[li],n=l[0];
+function lineSpeed(li){const l=G.l[li],n=l[0];if(l[2]===3)return 11;
   if(l[2]===2){if(/東海道|山陽/.test(n))return 215;if(/東北/.test(n))return 195;if(/九州|北海道/.test(n))return 175;return 170;}
   if(l[2]===1)return 38;return 52;}
 // 特急の表定速度（目安・km/h）。表にない路線は75km/h
@@ -42,30 +42,51 @@ const EXP_LINES=new Set(['東海道本線','中央本線','篠ノ井線','常磐
 function isExpLine(li){const L=G.l[li];return L[2]!==2&&EXP_LINES.has(L[0]);}
 // 特急の走らない区間（同じ路線名でも）：函館本線の長万部〜小樽（山線）、大沼〜森（砂原支線）
 const NO_EXP_ST=new Set(['黒松内','熱郛','目名','蘭越','昆布','ニセコ','比羅夫','倶知安','小沢','銀山','然別','仁木','余市','蘭島','塩谷','鹿部','渡島沼尻','渡島砂原','掛澗','尾白内','東森']);
-function isExpEdge(li,a,b){return isExpLine(li)&&!(G.l[li][0]==='函館本線'&&(NO_EXP_ST.has(G.s[a][0])||NO_EXP_ST.has(G.s[b][0])));}
+// 特急が走る区間（路線の一部だけ走るもの）
+const EXP_SECT={'東海道本線C':[['静岡','富士'],['名古屋','米原']],'山陰本線':[['京都','益田']],'鹿児島本線':[['門司港','熊本']],
+  '奥羽本線':[['福島','新庄'],['大曲','青森']],'信越本線':[['直江津','新潟'],['篠ノ井','長野']],'上越線':[['高崎','渋川']],'紀勢本線C':[['多気','新宮']],
+  '長崎本線':[['鳥栖','江北']],'根室本線':[['新得','釧路']],'宇野線':[['岡山','茶屋町']],'因美線':[['鳥取','智頭']]};
+const sectCache={};
+function sectOf(li){if(li in sectCache)return sectCache[li];const L=G.l[li],R=EXP_SECT[L[0]+L[1]]||EXP_SECT[L[0]];if(!R)return sectCache[li]=null;
+  const pos=n=>L[3].findIndex(i=>G.s[i][0]===n);sectCache[li]=R.map(([x,y])=>{const p=pos(x),q=pos(y);return p<0||q<0?null:[Math.min(p,q),Math.max(p,q)];}).filter(Boolean);return sectCache[li];}
+function isExpEdge(li,a,b){if(!isExpLine(li))return false;if(G.l[li][0]==='函館本線'&&(NO_EXP_ST.has(G.s[a][0])||NO_EXP_ST.has(G.s[b][0])))return false;
+  const R=sectOf(li);if(!R)return true;const pm=R.pm||(R.pm=new Map(G.l[li][3].map((x,i)=>[x,i])));const pa=pm.get(a),pb=pm.get(b);return R.some(([x,y])=>pa>=x&&pa<=y&&pb>=x&&pb<=y);}
 // 停車する列車が少ない新幹線駅：ここでの乗換は待ち時間を多めに見る
 const RARE_XFER=new Set(['新倉敷','新尾道','東広島','新岩国','厚狭','三河安城','岐阜羽島','新富士','掛川','相生','新下関','安中榛名','本庄早稲田','上毛高原','燕三条','浦佐','白石蔵王','くりこま高原','水沢江刺','新花巻','いわて沼宮内','二戸','七戸十和田','奥津軽いまべつ','木古内','飯山','糸魚川','黒部宇奈月温泉','新高岡','芦原温泉','越前たけふ','新大牟田','新玉名','新水俣','出水','川内','筑後船小屋','新鳥栖','嬉野温泉','新大村']);
-/* mode: 'time'（速さ優先・新幹線を使う） / 'km'（営業キロ最短） / 'local'（新幹線を使わない） */
+/* mode: 'time'（速さ優先） / 'km'（営業キロ最短） / 'local'（新幹線・特急を使わない）
+   opt: noShk 新幹線を使わない / noExp 特急の速さを使わない / ferry 航路を使う / xfer 乗換の重み（分） / shkBias 新幹線の重み倍率 / convPen 特急の走らない在来線の重み倍率 */
 function route(fromI,toI,opt){
   opt=opt||{};const mode=opt.mode||'time';const N=G.s.length;
+  const noShk=opt.noShk||mode==='local',noExp=opt.noExp||mode==='local',XF=opt.xfer!=null?opt.xfer:XFER_MIN,sb=opt.shkBias||1,cp=opt.convPen||1;
   // 状態=(駅,路線)。路線の乗換に乗換時間を加える
-  const key=(s,li)=>s*512+(li+1);const dist=new Map(),prev=new Map();const pq=[];
+  const key=(s,li)=>s*1024+(li+1);const dist=new Map(),prev=new Map();const pq=[];
   const push=(c,k)=>{pq.push([c,k]);let i=pq.length-1;while(i>0){const p=(i-1)>>1;if(pq[p][0]<=pq[i][0])break;[pq[p],pq[i]]=[pq[i],pq[p]];i=p;}};
   const pop=()=>{const t=pq[0],l=pq.pop();if(pq.length){pq[0]=l;let i=0;for(;;){let a=2*i+1,b=a+1,m=i;if(a<pq.length&&pq[a][0]<pq[m][0])m=a;if(b<pq.length&&pq[b][0]<pq[m][0])m=b;if(m===i)break;[pq[m],pq[i]]=[pq[i],pq[m]];i=m;}}return t;};
   const k0=key(fromI,-1);dist.set(k0,0);push(0,k0);let best=null;
-  while(pq.length){const [c,k]=pop();if(c>(dist.get(k)??Infinity))continue;const s=Math.floor(k/512),li=(k%512)-1;
+  while(pq.length){const [c,k]=pop();if(c>(dist.get(k)??Infinity))continue;const s=Math.floor(k/1024),li=(k%1024)-1;
     if(s===toI){best=k;break;}
-    for(const e of ADJ[s]){const L=G.l[e.li];if(mode==='local'&&L[2]===2)continue;
-      let w;if(mode==='km')w=e.d/10+(li>=0&&e.li!==li?0.05:0);
-      else w=(()=>{const L=G.l[e.li],ex=mode==='time'&&isExpEdge(e.li,s,e.to);return e.d/10/(ex?expSpeed(e.li):lineSpeed(e.li))*60+(L[2]===2?0.5:(ex?0.1:0.6));})()+(li>=0&&e.li!==li&&!sameTrainLine(li,e.li,s)?XFER_MIN+((G.l[li][2]===2||L[2]===2)&&RARE_XFER.has(G.s[s][0])?25:0):0);
-      const nk=key(e.to,e.li),nc=c+w;if(nc<(dist.get(nk)??Infinity)-1e-9){dist.set(nk,nc);prev.set(nk,{k,e});push(nc,nk);}}
+    const pv=prev.get(k),back=pv?Math.floor(pv.k/1024):-1;
+    for(const e of ADJ[s]){const L=G.l[e.li];if(noShk&&L[2]===2)continue;if(L[2]===3&&!opt.ferry)continue;if(e.li===li&&e.to===back)continue;
+      let w;const chg=li>=0&&e.li!==li;
+      if(mode==='km')w=e.d/10+(chg?(opt.xfer!=null?opt.xfer/4:0.05):0);
+      else{const ex=!noExp&&isExpEdge(e.li,s,e.to);
+        w=e.d/10/(ex?expSpeed(e.li):lineSpeed(e.li))*60+(L[2]===2?0.5:(ex?0.1:0.6));
+        if(L[2]===2)w*=sb;else if(L[2]!==3&&!ex)w*=cp;
+        if(chg&&!sameTrainLine(li,e.li,s))w+=XF+((G.l[li][2]===2||L[2]===2)&&RARE_XFER.has(G.s[s][0])?25:0);}
+  const nk=key(e.to,e.li),nc=c+w;if(nc<(dist.get(nk)??Infinity)-1e-9){dist.set(nk,nc);prev.set(nk,{k,e});push(nc,nk);}}
   }
   if(best==null)return null;
   const edges=[];for(let k=best;prev.has(k);){const p=prev.get(k);edges.push(p.e);k=p.k;}edges.reverse();
   return legsFromEdges(edges);
 }
 // 同じ列車で直通できる路線の継ぎ目（乗換時間を加えない）。同名の路線（会社境界・区間分割）は直通扱い
-function sameTrainLine(a,b,s){const A=G.l[a],B=G.l[b];if(A[0]===B[0])return true;if(A[2]!==2&&B[2]!==2&&EXP_LINES.has(A[0])&&EXP_LINES.has(B[0]))return true;
+// 直通運転が日常的な在来線の組み合わせ
+const THRU=new Set(['山陽本線|東海道本線','東北本線|東海道本線','東海道本線|高崎線','横須賀線|総武本線','東海道本線|常磐線','宇野線|本四備讃線','本四備讃線|予讃線','函館本線|千歳線','鹿児島本線|長崎本線','久大本線|鹿児島本線','大阪環状線|関西本線','大阪環状線|阪和線','大阪環状線|関西空港線','関西空港線|阪和線','東北本線|常磐線'].map(x=>x.split('|').sort().join('|')));
+// 会社をまたいで直通する組み合わせ（路線名+会社）
+const THRU_X=new Set(['東海道本線E|東海道本線C','中央本線C|篠ノ井線E','東海道本線C|北陸本線W','本四備讃線W|本四備讃線S','山陽本線W|山陽本線K'].map(x=>x.split('|').sort().join('|')));
+function sameTrainLine(a,b,s){const A=G.l[a],B=G.l[b];if(A[0]===B[0]&&(A[1]===B[1]||A[2]===2))return true;
+  if(A[2]!==2&&B[2]!==2){if(A[1]!==B[1])return THRU_X.has([A[0]+A[1],B[0]+B[1]].sort().join('|'));
+    if(THRU.has([A[0],B[0]].sort().join('|')))return true;if(EXP_LINES.has(A[0])&&EXP_LINES.has(B[0]))return true;}
   if(A[2]===2&&B[2]===2){const pair=[A[0],B[0]].sort().join('|');return /^(山陽新幹線\|東海道新幹線|九州新幹線\|山陽新幹線|東北新幹線\|北海道新幹線)$/.test(pair);}
   return false;}
 function legsFromEdges(edges){
@@ -184,9 +205,13 @@ function applyZones(ex,legs,notes){
 }
 function reverseLegs(legs){return legs.slice().reverse().map(l=>({li:l.li,a:l.b,b:l.a}));}
 
+const FERRY_FARE={'JR宮島フェリー':[200,100]};
 function fareOf(legs,opt){
   opt=opt||{};const notes=[];
   if(!legs||!legs.length)return null;
+  if(legs.every(l=>G.l[l.li][2]===3)){   // 航路：乗船券（定額）
+    const infos=legs.map(legInfo);const km=Math.round(infos.reduce((a,x)=>a+x.km,0)*10)/10;const n=G.l[legs[0].li][0];const [fa,ch]=FERRY_FARE[n]||[200,100];
+    return {fare:fa,child:ch,eig:km,calc:km,realKm:km,by:{},breakdown:[{k:n,v:fa}],notes:[],zones:null,seq:[infos[0].from,infos[infos.length-1].to],from:infos[0].from,to:infos[infos.length-1].to,validDays:1,stopover:false,cos:[G.l[legs[0].li][1]],ferry:true};}
   const ex=expand(legs);const origFrom=ex.seq[0],origTo=ex.seq[ex.seq.length-1];
   let realKm=0;ex.parts.forEach(p=>realKm+=p.km);realKm=Math.round(realKm*10)/10;
   applyTokutei(ex,notes);applyBunki(ex,notes);
@@ -376,7 +401,7 @@ function legsOfSteps(st){return mergeLegs(st.map(x=>({li:x.li,a:x.a,b:x.b})));}
 function runsOf(st,pred){const runs=[];let cur=null;st.forEach(x=>{const v=pred(x);if(!cur||cur.v!==v){cur={v,steps:[]};runs.push(cur);}cur.steps.push(x);});return runs;}
 const floor10=x=>Math.floor(x/10)*10;
 // 同じ駅を2回通るところで乗車券を分ける（折り返し・周回は1枚にできない）
-function chunksNoRepeat(steps){const out=[];let cur=[],seen=null;steps.forEach(x=>{if(!cur.length)seen=new Set([x.from]);if(seen.has(x.to)){out.push(cur);cur=[];seen=new Set([x.from]);}cur.push(x);seen.add(x.to);});if(cur.length)out.push(cur);return out;}
+function chunksNoRepeat(steps){const out=[];let cur=[],seen=null;steps.forEach(x=>{if(!cur.length)seen=new Set([x.from]);if(seen.has(x.to)||(cur.length&&(cur[cur.length-1].kind===3)!==(x.kind===3))){out.push(cur);cur=[];seen=new Set([x.from]);}cur.push(x);seen.add(x.to);});if(cur.length)out.push(cur);return out;}
 
 /* ---------- フリーきっぷ ---------- */
 const _area=new Map();
@@ -388,7 +413,7 @@ function netSet(net){const S=new Set(),stop=new Set(net.stop||[]),block=new Set(
     for(const e of ADJ[s]){const L=G.l[e.li];if(L[1]!=='E'||L[2]===2)continue;if(block.has(stName(e.to))||S.has(e.to))continue;S.add(e.to);q.push(e.to);}}
   return S;}
 function passArea(ps){if(_area.has(ps.id))return _area.get(ps.id);const A=ps.area||{};const r={net:A.net?netSet(A.net):null,zone:A.zone?G.z.find(z=>z.n===A.zone):null,osaka:A.osaka?osakaSet():null};_area.set(ps.id,r);return r;}
-function passCovers(ps,x,train){const A=ps.area||{},R=passArea(ps);
+function passCovers(ps,x,train){const A=ps.area||{},R=passArea(ps);if(x.kind===3)return /青春18/.test(ps.name);
   let ok=false;const pf=i=>G.s[i][4];
   if(A.pref)ok=(!A.co||A.co.includes(x.co))&&A.pref.includes(pf(x.from))&&A.pref.includes(pf(x.to));
   else if(A.co)ok=A.co.includes(x.co);
@@ -460,7 +485,7 @@ function yutaiSim(trains,date,opt){opt=opt||{};const st=stepsOf(trains);if(!st.l
   tickets.forEach((tk,i)=>{const d=best&&best.i===i;const v=d?floor10(tk.fare*0.6):tk.fare;total+=v;items.push({k:'乗車券 '+tk.from+'→'+tk.to+(d?'（株主優待 4割引）':tk.e?'':'（他社区間・割引なし）'),v,orig:tk.fare});});
   fees.forEach(f=>{const d=best&&best.fee===f;const v=d?floor10(f.v*0.6):f.v;total+=v;items.push({k:f.k+(d?'（株主優待 4割引）':''),v,orig:f.v});});
   const base=normalTotal(trains,date,opt);return {usable:true,total,items,base:base.total,saving:base.total-total,split:tickets.length>1};}
-const api={isExpLine,isExpEdge,lineSpeed,legTimeMin,sameTrainLine,init,passDateOk,isHoliday,stepsOf,simulatePass,passesFor,normalTotal,yutaiSim,passCovers,route,routeVia,legInfo,fareOf,feesOf,ticketFace,season,findStation,nearestStation,stName,stLabel,lineName,shkFee,ltdFee,expand,mergeLegs,CO_NAME,
+const api={chunksNoRepeat,isExpLine,isExpEdge,lineSpeed,legTimeMin,sameTrainLine,init,passDateOk,isHoliday,stepsOf,simulatePass,passesFor,normalTotal,yutaiSim,passCovers,route,routeVia,legInfo,fareOf,feesOf,ticketFace,season,findStation,nearestStation,stName,stLabel,lineName,shkFee,ltdFee,expand,mergeLegs,CO_NAME,
   get graph(){return G;},get tables(){return T;}};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.RailFare=api;
 })(typeof window!=='undefined'?window:globalThis);

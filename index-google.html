@@ -5763,7 +5763,7 @@ function renderItinerary(){
     }
   });
   if(curSeg!==-1)html+='</div></div>';             // 最後の区間グループを閉じる
-  if(RAIL)html+=`<div class="itin-note"><b>左の色帯をタップ</b>で区間ごとに<span style="color:#f76707;font-weight:800;">橙＝新幹線・特急を使う</span>／<span style="color:#2f9e44;font-weight:800;">緑＝在来線（普通列車）のみ</span>を切替。経由地の発時刻を編集すると滞在時間になります。所要時間は営業キロからの<b>目安</b>（時刻表ではありません）。</div>`;
+  if(RAIL){}
   else html+=`<div class="itin-note"><b>左の色帯をタップ</b>で区間ごとに高速/下道を切替（<span style="color:#f76707;font-weight:800;">橙＝高速優先</span>・<span style="color:#2f9e44;font-weight:800;">緑＝下道優先</span>${multiSeg?'。区間＝出発／目的地／帰宅で区切り':'。目的地を追加すると区間が増えます'}）。<br>休憩ルール：経由地・目的地の<b>前後30分以内</b>に重なる休憩は立寄り時に休憩したものとして<b>省略</b>します（経由地直後でも次の地点まで1時間以上なら残す）。${lastRestSkipped>0?`今回 ${lastRestSkipped}件 を省略しました。`:''}</div>`;
   box.innerHTML=html;sec.style.display='block';
   // 区間の色帯タップ→その区間の高速/下道を切替→再計算
@@ -9170,6 +9170,6 @@ function taxiToggleEnabled(){
   }
 })();
 </script>
-<script>if(RAIL)document.write('<script src="rail-fare.js?v=1"><\/script><script src="rail-mode.js?v=1"><\/script>');</script>
+<script>if(RAIL)document.write('<script src="rail-fare.js?v=3"><\/script><script src="rail-mode.js?v=3"><\/script><script src="rail-schem.js?v=2"><\/script>');</script>
 </body>
 </html>
