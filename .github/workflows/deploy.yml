@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist-pages
-          for f in index.html index-google.html index-senshu.html index-rail.html rail-fare.js rail-mode.js rail-schem.js manifest.json sw.js \
+          for f in index.html index-google.html index-senshu.html index-rail.html rail-fare.js rail-mode.js rail-schem.js rail-dia.js manifest.json sw.js \
                    apple-touch-icon.png icon-192.png icon-512.png .nojekyll \
                    manifest-senshu.json icon-senshu-192.png icon-senshu-512.png icon-senshu-maskable-512.png apple-touch-icon-senshu.png \
                    fest-vehicle-tracking.js fest-schedule.js fest-advanced.js fest-floor.js quake-live.js shutoko-od.json \
@@ -35,7 +35,7 @@ jobs:
           done
           # 鉄道マップのデータ（駅・路線・営業キロ／運賃表・料金表・フリーきっぷ）
           mkdir -p dist-pages/rail
-          cp rail/rail-graph.json rail/rail-fare-data.json dist-pages/rail/
+          cp rail/rail-graph.json rail/rail-fare-data.json rail/rail-svc.js dist-pages/rail/
           # 温泉郷の紹介・観光特集（tools/build-travel-guide.py の出力。写真は取得済み・目視確認済みのものだけ。素材集そのものは載せない）
           mkdir -p dist-pages/guide/photos
           cp guide/onsen-guide.json guide/tour-guide.json dist-pages/guide/

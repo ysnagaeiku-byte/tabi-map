@@ -388,10 +388,12 @@ function ticketFace(legs,fare,opt){opt=opt||{};
   for(let i=via.length-1;i>0;i--){const p=via[i-1],c=via[i];if((p==='東北新幹線'&&c==='上越新幹線')||(p==='上越新幹線'&&c==='北陸新幹線')||(p==='東北新幹線'&&c==='北陸新幹線'))via.splice(i-1,1);}
   // 中心駅で計算した場合は「東京都区内」のように表示
   const zf=fare.zones&&fare.zones.from,zt=fare.zones&&fare.zones.to;
-  const fromName=zf?zf.n:stName(fare.from),toName=zt?zt.n:stName(fare.to);
+  // 特定都区市内の駅だが、200kmを超えるのに制度を適用しない（再入場・同一市内発着・一周など）券は「（単駅）」と表示
+  const inZone=i=>G.z.some(z=>z.n!=='山手線内'&&z.set.has(i));const tan=i=>fare.eig>200&&inZone(i)?'（単駅）':'';
+  const fromName=zf?zf.n:stName(fare.from)+tan(fare.from),toName=zt?zt.n:stName(fare.to)+tan(fare.to);
   const marks=[zf&&zf.m,zt&&zt.m].filter(Boolean);
   let gezen='';if(!fare.stopover)gezen='下車前途無効';else if(marks.length)gezen='['+marks.join('][')+']内下車前途無効';
-  return {kind:'乗車券',from:fromName,to:toName,via:via,validDays:fare.validDays,price:fare.fare,child:fare.child,gezen,marks};
+  return {kind:'乗車券',loop:fare.from===fare.to,from:fromName,to:toName,via:via,validDays:fare.validDays,price:fare.fare,child:fare.child,gezen,marks};
 }
 
 /* ---------- 列車ごとの区間を1駅間ずつに分解 ---------- */
@@ -401,7 +403,7 @@ function legsOfSteps(st){return mergeLegs(st.map(x=>({li:x.li,a:x.a,b:x.b})));}
 function runsOf(st,pred){const runs=[];let cur=null;st.forEach(x=>{const v=pred(x);if(!cur||cur.v!==v){cur={v,steps:[]};runs.push(cur);}cur.steps.push(x);});return runs;}
 const floor10=x=>Math.floor(x/10)*10;
 // 同じ駅を2回通るところで乗車券を分ける（折り返し・周回は1枚にできない）
-function chunksNoRepeat(steps){const out=[];let cur=[],seen=null;steps.forEach(x=>{if(!cur.length)seen=new Set([x.from]);if(seen.has(x.to)||(cur.length&&(cur[cur.length-1].kind===3)!==(x.kind===3))){out.push(cur);cur=[];seen=new Set([x.from]);}cur.push(x);seen.add(x.to);});if(cur.length)out.push(cur);return out;}
+function chunksNoRepeat(steps){const out=[];let cur=[],seen=null;steps.forEach((x,ix)=>{if(!cur.length)seen=new Set([x.from]);const loopEnd=ix===steps.length-1&&cur.length>2&&x.to===cur[0].from&&![...cur.slice(1).map(y=>y.from)].includes(x.to);if((seen.has(x.to)&&!loopEnd)||(cur.length&&(cur[cur.length-1].kind===3)!==(x.kind===3))){out.push(cur);cur=[];seen=new Set([x.from]);}cur.push(x);seen.add(x.to);});if(cur.length)out.push(cur);return out;}
 
 /* ---------- フリーきっぷ ---------- */
 const _area=new Map();
