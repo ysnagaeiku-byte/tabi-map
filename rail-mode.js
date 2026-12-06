@@ -47,7 +47,7 @@ function patchGraph(g){
 window.railReady=Promise.all([
   fetch('rail/rail-graph.json?v=1').then(r=>{if(!r.ok)throw new Error('rail-graph '+r.status);return r.json();}),
   fetch('rail/rail-fare-data.json?v=1').then(r=>{if(!r.ok)throw new Error('rail-fare-data '+r.status);return r.json();})
-]).then(([g,t])=>{patchGraph(g);RF.init(g,t);G=g;const errs=window.RailDia.init(g,RF);if(errs.length)console.warn('rail-svc',errs);}).catch(e=>{console.warn(e);showStatus('鉄道データの読み込みに失敗しました',false);});
+]).then(([g,t])=>{patchGraph(g);RF.init(g,t);G=g;const errs=window.RailDia.init(g,RF);if(errs.length)console.warn('rail-svc',errs);setTimeout(()=>{try{window.railBoot();}catch(e){}},0);}).catch(e=>{console.warn(e);showStatus('鉄道データの読み込みに失敗しました',false);});
 
 /* ---------- 見た目（業務端末風） ---------- */
 const css=document.createElement('style');css.textContent=`
@@ -601,7 +601,8 @@ window.__rail={get G(){return G;},RF,lineStyle,stDisplay,stationLines,lisOf,CO_N
   addStation(i,role){const s=G.s[i];if(role==='from'&&points.length){points.unshift({lat:s[1],lng:s[2],label:stDisplay(i),stay:0});renderPoints();window.computeRoute();return;}
     if(typeof selectTab==='function'&&activeTab!=='route')selectTab('route');window.addPoint(s[1],s[2],stDisplay(i));}};
 
-window.railBoot=function(){if(!G)return;linesDraw();stationsSync();prefInit();renderCond();
+let booted=false;
+window.railBoot=function(){if(!G||booted||typeof map==='undefined'||!map)return;booted=true;linesDraw();stationsSync();prefInit();renderCond();
   map.addListener('zoom_changed',()=>linesRestyle());
   let tmr=null;map.addListener('idle',()=>{clearTimeout(tmr);tmr=setTimeout(stationsSync,120);});
   const b=$('tmRailLines');if(b)b.classList.toggle('on',st.lines!==false);
