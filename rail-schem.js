@@ -21,6 +21,11 @@ function warp(p){let x=p[0],y=p[1];
 function W(lat,lng){return warp(proj(lat,lng));}
 
 /* ---------- 路線図の組み立て ---------- */
+const RANK_NAMES=['札幌 函館 旭川 仙台 東京 新潟 金沢 名古屋 新大阪 岡山 広島 博多 鹿児島中央',
+  '稚内 網走 釧路 帯広 新函館北斗 青森 新青森 八戸 盛岡 秋田 山形 新庄 酒田 福島 郡山 いわき 宇都宮 大宮 高崎 水戸 千葉 新宿 上野 品川 横浜 長野 松本 甲府 富山 福井 敦賀 静岡 浜松 岐阜 津 京都 大阪 三ノ宮 姫路 奈良 和歌山 白浜 新宮 鳥取 米子 松江 福山 下関 小倉 高松 徳島 松山 高知 佐賀 長崎 熊本 大分 宮崎'];
+// 段階ごとの表示を始める縮尺（日本全体がPC画面に収まる縮尺がおよそ0.4〜0.5）
+const LAB_Z=[0,0.7,1.3,2.2,4],DOT_Z=[0,0.5,0.95,1.6,3.2];
+const FS=[15,13.5,12.5,12,11.5],FW=[900,800,700,700,600];
 let L=null;   // {pos:[[x,y]], lines:[{li, v:[{x,y,k}], at:[vertexIndex by position k in l[3]]}], bbox, imp:[]}
 function build(){const G=A().G;if(!G)return null;const N=G.s.length;
   const geo=G.s.map(s=>W(s[1],s[2]));
@@ -80,7 +85,11 @@ function build(){const G=A().G;if(!G)return null;const N=G.s.length;
     while(segI<segL.length-1){segI++;pushV(g[segI][0],g[segI][1],-1);}
     pushV(g[g.length-1][0],g[g.length-1][1],ch.b);});
   let bb=[Infinity,Infinity,-Infinity,-Infinity];stPos.forEach(p=>{bb[0]=Math.min(bb[0],p[0]);bb[1]=Math.min(bb[1],p[1]);bb[2]=Math.max(bb[2],p[0]);bb[3]=Math.max(bb[3],p[1]);});
-  return {pos:stPos,lines,bbox:bb,imp,nl,shk,key};
+  // 表示の段階（0=広域でも出す大都市 1=主要駅 2=新幹線駅・分岐の多い駅 3=乗換駅 4=その他）
+  const rk=new Uint8Array(N);for(let i=0;i<N;i++)rk[i]=shk[i]||nl[i]>=3?2:nl[i]>=2?3:4;
+  const byName=new Map();G.s.forEach((s,i)=>{const a=byName.get(s[0]);if(a==null||imp[i]>imp[a])byName.set(s[0],i);});
+  RANK_NAMES.forEach((ns,r)=>ns.split(' ').forEach(n=>{const i=byName.get(n);if(i!=null)rk[i]=Math.min(rk[i],r);}));
+  return {pos:stPos,lines,bbox:bb,imp,nl,shk,key,rk};
 }
 
 /* ---------- 陸地（都道府県）の形 ---------- */
@@ -91,7 +100,7 @@ function buildLand(){if(!landGeo)return;land=[];
 
 /* ---------- 描画 ---------- */
 let on=false,cv=null,ctx=null,dpr=1,vw=0,vh=0;let tx=0,ty=0,k=0.2;let need=false;
-let routeR=null,hlSet=null,pop=null;
+let routeR=null,hlSet=null,pop=null,visSet=null;
 function dark(){return document.documentElement.getAttribute('data-theme')==='dark';}
 function S2(x,y){return [x*k+tx,y*k+ty];}
 function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark();
@@ -117,27 +126,32 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
       ctx.beginPath();pathLine(LN,a,b);ctx.lineWidth=lw(l.li)*1.9;ctx.strokeStyle=A().lineStyle(l.li).c;ctx.stroke();
       const ids=G.l[l.li][3];for(let q=Math.min(l.a,l.b);q<=Math.max(l.a,l.b);q++)routeSt.add(ids[q]);}));}
   // 駅
-  const showAll=z>=1.6,showKey=z>=0.28;const vis=[];
-  const N=G.s.length;
+  const vis=[];const N=G.s.length;const rs=Math.max(0.75,Math.min(1.5,0.65+z*0.22));
   for(let i=0;i<N;i++){const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(x<-40||y<-20||x>vw+40||y>vh+20)continue;
-    const major=L.nl[i]>=2||L.shk[i];const inR=routeSt.has(i);
-    if(!(inR||showAll||(showKey&&major)))continue;vis.push(i);
-    const r=major?Math.max(2.6,Math.min(6,2+z*1.6)):Math.max(1.6,Math.min(3.6,1+z*1.1));
+    const R=L.rk[i];const major=R<=2;const inR=routeSt.has(i);
+    if(!(inR||z>=DOT_Z[R]))continue;vis.push(i);
+    const r=[4.6,3.8,3.3,2.8,2.2][R]*rs;
     const dimSt=(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))||(routeOn&&!inR);ctx.globalAlpha=dimSt?0.3:1;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=major?1.8:1.2;ctx.strokeStyle=inR?'#111':(major?'#333':'#666');
     ctx.stroke();ctx.globalAlpha=1;}
   // 駅名（重なるものは省く）
-  const tier=i=>{if(routeSt.has(i)&&points.some(p=>p._st===i))return 0;return L.shk[i]||L.nl[i]>=3?1:L.nl[i]>=2?2:3;};
-  const minZ=[0,0.18,1.1,4];
-  const cand=vis.filter(i=>z>=minZ[tier(i)]||routeSt.has(i)&&z>=1.6).sort((a,b)=>tier(a)-tier(b)||L.imp[b]-L.imp[a]);
-  const boxes=[];const fs=Math.round(Math.max(10,Math.min(13,9+z*1.5)));
-  ctx.font=`700 ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`;ctx.textBaseline='middle';
-  for(const i of cand){const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;const name=G.s[i][0];const w=ctx.measureText(name).width,h=fs+2;
-    const o=tier(i)===0?11:7;const tries=[[x+o,y-h/2],[x-o-w,y-h/2],[x-w/2,y-h-o+1],[x-w/2,y+o-1]];let ok=null;
+  // 発着・経由駅は常に、経路上の駅は一段早く出す
+  const ends=new Set();points.forEach(p=>{if(p._st!=null&&routeSt.has(p._st))ends.add(p._st);});
+  const tier=i=>ends.has(i)?-1:L.rk[i];
+  const labOk=i=>{const t=tier(i);if(t<0)return true;return z>=(routeSt.has(i)?LAB_Z[t]*0.6:LAB_Z[t]);};
+  const cand=vis.filter(labOk).sort((a,b)=>tier(a)-tier(b)||L.imp[b]-L.imp[a]);
+  const boxes=[];ctx.textBaseline='middle';
+  const fsOf=t=>{const T=Math.max(0,t);const g=z/Math.max(0.35,LAB_Z[T]);const f=z<0.35?0.88:Math.max(1,Math.min(1.35,1+0.18*Math.log2(g)));return Math.round(FS[T]*f*2)/2;};
+  // 駅名は、名前を出す駅の点と先に置いた駅名には重ねない
+  cand.forEach(i=>{const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;boxes.push([x-3,y-3,x+3,y+3]);});
+  for(const i of cand){const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;const name=G.s[i][0];const t=tier(i);const fs=fsOf(t);
+    ctx.font=`${FW[Math.max(0,t)]} ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`;const w=ctx.measureText(name).width,h=fs+2;
+    const o=t<0?11:t<=1?8:6;const tries=[[x+o,y-h/2],[x-o-w,y-h/2],[x-w/2,y-h-o+1],[x-w/2,y+o-1]];let ok=null;
     for(const [bx,by] of tries){const b=[bx-1,by-1,bx+w+1,by+h+1];if(boxes.some(o=>!(b[2]<o[0]||b[0]>o[2]||b[3]<o[1]||b[1]>o[3])))continue;ok=b;break;}
     if(!ok)continue;boxes.push(ok);ctx.globalAlpha=(routeOn&&!routeSt.has(i))||(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))?0.45:1;
-    ctx.lineWidth=3.2;ctx.strokeStyle=dk?'rgba(13,18,25,.95)':'rgba(255,255,255,.95)';ctx.strokeText(name,ok[0]+1,ok[1]+1+h/2);
-    ctx.fillStyle=dk?'#e8edf3':'#16181d';ctx.fillText(name,ok[0]+1,ok[1]+1+h/2);}
+    ctx.lineWidth=Math.max(3,fs*0.26);ctx.strokeStyle=dk?'rgba(13,18,25,.95)':'rgba(255,255,255,.95)';ctx.strokeText(name,ok[0]+1,ok[1]+1+h/2);
+    ctx.fillStyle=t>=3?(dk?'#c3ccd6':'#3a3f48'):(dk?'#eef2f6':'#111318');ctx.fillText(name,ok[0]+1,ok[1]+1+h/2);}
+  visSet=new Set(vis);
   ctx.globalAlpha=1;
   // 経路の発着
   if(routeR&&points.length){points.forEach((pt,j)=>{if(pt._st==null)return;const p=L.pos[pt._st];const x=p[0]*k+tx,y=p[1]*k+ty;
@@ -163,7 +177,7 @@ function onUp(e){ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
   if(ptrs.size===0&&moved<6&&Date.now()-downT<500&&downP)tap(downP[0],downP[1]);}
 function onWheel(e){e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)),e.clientX,e.clientY);if(pop)closePop();}
 function tap(x,y){const G=A().G;let best=-1,bd=16;
-  for(let i=0;i<G.s.length;i++){const p=L.pos[i];const sx=p[0]*k+tx,sy=p[1]*k+ty;const d=Math.hypot(sx-x,sy-y);if(d<bd){const major=L.nl[i]>=2||L.shk[i];if(k<0.9&&!major&&d>8)continue;bd=d;best=i;}}
+  for(let i=0;i<G.s.length;i++){const p=L.pos[i];const sx=p[0]*k+tx,sy=p[1]*k+ty;const d=Math.hypot(sx-x,sy-y);if(d<bd){if(visSet&&!visSet.has(i))continue;bd=d;best=i;}}
   if(best>=0){stationPop(best,x,y);return;}
   // 線
   let bl=-1;bd=9;L.lines.forEach(LN=>{for(let i=0;i+1<LN.v.length;i++){const a=LN.v[i],b=LN.v[i+1];if(isNaN(a.x)||isNaN(b.x))continue;
