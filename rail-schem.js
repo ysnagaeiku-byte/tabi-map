@@ -336,4 +336,5 @@ window.railSchem={boot,on:()=>on,
   fitStations(arr){if(!on||!L||!arr.length)return;fitBox(bboxOf(arr.map(i=>L.pos[i])),6);},
   focusStation(i){if(!on||!L)return;const p=L.pos[i];const [l,t,r2,b]=viewRect();k=Math.max(k,2.5);tx=(l+r2)/2-p[0]*k;ty=(t+b)/2-p[1]*k;req();setTimeout(()=>stationPop(i,(l+r2)/2,(t+b)/2),30);},
   setLand(geo){landGeo=geo;if(L){buildLand();req();}}};
+if(window.__railBooted)boot();
 })();

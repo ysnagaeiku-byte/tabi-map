@@ -629,9 +629,9 @@ window.__rail={get G(){return G;},RF,lineStyle,stDisplay,stationLines,lisOf,CO_N
     if(typeof selectTab==='function'&&activeTab!=='route')selectTab('route');window.addPoint(s[1],s[2],stDisplay(i));}};
 
 let booted=false;
-window.railBoot=function(){if(!G||booted||typeof map==='undefined'||!map)return;booted=true;linesDraw();stationsSync();prefInit();renderCond();
+window.railBoot=function(){if(!G||booted)return;if(typeof map==='undefined'||!map){setTimeout(()=>window.railBoot(),200);return;}booted=true;linesDraw();stationsSync();prefInit();renderCond();
   map.addListener('zoom_changed',()=>linesRestyle());
   let tmr=null;map.addListener('idle',()=>{clearTimeout(tmr);tmr=setTimeout(stationsSync,120);});
   const b=$('tmRailLines');if(b)b.classList.toggle('on',st.lines!==false);
-  if(window.railSchem)window.railSchem.boot();};
+  window.__railBooted=true;if(window.railSchem)window.railSchem.boot();};   // 路線図の読み込みが後になったときは rail-schem.js 側で起動する
 })();
