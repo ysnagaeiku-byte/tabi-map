@@ -19,7 +19,7 @@ const clock=d=>pad2(d.getHours())+':'+pad2(d.getMinutes());
 
 /* ---------- 設定 ---------- */
 const ST_KEY='tabi_rail';
-let st={adult:1,child:0,seat:'reserved',ov:{},lines:true,kinds:{conv:true,ltd:true,shk:true,ferry:true},cand:'fast'};
+let st={adult:1,child:0,seat:'reserved',ov:{},lines:true,kinds:{conv:true,ltd:true,shk:true,ferry:true},cand:'fast',fareOnly:false};
 try{const s0=JSON.parse(localStorage.getItem(ST_KEY)||'{}');Object.assign(st,s0);st.kinds=Object.assign({conv:true,ltd:true,shk:true,ferry:true},s0.kinds||{});}catch(e){}
 function saveSt(){try{localStorage.setItem(ST_KEY,JSON.stringify(st));}catch(e){}}
 
@@ -161,6 +161,13 @@ html.rail[data-theme="dark"]{--mx-bg:#161c25;--mx-key:#222b37;--mx-key-b:#3c4958
 .rl-pop .rl-sts span{font-size:11px;background:var(--accent-weak);border-radius:3px;padding:1px 5px;}
 .rl-pop .rl-sts span small{color:var(--muted);margin-left:2px;}
 html.rail .seg-rail{display:none;}
+/* 運賃のみ：時刻にかかわる表示を出さない */
+html.rail.rail-fo #timeModeSeg,html.rail.rail-fo #timeModeHint,html.rail.rail-fo #itinSec,html.rail.rail-fo #restSec,html.rail.rail-fo #schedBtn,html.rail.rail-fo .nav-row,html.rail.rail-fo #depNowBtn{display:none!important;}
+html.rail.rail-fo #depTime{display:none;}
+#railFoDate{display:none;}
+html.rail.rail-fo #railFoDate{display:block;}
+.mx-tl.fo{grid-template-columns:22px 1fr;}
+.mx-cand.fo .tm{font-size:12.5px;}
 `;document.head.appendChild(css);
 
 // 機能メニュー：道路交通・天気・ドライブの演出の見出しを隠す
@@ -352,6 +359,7 @@ function runChain(t0,cand){const legs=[];let t=t0;
   return out;}
 function arriveMode(){return typeof timeMode!=='undefined'&&timeMode==='arrive';}
 function chainFor(cand){const base=baseDate();const mid=midnightOf(base);const tb=Math.round((base-mid)/60000);
+  if(st.fareOnly)return {legs:runChain(600,cand),mid};   // 運賃のみ：時刻は使わないので、列車の多い日中（10時）を基準に経路だけ決める
   if(!arriveMode())return {legs:runChain(tb,cand),mid};
   // 着時刻に間に合う最も遅い出発：まず間に合う出発を探し、その後は二分探索
   let t=tb-120,best=null,hi=null;
@@ -417,7 +425,7 @@ window.computeRoute=function(opts){
 };
 
 /* ---------- 運賃・料金 ---------- */
-function depDate(){try{return getEffDep();}catch(e){return new Date();}}
+function depDate(){if(st.fareOnly)return baseDate();try{return getEffDep();}catch(e){return new Date();}}
 function ticketsOf(r){
   const out=[];const bnd=segBoundaries();
   for(let s=0;s+1<bnd.length;s++){const trs=r.trains.filter(t=>t.pair>=bnd[s]&&t.pair<bnd[s+1]);if(!trs.length)continue;
@@ -440,23 +448,31 @@ window.updateCost=function(){
   const c=calcAll();R.cost=c;const restSec=totalDwellSec();
   const calcKm=c.tickets.reduce((a,x)=>a+x.f.calc,0);
   $('rDist').innerHTML=lastDistanceKm.toFixed(1)+' km'+(Math.abs(calcKm-lastDistanceKm)>0.05?SUB('計算 '+calcKm.toFixed(1)+'km'):'');
-  $('rTime').innerHTML=fmtDuration(lastDurationSec+restSec)+SUB('乗換'+(R.trains.length-1)+'回');
+  $('rTime').innerHTML=st.fareOnly?('乗換'+(R.trains.length-1)+'回'):fmtDuration(lastDurationSec+restSec)+SUB('乗換'+(R.trains.length-1)+'回');
   $('rGas').innerHTML=yen(c.fare)+(c.tickets.length>1?SUB(c.tickets.length+'枚'):'');
   $('rToll').innerHTML=yen(c.fee)+(c.fees.items.some(x=>x.est)?'<span class="mx-est">目安</span>':'');
   $('rTotal').textContent=yen(c.total);$('rGrand').textContent=yen(c.total);
   const gs=$('rGrandSub');if(gs)gs.textContent=(c.ad+c.ch>1)?('1人 '+yen(Math.ceil(c.total/(c.ad+c.ch)))):'';
   const peek=$('rsPeek');
-  if(points.length>=2){const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(lastDurationSec+restSec)}<small>${col?'詳細':'地図'}</small></span><span class="pk-cost">${yen(c.total)}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
+  if(points.length>=2){const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${st.fareOnly?'乗換'+(R.trains.length-1)+'回':fmtDuration(lastDurationSec+restSec)}<small>${col?'詳細':'地図'}</small></span><span class="pk-cost">${yen(c.total)}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
   $('rNote').textContent='';
-  if(typeof updateTimeModeUI==='function')updateTimeModeUI();
+  if(typeof updateTimeModeUI==='function')updateTimeModeUI();foSync();
   renderCond();renderRailPanel(c);
   renderItinerary();result.classList.add('show');persistState();
 };
 
 /* ---------- 条件（使用する列車・人数・区間ごとの方針） ---------- */
+function foSync(){document.documentElement.classList.toggle('rail-fo',!!st.fareOnly);
+  // 運賃のみ：出発日時の代わりに乗車日だけを入れる欄
+  const dt=$('depTime');let fd=$('railFoDate');
+  if(dt&&!fd){fd=document.createElement('input');fd.type='date';fd.id='railFoDate';fd.className=dt.className;fd.setAttribute('aria-label','乗車日');dt.parentNode.insertBefore(fd,dt.nextSibling);
+    fd.addEventListener('change',()=>{if(!fd.value)return;const cur=dt.value||'';dt.value=fd.value+'T'+(cur.slice(11,16)||'10:00');if(typeof depTimeManual!=='undefined')depTimeManual=true;if(points.length>=2)window.computeRoute();});}
+  if(fd&&dt){const b=baseDate();fd.value=b.getFullYear()+'-'+pad2(b.getMonth()+1)+'-'+pad2(b.getDate());}const l=$('depLab');if(l&&st.fareOnly)l.textContent='乗車日';else if(l&&typeof updateTimeModeUI==='function'&&l.textContent==='乗車日')updateTimeModeUI();}
+foSync();
 const KINDS=[['conv','在来線'],['ltd','特急'],['shk','新幹線'],['ferry','フェリー'],['bus','バス']];
 function renderCond(){const box=$('railCond');if(!box||!G)return;
-  let h=`<div class="mx-box"><div class="mx-row"><span class="mx-lab">列車</span><div class="mx-keys" id="mxKinds">${KINDS.map(([k,l])=>`<button class="mx-k${k!=='bus'&&st.kinds[k]?' on':''}" data-k="${k}"${k==='bus'?' disabled title="JRバス・BRTは未対応"':''}>${l}</button>`).join('')}</div></div>
+  let h=`<div class="mx-box"><div class="mx-row"><span class="mx-lab">表示</span><div class="mx-keys" id="mxMode"><button class="mx-k${st.fareOnly?'':' on'}" data-fo="0">乗換案内</button><button class="mx-k${st.fareOnly?' on':''}" data-fo="1">運賃のみ</button></div></div>
+  <div class="mx-row"><span class="mx-lab">列車</span><div class="mx-keys" id="mxKinds">${KINDS.map(([k,l])=>`<button class="mx-k${k!=='bus'&&st.kinds[k]?' on':''}" data-k="${k}"${k==='bus'?' disabled title="JRバス・BRTは未対応"':''}>${l}</button>`).join('')}</div></div>
   <div class="mx-row"><span class="mx-lab">人数</span>大人<span class="mx-num"><button data-p="adult" data-d="-1">−</button><b>${st.adult}</b><button data-p="adult" data-d="1">＋</button></span>
   小児<span class="mx-num"><button data-p="child" data-d="-1">−</button><b>${st.child}</b><button data-p="child" data-d="1">＋</button></span></div>`;
   if(points.length>=2){h+='<div id="mxSegs">';
@@ -466,6 +482,7 @@ function renderCond(){const box=$('railCond');if(!box||!G)return;
   h+='</div>';box.innerHTML=h;
   box.querySelectorAll('#mxKinds .mx-k').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k==='bus')return;st.kinds[k]=!st.kinds[k];
     if(!st.kinds.conv&&!st.kinds.ltd&&!st.kinds.shk)st.kinds.conv=true;saveSt();if(points.length>=2)window.computeRoute();else renderCond();});
+  box.querySelectorAll('#mxMode .mx-k').forEach(b=>b.onclick=()=>{const v=b.dataset.fo==='1';if(st.fareOnly===v)return;st.fareOnly=v;saveSt();foSync();if(points.length>=2)window.computeRoute();else renderCond();});
   box.querySelectorAll('.mx-num button').forEach(b=>b.onclick=()=>{const p=b.dataset.p;st[p]=Math.max(p==='adult'?0:0,Math.min(99,(+st[p]||0)+(+b.dataset.d)));if(st.adult+st.child<1)st.adult=1;saveSt();if(R)window.updateCost();else renderCond();});
   box.querySelectorAll('#mxSegs .mx-k').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(!points[i])return;points[i].segPref=b.dataset.v||null;window.computeRoute();});}
 function shortSt(p){return String(p.label||'').replace(/駅(（.*）)?$/,'').replace(/（.*）$/,'');}
@@ -480,18 +497,27 @@ function codeHtml(t){const s=trainStyle(t);return `<span class="mx-code${t.kind=
 function clockM(r,m){const d=new Date(r.mid.getTime()+m*60000);const day=Math.floor(m/1440);return (day>0?'<small class="nx">翌</small>':'')+clock(d);}
 function candTimes(r){return {dep:new Date(r.mid.getTime()+r.depMin*60000),arr:new Date(r.mid.getTime()+r.arrMin*60000),tot:r.sec};}
 function renderCands(){if(CANDS.length<2)return '';
-  let h='<div class="mx-h">経路候補<small>時刻は目安</small></div><div class="mx-cands">';
+  const fo=st.fareOnly;let h='<div class="mx-h">経路候補'+(fo?'':'<small>時刻は目安</small>')+'</div><div class="mx-cands">';
   CANDS.forEach((r,k)=>{const on=r===R;const p=r.cost.fareA+r.cost.feeA;
     const codes=[];r.trains.forEach(t=>{const c=codeHtml(t);if(codes[codes.length-1]!==c)codes.push(c);});
-    h+=`<button class="mx-cand${on?' on':''}" data-k="${k}"><div class="bd">${r.badge.f?'<i class="b-f">早</i>':''}${r.badge.e?'<i class="b-e">楽</i>':''}${r.badge.c?'<i class="b-c">安</i>':''}</div>
-      <div class="tm">${clockM(r,r.depMin)}→${clockM(r,r.arrMin)}</div><div class="du">${fmtDuration(r.sec)}・乗換${r.trains.length-1}</div><div class="ch">${codes.join('')}</div><div class="pr">${yen(p)}</div></button>`;});
+    h+=`<button class="mx-cand${on?' on':''}${fo?' fo':''}" data-k="${k}"><div class="bd">${!fo&&r.badge.f?'<i class="b-f">早</i>':''}${r.badge.e?'<i class="b-e">楽</i>':''}${r.badge.c?'<i class="b-c">安</i>':''}</div>
+      ${fo?`<div class="tm">${r.km.toFixed(1)}km</div><div class="du">乗換${r.trains.length-1}</div>`:`<div class="tm">${clockM(r,r.depMin)}→${clockM(r,r.arrMin)}</div><div class="du">${fmtDuration(r.sec)}・乗換${r.trains.length-1}</div>`}<div class="ch">${codes.join('')}</div><div class="pr">${yen(p)}</div></button>`;});
   return h+'</div>';}
 function rideLabel(t){return t.svc?t.svc.n:'';}
 function gradeLabel(t){if(t.kind==='ferry')return '';const s=t.seat;
   if(t.kind==='shk')return s==='free'?'自由席':s==='green'?'グリーン車':'指定席';
   if(t.type==='ltd')return s==='free'?'自由席':s==='green'?'グリーン車':'指定席';
   return s==='green'?'グリーン車':s==='reserved'?'指定席':'';}
-function renderRoute(r){let h='<div class="mx-h">経路</div><div class="mx-tl">';
+// 運賃のみ：駅と列車だけを並べる（時刻・待ち時間・所要時間は出さない）
+function renderRouteFo(r){let h='<div class="mx-h">経路</div><div class="mx-tl fo">';
+  r.trains.forEach((t,ti)=>{const s=trainStyle(t);
+    h+=`<div class="nd"><i></i></div><div class="sn">${esc(G.s[t.from][0])}</div>`;
+    const nst=t.stops.length-1;const opts=trainOptions(t);
+    h+=`<div class="bar${t.kind==='ferry'?' ferry':''}" style="--lc:${s.c}"><span></span></div><div class="rd"><div class="ln">${codeHtml(t)}${esc(t.svc.n)}<span class="gr">${esc(gradeLabel(t))}</span></div>
+      <details class="mx-stops"><summary>${nst}駅 ${t.km.toFixed(1)}km</summary><div>${t.stops.map(x=>`<span>${esc(G.s[x][0])}</span>`).join('')}</div></details>${opts.length>1?`<div class="mx-keys sm" data-ti="${ti}">${opts.map(([v,l])=>`<button class="mx-k${v===trainVal(t)?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}</div>`;
+    if(ti===r.trains.length-1)h+=`<div class="nd"><i></i></div><div class="sn">${esc(G.s[t.to][0])}</div>`;});
+  return h+'</div>';}
+function renderRoute(r){if(st.fareOnly)return renderRouteFo(r);let h='<div class="mx-h">経路</div><div class="mx-tl">';
   r.trains.forEach((t,ti)=>{const s=trainStyle(t);
     if(ti===0)h+=`<div class="t">${clockM(r,t.dep)}<small>発</small></div><div class="nd"><i></i></div><div class="sn">${esc(G.s[t.from][0])}</div>`;
     else{const prev=r.trains[ti-1];const w=t.dep-prev.arr;const stay=t.pair!==prev.pair?dwellSec(t.pair)/60:0;
@@ -551,7 +577,7 @@ function feeTicketHtml(t,item,dd){const m=dd.getMonth()+1,day=dd.getDate();const
   <div class="m-ttl sm">${esc(ttl)}</div>
   <div class="m-od"><span class="a">${esc(a)}</span><span class="ar">→</span><span class="a">${esc(b)}</span></div>
   <div class="m-via">（${esc(rideLabel(t))}）　${esc(seat)}</div>
-  <div class="m-val">${m}月${day}日（${esc(hmM(t.dep))}発）（${esc(hmM(t.arr))}着）</div><div class="m-price">￥${(item&&item.v||0).toLocaleString()}</div>
+  <div class="m-val">${m}月${day}日${st.fareOnly?'':`（${esc(hmM(t.dep))}発）（${esc(hmM(t.arr))}着）`}</div><div class="m-price">￥${(item&&item.v||0).toLocaleString()}</div>
   <div class="m-gezen">${item&&/期/.test(item.k)?esc((item.k.match(/（([^（）]*期)）/)||[])[1]||''):''}</div>
   <div class="m-foot"><span>${dd.getFullYear()}.${String(m).padStart(2,'-')}.${String(day).padStart(2,'-')}　たびマップ駅ＭＶ０</span><span>00000-00</span></div>
   <div class="m-mihon"><span>見本</span><span>切符</span></div></div>`;}
@@ -570,7 +596,7 @@ function renderPasses(dd){const el=$('rpPasses');if(!el)return;const tr=feeTrain
   const base=res.base.total;let h=`<div class="mx-pass"><span class="pn">通常</span><span class="pv">${yen(base)}</span></div>`;
   const y=RF.yutaiSim(tr,dd,bopt);
   if(y&&y.usable)h+=`<div class="mx-pass${y.saving>0?' best':''}"><span class="pn">JR東日本 株主優待（4割引）</span><span class="pv${y.saving>0?' gain':''}">${yen(y.total)}${y.saving>0?' −'+yen(y.saving):''}</span><div class="pd">${y.items.map(i=>esc(i.k)+' '+yen(i.v)).join('／')}</div></div>`;
-  const ok=res.list.filter(r=>r.dateOk);
+  const ok=res.list.filter(r=>r.dateOk&&r.total<base*1.5);   // 通常の1.5倍以上かかるきっぷは候補にしない
   const gainN=Math.max(2,ok.filter(r=>r.saving>0).length);const show=passExpand?ok:ok.slice(0,gainN);
   show.forEach((r,i)=>{const ps=r.ps;const gain=r.saving>0;
     h+=`<div class="mx-pass${gain&&i===0?' best':''}"><span class="pn">${esc(ps.name)}${ps.approx?'<span class="mx-est">範囲目安</span>':''}</span><span class="pv${gain?' gain':''}">${yen(r.total)} ${gain?'−'+yen(r.saving):'+'+yen(-r.saving)}</span>
