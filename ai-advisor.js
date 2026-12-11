@@ -1,0 +1,370 @@
+/* たびマップ 旅行アドバイザー（AI相談）
+   検索バーの「AI」から開く。Claude（Haiku）への問い合わせは中継の Worker（advisor-worker/）を通し、APIキーは端末に置かない。
+   ツール（施設検索・所要時間・ピン・行程の編集）はこの端末で実行する。会話・ピンは localStorage（tabi_ai_conv）に残す。
+   ドライブ版（Google版）だけで動く。本祭支援ツール（?m=senshu）・鉄道マップ（?m=rail）では何もしない。 */
+(function(){
+'use strict';
+if((typeof FEST!=='undefined'&&FEST)||(typeof RAIL!=='undefined'&&RAIL))return;
+
+const API_DEFAULT='https://tabimap-advisor.festival-vehicle-tracking.workers.dev';   // 中継の URL（公開してよい値。アクセスキーは端末ごとに入れる）
+// 誰でも使えるようにするとき（Worker の ACCESS_MODE を open にしたとき）は true にする。false の間は、アクセスキーを入れた端末にだけ「AI」を出す
+const OPEN_TO_ALL=false;
+const LS_KEY='tabi_ai_key',LS_API='tabi_ai_api',LS_CONV='tabi_ai_conv';
+const MAX_LOOP=10,MAX_CONV_BYTES=400*1024;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// 設定用リンク（#ai=<アクセスキー>）で開かれたら、キーを保存してアドレスから消す
+if(location.hash.indexOf('#ai=')===0){
+  const k=decodeURIComponent(location.hash.slice(4)).trim();
+  if(/^[A-Za-z0-9_-]{20,100}$/.test(k))try{localStorage.setItem(LS_KEY,k);}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+}
+const getKey=()=>{try{return localStorage.getItem(LS_KEY)||'';}catch(e){return '';}};
+const apiBase=()=>{let a='';try{a=localStorage.getItem(LS_API)||'';}catch(e){}return /^https?:\/\/[^\s]+$/.test(a)?a.replace(/\/+$/,''):API_DEFAULT;};
+
+/* ---------- 状態 ---------- */
+// msgs：APIへ送る会話（受け取ったままの形で送り返す）／reg：place_id→場所（ツールで取得したものだけ）／pins：地図のピン／view：画面の表示
+let S={msgs:[],reg:{},pins:[],view:[]};
+let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];
+function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}localStorage.setItem(LS_CONV,JSON.stringify(S));}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if(o&&Array.isArray(o.msgs)){S={msgs:o.msgs,reg:o.reg||{},pins:o.pins||[],view:o.view||[]};}}catch(e){}}
+
+/* ---------- 見た目 ---------- */
+const css=document.createElement('style');css.textContent=`
+.searchbar .s-ai{flex:none;display:flex;align-items:center;gap:3px;height:28px;padding:0 9px 0 7px;margin-right:4px;border:none;border-radius:999px;background:var(--accent-weak);color:var(--accent);font-weight:800;font-size:12px;cursor:pointer;}
+.searchbar .s-ai svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;}
+#aiPanel{display:none;position:fixed;z-index:1300;right:12px;top:calc(60px + var(--qk,0px) + env(safe-area-inset-top));width:min(400px,calc(100vw - 24px));height:min(640px,calc(100dvh - 90px));flex-direction:column;background:var(--panel,var(--surface));color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px var(--shadow);overflow:hidden;}
+#aiPanel.show{display:flex;}
+@media (max-width:767px){#aiPanel{left:0;right:0;top:auto;bottom:0;width:auto;height:72dvh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom);}}
+#aiPanel .ai-h{display:flex;align-items:center;gap:6px;padding:9px 8px 8px 14px;border-bottom:1px solid var(--line);}
+#aiPanel .ai-h b{font-size:15px;margin-right:auto;}
+#aiPanel .ai-h button{border:none;background:var(--surface-2);color:var(--fg);border-radius:999px;font-size:12px;font-weight:700;padding:6px 10px;cursor:pointer;}
+#aiPanel .ai-h .ai-x{background:none;font-size:15px;padding:4px 8px;color:var(--muted);}
+#aiPanel .ai-log{flex:1;overflow-y:auto;padding:12px 12px 6px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.6;}
+#aiPanel .ai-u{align-self:flex-end;max-width:85%;background:var(--accent-btn);color:#fff;border-radius:14px 14px 4px 14px;padding:7px 11px;white-space:pre-wrap;word-break:break-word;}
+#aiPanel .ai-a{align-self:flex-start;max-width:96%;word-break:break-word;}
+#aiPanel .ai-t{align-self:flex-start;color:var(--muted);font-size:12px;}
+#aiPanel .ai-e{align-self:stretch;color:#d33;font-size:13px;}
+#aiPanel .ai-n{align-self:center;color:var(--muted);font-size:12px;}
+#aiPanel .ai-ed{align-self:stretch;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--surface-2);font-size:13px;}
+#aiPanel .ai-ed ul{margin:4px 0 6px;padding-left:18px;}
+#aiPanel .ai-ed .ai-eb{display:flex;gap:6px;}
+#aiPanel .ai-ed button{border:1px solid var(--line);background:var(--panel,var(--surface));color:var(--fg);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;}
+#aiPanel .ai-ed button:disabled{opacity:.45;cursor:default;}
+#aiPanel .ai-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+#aiPanel .ai-sug button{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer;}
+#aiPanel .ai-in{display:flex;gap:6px;align-items:flex-end;padding:8px 10px 10px;border-top:1px solid var(--line);}
+#aiPanel textarea{flex:1;resize:none;max-height:120px;min-height:38px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);padding:8px 10px;font:inherit;font-size:15px;line-height:1.45;}
+#aiPanel .ai-send{flex:none;height:38px;border:none;border-radius:12px;background:var(--accent-btn);color:#fff;font-weight:800;padding:0 14px;cursor:pointer;}
+#aiPanel .ai-send:disabled{opacity:.5;cursor:default;}
+#aiPanel .ai-set{padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;display:none;}
+#aiPanel .ai-set.show{display:block;}
+#aiPanel .ai-set label{display:block;font-weight:700;margin:6px 0 3px;}
+#aiPanel .ai-set input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);padding:7px 9px;font-size:14px;}
+#aiPanel .ai-set .ai-row{display:flex;gap:6px;margin-top:8px;align-items:center;}
+#aiPanel .ai-set .ai-row button{border:none;border-radius:999px;background:var(--accent-btn);color:#fff;font-weight:700;padding:6px 13px;cursor:pointer;}
+#aiPanel .ai-set .ai-row .ai-g{background:var(--surface-2);color:var(--fg);}
+#aiPanel .ai-set .ai-msg{color:var(--muted);font-size:12px;}
+#aiPanel .ai-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:aiDots 1.2s steps(4) infinite;}
+@keyframes aiDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+`;document.head.appendChild(css);
+
+const SPARK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+const GEAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>';
+
+function buildUi(){
+  const bar=document.querySelector('#topbar .searchbar');
+  if(bar&&!$('aiBtn')&&(getKey()||OPEN_TO_ALL)){const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AIに旅の相談';b.setAttribute('aria-label','AIに旅の相談');b.innerHTML=SPARK+'AI';bar.appendChild(b);
+    b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;$('aiText').focus();};}
+  const p=document.createElement('div');p.id='aiPanel';p.setAttribute('role','dialog');p.setAttribute('aria-label','AI相談');
+  p.innerHTML=`<div class="ai-h"><b>AI相談</b><button type="button" id="aiNew">新しい相談</button><button type="button" id="aiSetBtn" title="設定" aria-label="設定">${GEAR}</button><button type="button" class="ai-x" id="aiClose" title="閉じる" aria-label="閉じる">✕</button></div>
+  <div class="ai-set" id="aiSet"><label for="aiKeyIn">アクセスキー</label><input id="aiKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="管理者から受け取ったキー">
+    <div class="ai-row"><button type="button" id="aiKeySave">保存</button><button type="button" class="ai-g" id="aiKeyTest">接続を確認</button><span class="ai-msg" id="aiKeyMsg"></span></div></div>
+  <div class="ai-log" id="aiLog" aria-live="polite"></div>
+  <form class="ai-in" id="aiForm"><textarea id="aiText" rows="1" placeholder="例：雨でも楽しめる日帰りの温泉"></textarea><button type="submit" class="ai-send" id="aiSend">送信</button></form>`;
+  document.body.appendChild(p);
+  $('aiClose').onclick=close;
+  $('aiNew').onclick=()=>{if(busy)return;S={msgs:[],reg:{},pins:[],view:[]};clearPins();save();render();};
+  $('aiSetBtn').onclick=()=>{const s=$('aiSet');s.classList.toggle('show');if(s.classList.contains('show')){$('aiKeyIn').value=getKey();$('aiKeyMsg').textContent='';}};
+  $('aiKeySave').onclick=()=>{const v=$('aiKeyIn').value.trim();try{v?localStorage.setItem(LS_KEY,v):localStorage.removeItem(LS_KEY);}catch(e){}$('aiKeyMsg').textContent=v?'保存しました':'消去しました';render();};
+  $('aiKeyTest').onclick=testKey;
+  $('aiForm').onsubmit=e=>{e.preventDefault();const t=$('aiText').value.trim();if(!t||busy)return;$('aiText').value='';autoSize();ask(t);};
+  const ta=$('aiText');ta.addEventListener('input',autoSize);
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!IS_TOUCH_()){e.preventDefault();$('aiForm').requestSubmit();}});
+}
+const IS_TOUCH_=()=>typeof IS_TOUCH!=='undefined'&&IS_TOUCH;
+function autoSize(){const t=$('aiText');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
+function open(){$('aiPanel').classList.add('show');render();if(typeof toolMenuClose==='function')try{toolMenuClose();}catch(e){}}
+function close(){$('aiPanel').classList.remove('show');}
+async function testKey(){const m=$('aiKeyMsg');m.textContent='確認中…';
+  try{const r=await fetch(apiBase()+'/api/v1/me',{headers:{Authorization:'Bearer '+getKey()}});const j=await r.json().catch(()=>({}));
+    m.textContent=r.ok?`使えます（今日 ${j.used}/${j.limit} 回）`:(r.status===401?'キーが違います':'接続できません（'+r.status+'）');}
+  catch(e){m.textContent='接続できません';}}
+
+/* ---------- 表示 ---------- */
+function md(t){return esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');}
+const SUGGEST=['近くで雨の日も楽しめる場所','片道1時間以内の日帰り温泉を3つ','今の行程にランチの店を入れて'];
+function render(){
+  const log=$('aiLog');if(!log)return;
+  if(!getKey()&&!OPEN_TO_ALL){log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
+  if(!S.view.length&&!busy){log.innerHTML='<div class="ai-a">行き先の提案や、行程づくりを手伝います。地図にピンを立て、頼まれれば行程も編集します。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
+    log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));return;}
+  log.innerHTML=S.view.map(v=>{
+    if(v.k==='u')return `<div class="ai-u">${esc(v.t)}</div>`;
+    if(v.k==='a')return `<div class="ai-a">${md(v.t)}</div>`;
+    if(v.k==='t')return `<div class="ai-t">${esc(v.t)}</div>`;
+    if(v.k==='e')return `<div class="ai-e">${esc(v.t)}</div>`;
+    if(v.k==='ed')return `<div class="ai-ed"><b>行程を変更しました</b><ul>${v.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="ai-eb"><button type="button" data-undo="${v.u}"${undos[v.u]?'':' disabled'}>元に戻す</button><button type="button" data-show="1">行程を見る</button></div></div>`;
+    return `<div class="ai-n">${esc(v.t)}</div>`;}).join('')+(busy?'<div class="ai-t ai-dots" id="aiBusy">考えています</div>':'');
+  log.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undo(b.dataset.undo));
+  log.querySelectorAll('[data-show]').forEach(b=>b.onclick=showRoute);
+  log.scrollTop=log.scrollHeight;
+  const sb=$('aiSend');if(sb)sb.disabled=busy;
+}
+function add(v){S.view.push(v);if(S.view.length>200)S.view=S.view.slice(-200);render();}
+function setBusyText(t){const b=$('aiBusy');if(b)b.textContent=t;}
+function showRoute(){if(typeof selectTab==='function'&&typeof activeTab!=='undefined'&&activeTab!=='route')selectTab('route');const rs=$('routeSheet');if(rs)rs.classList.remove('collapsed');if(window.matchMedia('(max-width:767px)').matches)close();}
+
+/* ---------- 依頼の前に付ける情報（<context>） ---------- */
+function jstIso(d){const z=n=>String(n).padStart(2,'0');const j=new Date(d.getTime()+9*3600e3);return `${j.getUTCFullYear()}-${z(j.getUTCMonth()+1)}-${z(j.getUTCDate())}T${z(j.getUTCHours())}:${z(j.getUTCMinutes())}+09:00（${'日月火水木金土'[j.getUTCDay()]}）`;}
+const r4=x=>Math.round(x*1e4)/1e4;
+function quickPos(){return new Promise(res=>{
+  if(!navigator.geolocation||!navigator.permissions||!navigator.permissions.query)return res(null);
+  navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state!=='granted')return res(null);
+    navigator.geolocation.getCurrentPosition(q=>res({lat:q.coords.latitude,lng:q.coords.longitude}),()=>res(null),{enableHighAccuracy:false,maximumAge:600000,timeout:4000});}).catch(()=>res(null));});}
+async function originNow(){
+  if(points.length&&!(points.length===1&&points[0].role==='dest'))return {name:points[0].label||'行程の出発地',lat:points[0].lat,lng:points[0].lng,src:'行程の出発地'};
+  const p=await quickPos();if(p)return {name:'現在地',lat:p.lat,lng:p.lng,src:'現在地'};
+  const c=map.getCenter();return {name:'地図の中心',lat:c.lat(),lng:c.lng(),src:'地図の中心'};
+}
+function itinLines(){
+  if(!points.length)return ['なし'];
+  const roles=computePointRoles(),dv=($('depTime')||{}).value||'';
+  const out=[`出発日時 ${dv||'未設定'}（${timeMode==='arrive'?'最後の目的地への到着時刻を指定':'出発時刻を指定'}）`];
+  points.forEach((p,i)=>out.push(`${i} ${roles[i]} ${p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4))}${(i>0&&i<points.length-1&&p.stay)?`（滞在${p.stay}分）`:''}`));
+  return out;
+}
+async function buildContext(){
+  ctxOrigin=await originNow();
+  const c=map.getCenter(),b=map.getBounds();let rad=10;
+  if(b&&google.maps.geometry){rad=Math.max(1,Math.round(google.maps.geometry.spherical.computeDistanceBetween(c,b.getNorthEast())/1000));}
+  const it=itinLines();
+  const pins=S.pins.length?S.pins.map(p=>`${circ(p.number)} ${p.name}（place_id: ${p.place_id}）`).join('\n  '):'なし';
+  return `<context>\ncurrent_datetime: ${jstIso(new Date())}\norigin: ${ctxOrigin.name}（${r4(ctxOrigin.lat)}, ${r4(ctxOrigin.lng)}）［${ctxOrigin.src}］\nmap_view: 中心（${r4(c.lat())}, ${r4(c.lng())}）半径約${rad}km\nitinerary: ${it.length===1?it[0]:'\n  '+it.join('\n  ')}\nexisting_pins: ${S.pins.length?'\n  '+pins:'なし'}\n</context>\n`;
+}
+function circ(n){return n>=1&&n<=20?String.fromCharCode(0x245F+n):'('+n+')';}
+
+/* ---------- 中継の呼び出し ---------- */
+class ApiErr extends Error{}
+async function callApi(){
+  let r;
+  try{r=await fetch(apiBase()+'/api/v1/advise',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},getKey()?{Authorization:'Bearer '+getKey()}:{}),body:JSON.stringify({messages:S.msgs})});}
+  catch(e){throw new ApiErr('AIに接続できませんでした。通信状態を確かめて、もう一度送ってください。');}
+  const j=await r.json().catch(()=>({}));
+  if(r.ok)return j;
+  const code=j.error||'';
+  if(r.status===401)throw new ApiErr(code==='key_required'?'アクセスキーを設定してください（右上の設定）。':'アクセスキーが違うか、取り消されています。');
+  if(code==='daily_limit')throw new ApiErr('今日の利用回数の上限に達しました。明日また使えます。');
+  if(code==='daily_budget')throw new ApiErr('今日のAIの利用枠を使い切りました。明日また使えます。');
+  if(code==='too_large'||code==='bad_request'||code==='upstream_bad_request')throw new ApiErr('会話が長くなりすぎたか、形式が合いませんでした。「新しい相談」から始め直してください。');
+  throw new ApiErr('AIが一時的に使えません。少し待ってから、もう一度送ってください。');
+}
+
+async function ask(text){
+  if(busy)return;if(!getKey()&&!OPEN_TO_ALL){render();return;}
+  busy=true;add({k:'u',t:text});
+  const mark=S.msgs.length;
+  try{
+    const ctx=await buildContext();
+    S.msgs.push({role:'user',content:ctx+text});
+    for(let i=0;i<MAX_LOOP;i++){
+      const r=await callApi();
+      const content=Array.isArray(r.content)?r.content:[];
+      S.msgs.push({role:'assistant',content});
+      const txt=content.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+      if(txt)add({k:'a',t:txt});
+      if(r.stop_reason==='tool_use'){
+        const uses=content.filter(b=>b.type==='tool_use');
+        S.msgs.push({role:'user',content:await runTools(uses)});
+        continue;
+      }
+      if(r.stop_reason==='refusal')add({k:'e',t:'この相談にはお答えできません。内容を変えて送ってください。'});
+      else if(r.stop_reason==='max_tokens')add({k:'e',t:'回答が長くなったため、途中で止まりました。'});
+      break;
+    }
+  }catch(e){
+    S.msgs.length=mark;   // 途中で失敗した依頼は会話から外す（次の依頼を正しい形で送るため）
+    add({k:'e',t:e instanceof ApiErr?e.message:'エラーが起きました。もう一度送ってください。'});
+    if(!(e instanceof ApiErr))console.warn('ai',e);
+  }finally{busy=false;save();render();}
+}
+
+/* ---------- ツールの実行 ---------- */
+const TOOL_LABEL={search_places:'施設を検索',get_drive_times:'所要時間を確認',place_pins:'地図にピンを立てる',get_itinerary:'行程を確認',edit_itinerary:'行程を編集'};
+async function runTools(uses){
+  // 検索と所要時間は同時に、地図・行程を変えるものは順番に実行する
+  let chain=Promise.resolve();
+  const jobs=uses.map(u=>{
+    const run=()=>{setBusyText(TOOL_LABEL[u.name]||'確認');return execTool(u.name,u.input||{}).then(
+      out=>({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out.error?{error:out.error}:out),...(out.error?{is_error:true}:{})}),
+      e=>({type:'tool_result',tool_use_id:u.id,content:JSON.stringify({error:String(e&&e.message||e)}),is_error:true}));};
+    if(u.name==='search_places'||u.name==='get_drive_times')return run();
+    const p=chain.then(run);chain=p.catch(()=>{});return p;});
+  const res=await Promise.all(jobs);
+  const qs=uses.filter(u=>u.name==='search_places').map(u=>String((u.input||{}).query||'')).filter(Boolean);
+  if(qs.length)add({k:'t',t:'検索：'+qs.join('、')});
+  if(uses.some(u=>u.name==='get_drive_times'))add({k:'t',t:'所要時間を確認しました'});
+  return res;
+}
+function execTool(name,inp){
+  switch(name){
+    case 'search_places':return searchPlaces(inp);
+    case 'get_drive_times':return driveTimes(inp);
+    case 'place_pins':return placePins(inp);
+    case 'get_itinerary':return getItinerary();
+    case 'edit_itinerary':return editItinerary(inp);
+  }
+  return Promise.resolve({error:'知らないツールです'});
+}
+const okLL=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
+function straightKm(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;return S.reg[id]||null;}
+
+function searchPlaces(inp){return new Promise(res=>{
+  const q=String(inp.query||'').trim().slice(0,120);if(!q)return res({error:'query が空です'});
+  if(typeof placesSvc==='undefined'||!placesSvc)return res({error:'施設検索を使えません（Googleのキーが未設定）'});
+  const near=okLL(inp.near)?inp.near:ctxOrigin;const rad=Math.min(50,Math.max(1,+inp.radius_km||50))*1000;
+  const req={query:q,language:'ja'};if(near){req.location=new google.maps.LatLng(near.lat,near.lng);req.radius=rad;}
+  placesSvc.textSearch(req,(r,s)=>{
+    const SS=google.maps.places.PlacesServiceStatus;
+    if(s===SS.ZERO_RESULTS)return res({results:[]});
+    if(s!==SS.OK||!r)return res({error:'検索に失敗しました（'+s+'）'});
+    res({results:r.slice(0,5).map(p=>{const lat=p.geometry.location.lat(),lng=p.geometry.location.lng();
+      S.reg[p.place_id]={place_id:p.place_id,name:p.name,lat,lng,addr:p.formatted_address||''};
+      const o={place_id:p.place_id,name:p.name,address:(p.formatted_address||'').replace(/^日本、?〒?[\d-]*\s*/,''),lat:r4(lat),lng:r4(lng),business_status:p.business_status||'UNKNOWN'};
+      if(p.rating)o.rating=p.rating;if(p.user_ratings_total)o.ratings_count=p.user_ratings_total;
+      if(p.types)o.types=p.types.filter(t=>t!=='point_of_interest'&&t!=='establishment').slice(0,3);
+      if(ctxOrigin)o.straight_km_from_origin=Math.round(straightKm(ctxOrigin,{lat,lng})*10)/10;
+      return o;})});
+  });});}
+
+async function driveTimes(inp){
+  const o=resolvePlace(inp.origin_place_id);if(!o)return {error:'出発地が分かりません（place_id を確かめてください）'};
+  const ids=(Array.isArray(inp.destination_place_ids)?inp.destination_place_ids:[]).slice(0,10);
+  const dests=[],unknown=[];ids.forEach(id=>{const p=resolvePlace(id);if(p)dests.push(p);else unknown.push(id);});
+  if(!dests.length)return {error:'所要時間を調べる場所がありません（search_places で取得した place_id を使ってください）',unknown_place_ids:unknown};
+  const key=typeof cfgKey==='function'?cfgKey('gmap'):'';if(!key)return {error:'所要時間を取得できません（Googleのキーが未設定）'};
+  const wp=p=>({waypoint:{location:{latLng:{latitude:p.lat,longitude:p.lng}}}});
+  const r=await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix',{method:'POST',
+    headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'originIndex,destinationIndex,duration,distanceMeters,condition'},
+    body:JSON.stringify({origins:[wp(o)],destinations:dests.map(wp),travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',languageCode:'ja'})});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!Array.isArray(j))return {error:'所要時間を取得できませんでした'};
+  const out=dests.map(d=>({place_id:d.place_id,name:d.name,minutes:null,km:null}));
+  j.forEach(x=>{const k=x.destinationIndex||0;if(!out[k])return;if(x.condition&&x.condition!=='ROUTE_EXISTS'){out[k].note='車で行けるルートが見つかりません';return;}
+    out[k].minutes=Math.round(parseDur(x.duration)/60);out[k].km=Math.round((x.distanceMeters||0)/100)/10;});
+  const res={from:o.name,departure:'今出発した場合',results:out};if(unknown.length)res.unknown_place_ids=unknown;return res;
+}
+
+/* ---------- ピン ---------- */
+function pinIcon(){return {path:google.maps.SymbolPath.CIRCLE,scale:13,fillColor:'#7c3aed',fillOpacity:1,strokeColor:'#fff',strokeWeight:2.5};}
+function clearPins(){pinMarkers.forEach(m=>m.setMap(null));pinMarkers=[];}
+function drawPins(){
+  clearPins();if(typeof map==='undefined'||!map||!window.google)return;
+  S.pins.forEach(p=>{const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,icon:pinIcon(),zIndex:2000+p.number,title:p.name,
+      label:{text:String(p.number),color:'#fff',fontWeight:'800',fontSize:'13px'}});
+    m.addListener('click',()=>{const e=encodeURIComponent(p.name);
+      const html=`<div class="popup"><h3>${circ(p.number)} ${esc(p.name)}</h3>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${p.addr?`<div class="meta">${esc(p.addr)}</div>`:''}<div class="links"><button class="dest" onclick="window.routeTo(${p.lat},${p.lng},'${e}')">ルートに追加</button>${typeof circleIsoBtns==='function'?circleIsoBtns(p.lat,p.lng,p.name):''}</div></div>`;
+      if(typeof openInfo==='function')openInfo(m,html);});
+    pinMarkers.push(m);});
+}
+function placePins(inp){
+  const pins=Array.isArray(inp.pins)?inp.pins.slice(0,8):[];const bad=[];const next=[];
+  pins.forEach(p=>{const r=S.reg[p.place_id];const n=parseInt(p.number,10);if(!r||!(n>=1&&n<=20)){bad.push(p.place_id);return;}
+    next.push({number:n,place_id:p.place_id,name:String(p.name||r.name).slice(0,40),note:String(p.note||'').slice(0,60),lat:r.lat,lng:r.lng,addr:(r.addr||'').replace(/^日本、?〒?[\d-]*\s*/,'')});});
+  if(!next.length)return Promise.resolve({error:'ピンを立てられる場所がありません（search_places で取得した place_id を使ってください）',unknown_place_ids:bad});
+  if(inp.mode==='add'){const nums=new Set(next.map(p=>p.number));S.pins=S.pins.filter(p=>!nums.has(p.number)).concat(next);}else S.pins=next;
+  S.pins.sort((a,b)=>a.number-b.number);drawPins();
+  const bb=new google.maps.LatLngBounds();S.pins.forEach(p=>bb.extend(p));if(ctxOrigin&&ctxOrigin.src!=='地図の中心')bb.extend(ctxOrigin);
+  map.fitBounds(bb,{top:90,bottom:window.matchMedia('(max-width:767px)').matches?Math.round(window.innerHeight*0.72):40,left:40,right:window.matchMedia('(max-width:767px)').matches?40:430});
+  add({k:'t',t:`地図にピンを立てました（${S.pins.length}か所）`});
+  const out={ok:true,pins_on_map:S.pins.map(p=>({number:p.number,name:p.name}))};if(bad.length)out.unknown_place_ids=bad;return Promise.resolve(out);
+}
+
+/* ---------- 行程 ---------- */
+function itinState(){const roles=computePointRoles();
+  return points.map((p,i)=>({index:i,role:roles[i],name:p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4)),stay_minutes:(i>0&&i<points.length-1)?(p.stay||0):undefined}));}
+function timetable(){
+  const box=$('itinerary');if(!box||!lastLegs||!lastLegs.length||points.length<2)return null;
+  const rows=[];box.querySelectorAll('.sch-row').forEach(r=>{
+    // 発時刻は入力欄なので、値を文字に置き換えてから読む
+    const parts=[...r.querySelectorAll('.sch-t,.sch-badge,.sch-label')].map(el=>{const c=el.cloneNode(true),ins=el.querySelectorAll('input');c.querySelectorAll('input').forEach((ci,k)=>ci.replaceWith(document.createTextNode((ins[k]&&ins[k].value)||'')));return c.textContent.replace(/\s+/g,' ').trim();});
+    const line=parts.length?parts.join(' '):r.textContent.replace(/\s+/g,' ').trim();if(line)rows.push(line.slice(0,90));});
+  return rows.slice(0,80);
+}
+function routeSummary(){
+  if(lastDistanceKm==null||points.length<2)return null;
+  const dv=($('depTime')||{}).value||'';const out={distance_km:Math.round(lastDistanceKm*10)/10,timetable:timetable()};
+  if(lastDurationSec!=null)out.drive_minutes=Math.round(lastDurationSec/60);
+  if(typeof getEffDep==='function'){const d=getEffDep();out.departure=jstIso(d).slice(0,16).replace('T',' ');}
+  out.time_setting=`${dv}（${timeMode==='arrive'?'到着時刻を指定':'出発時刻を指定'}）`;
+  return out;
+}
+function getItinerary(){return Promise.resolve({points:itinState(),route:routeSummary()});}
+
+function snap(){return {pts:JSON.parse(JSON.stringify(points)),dep:($('depTime')||{}).value||'',man:depTimeManual,mode:timeMode};}
+function restore(s){
+  points=s.pts;const dt=$('depTime');if(dt)dt.value=s.dep;depTimeManual=s.man;timeMode=s.mode;
+  if(typeof updateTimeModeUI==='function')updateTimeModeUI();renderPoints();computeRoute();if(typeof persistState==='function')persistState();
+}
+function waitRoute(prev,ms){return new Promise(res=>{const t0=Date.now();(function tick(){
+  if(points.length<2)return res(false);
+  if(lastLegs!==prev&&lastLegs&&lastLegs.length)return setTimeout(()=>res(true),150);
+  if(Date.now()-t0>ms)return res(false);setTimeout(tick,200);})();});}
+
+async function editItinerary(inp){
+  const ops=Array.isArray(inp.operations)?inp.operations.slice(0,20):[];if(!ops.length)return {error:'operations が空です'};
+  const before=snap();const work=JSON.parse(JSON.stringify(points));let dep=before.dep,mode=before.mode,timeSet=false;const items=[];
+  const nm=p=>p.label||'地点';
+  const fail=(i,msg)=>({error:`operations[${i}]（${ops[i].op}）：${msg}。行程は変えていません。`,itinerary:itinState()});
+  for(let i=0;i<ops.length;i++){const o=ops[i]||{};const idx=o.index,pos=o.position;
+    const inRange=(k,len)=>Number.isInteger(k)&&k>=0&&k<len;
+    switch(o.op){
+      case 'add':{const p=resolvePlace(o.place_id);if(!p)return fail(i,'place_id が分かりません（search_places で取得したもの、existing_pins のもの、または "origin" を使ってください）');
+        const np={lat:+(+p.lat).toFixed(6),lng:+(+p.lng).toFixed(6),label:p.name,stay:Math.max(0,Math.min(600,parseInt(o.stay_minutes,10)||0))};if(o.role==='via'||o.role==='dest')np.role=o.role;
+        const at=Number.isInteger(pos)?Math.max(0,Math.min(work.length,pos)):work.length;work.splice(at,0,np);
+        items.push(`${np.label}を${at===0?'出発地':'行程の'+at+'番目'}に追加`+(np.stay?`（滞在${np.stay}分）`:''));break;}
+      case 'remove':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');const [x]=work.splice(idx,1);items.push(nm(x)+'を外す');break;}
+      case 'move':{if(!inRange(idx,work.length)||!Number.isInteger(pos)||pos<0||pos>=work.length)return fail(i,'index か position が範囲外です');const [x]=work.splice(idx,1);work.splice(pos,0,x);items.push(`${nm(x)}を${pos}番目へ移動`);break;}
+      case 'set_stay':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');const m=parseInt(o.stay_minutes,10);if(!(m>=0&&m<=600))return fail(i,'stay_minutes は0〜600');work[idx].stay=m;work[idx].depOv=null;items.push(`${nm(work[idx])}の滞在を${m}分に`);break;}
+      case 'set_role':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');if(o.role!=='via'&&o.role!=='dest')return fail(i,'role は via か dest');work[idx].role=o.role;items.push(`${nm(work[idx])}を${o.role==='via'?'経由地':'目的地'}に`);break;}
+      case 'set_time':{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(o.datetime||''));if(!m)return fail(i,'datetime は YYYY-MM-DDTHH:MM');
+        if(o.time_mode&&o.time_mode!=='depart'&&o.time_mode!=='arrive')return fail(i,'time_mode は depart か arrive');
+        dep=o.datetime;if(o.time_mode)mode=o.time_mode;timeSet=true;items.push(`${mode==='arrive'?'到着':'出発'}を${+m[2]}/${+m[3]} ${m[4]}:${m[5]}に`);break;}
+      case 'clear':{work.length=0;items.push('行程を空に');break;}
+      default:return fail(i,'知らない op です');
+    }
+  }
+  if(work.length>27)return {error:'地点が多すぎます（27か所まで）。行程は変えていません。',itinerary:itinState()};
+  const prevLegs=lastLegs;
+  points=work;if(timeSet){const dt=$('depTime');if(dt)dt.value=dep;depTimeManual=true;timeMode=mode;if(typeof updateTimeModeUI==='function')updateTimeModeUI();}
+  renderPoints();computeRoute();if(typeof persistState==='function')persistState();
+  const u='u'+(++undoSeq);undos[u]=before;add({k:'ed',items,u});
+  const ok=await waitRoute(prevLegs,20000);
+  if(typeof persistState==='function')persistState();
+  const out={ok:true,changes:items,points:itinState(),route:ok?routeSummary():null};
+  if(points.length>=2&&!ok)out.note='ルートの計算が終わっていないか、失敗しました。到着時刻は画面の行程で確認してください。';
+  if(points.length===1)out.note='地点が1つだけなので、ルートはまだありません。';
+  return out;
+}
+function undo(u){const s=undos[u];if(!s||busy)return;delete undos[u];restore(s);add({k:'n',t:'行程を元に戻しました。'});}
+
+/* ---------- 起動 ---------- */
+function boot(){
+  load();buildUi();
+  // 地図ができたらピンを描き直す
+  (function wait(n){if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.Marker){drawPins();return;}if(n<200)setTimeout(()=>wait(n+1),150);})(0);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();

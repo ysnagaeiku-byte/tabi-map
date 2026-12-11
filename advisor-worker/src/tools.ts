@@ -1,0 +1,135 @@
+// 旅行アドバイザーのツール定義。実行するのは端末側（ai-advisor.js）で、地図・Googleの検索・行程に触れる。
+// 定義はここだけに置き（端末からは変えられない）、並び順を固定してプロンプトキャッシュを効かせる。
+import type Anthropic from "@anthropic-ai/sdk";
+
+const LATLNG = {
+  type: "object",
+  properties: {
+    lat: { type: "number", description: "緯度" },
+    lng: { type: "number", description: "経度" },
+  },
+  required: ["lat", "lng"],
+  additionalProperties: false,
+} as const;
+
+export const TOOLS: Anthropic.Tool[] = [
+  {
+    name: "search_places",
+    description:
+      "Googleの施設検索で場所を1件ずつ確かめる。正式名称・place_id・緯度経度・住所・営業状態（business_status）・評価を最大5件返す。" +
+      "提案・ピン・行程に使う場所は、必ずこのツールで取得した place_id を使う。複数の候補は、1回の応答でこのツールを並べて呼んでよい。",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "検索語。施設名に地域名を添えると確実（例：「箱根湯寮 箱根町」）" },
+        near: { ...LATLNG, description: "この地点の近くを優先して探す。省略時は <context> の origin" },
+        radius_km: { type: "number", description: "near からの優先範囲（km、1〜50）。省略時は50" },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_drive_times",
+    description:
+      "出発地から複数の場所への車の所要時間（分）と距離（km）を、今出発した場合の交通状況でまとめて取得する（最大10か所）。",
+    input_schema: {
+      type: "object",
+      properties: {
+        origin_place_id: {
+          type: "string",
+          description: "出発地の place_id。\"origin\" または省略で <context> の origin",
+        },
+        destination_place_ids: {
+          type: "array",
+          items: { type: "string" },
+          minItems: 1,
+          maxItems: 10,
+          description: "所要時間を調べる場所の place_id（search_places で取得したもの）",
+        },
+      },
+      required: ["destination_place_ids"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "place_pins",
+    description:
+      "提案する場所に番号付きのピンを地図に立てる。座標はアプリが place_id から引く。" +
+      "mode \"replace\" は今のピンを全て消してから立てる。\"add\" は今のピンを残して追加する。",
+    input_schema: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["replace", "add"] },
+        pins: {
+          type: "array",
+          minItems: 1,
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: {
+              number: { type: "integer", minimum: 1, maximum: 20, description: "回答の①②③…と同じ番号" },
+              place_id: { type: "string" },
+              name: { type: "string", description: "ピンに出す短い名称" },
+              note: { type: "string", description: "ピンを押したときに出す一言（40字以内）" },
+            },
+            required: ["number", "place_id", "name"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["mode", "pins"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_itinerary",
+    description:
+      "アプリの現在の行程を返す。各地点の番号（0が出発地）・役割・名称・滞在時間、出発日時、ルート計算済みなら行程表（到着・出発時刻）と合計の距離・時間。",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "edit_itinerary",
+    description:
+      "アプリの行程を編集し、ルートを計算し直して、新しい行程と行程表を返す。operations は上から順に適用し、index はその時点の行程の番号（0が出発地）。" +
+      "途中の操作が1つでも失敗したら、行程は変えずにエラーを返す。ユーザーは画面の「元に戻す」で編集前に戻せる。\n" +
+      "op の種類：\n" +
+      "- add：place_id の場所を追加。position（挿入する番号）を省略すると末尾。role は via（経由地）か dest（目的地）。stay_minutes で滞在時間\n" +
+      "- remove：index の地点を外す\n" +
+      "- move：index の地点を position へ移す\n" +
+      "- set_stay：index の地点の滞在時間を stay_minutes にする（0〜600）\n" +
+      "- set_role：index の地点の役割を role にする\n" +
+      "- set_time：datetime（YYYY-MM-DDTHH:MM、日本時間）と time_mode（depart＝出発時刻、arrive＝最後の目的地への到着時刻）を設定\n" +
+      "- clear：行程を空にする\n" +
+      "place_id には search_places・existing_pins の place_id か、\"origin\"（<context> の origin）を使う。",
+    input_schema: {
+      type: "object",
+      properties: {
+        operations: {
+          type: "array",
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: "object",
+            properties: {
+              op: { type: "string", enum: ["add", "remove", "move", "set_stay", "set_role", "set_time", "clear"] },
+              place_id: { type: "string" },
+              index: { type: "integer", minimum: 0 },
+              position: { type: "integer", minimum: 0 },
+              role: { type: "string", enum: ["via", "dest"] },
+              stay_minutes: { type: "integer", minimum: 0, maximum: 600 },
+              datetime: { type: "string", description: "YYYY-MM-DDTHH:MM（日本時間）" },
+              time_mode: { type: "string", enum: ["depart", "arrive"] },
+            },
+            required: ["op"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["operations"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export const TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
