@@ -107,7 +107,7 @@ const pvtRegOn=r=>LAY.pvt&&LAY[r];
    {s:[[駅名,緯度,経度]], l:[[路線名,色,地域,会社,[[駅番号…],…]]]}。運賃の計算には使わない（表示だけ） */
 let PV=null,PVL=null,pvLoading=false;
 function loadPvt(){if(PV||pvLoading)return;pvLoading=true;
-  fetch('rail/rail-private.json?v=1').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{PV=d;pvLoading=false;if(L)PVL=buildPvt();req();}).catch(e=>{pvLoading=false;console.warn('rail-private',e);});}
+  fetch('rail/rail-private.json?v=2').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{PV=d;pvLoading=false;if(L)PVL=buildPvt();req();}).catch(e=>{pvLoading=false;console.warn('rail-private',e);});}
 function buildPvt(){if(!PV||!L)return null;const G=A().G;
   // JR駅の「変形前→変形後」のずれを近くの私鉄駅にも当てる（同じ場所の線がずれないように）
   const CELL=30,grid=new Map();
@@ -152,7 +152,7 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
     else{ctx.strokeStyle=sty.c;ctx.stroke();if(l[2]===2){ctx.lineWidth=lw(LN.li)*wmul*0.3;ctx.strokeStyle='#fff';ctx.stroke();}}};
   // 私鉄（JRの下に描く）
   const pvOn=PVL&&(pvtRegOn('kanto')||pvtRegOn('kansai'));
-  if(pvOn){const pw=2.2*Math.max(0.55,Math.min(1.5,0.7+z*0.35));ctx.lineWidth=pw;ctx.globalAlpha=routeOn||hlSet?0.3:1;
+  if(pvOn){const pw=1.7*Math.max(0.55,Math.min(1.5,0.7+z*0.35));ctx.lineWidth=pw;ctx.globalAlpha=routeOn||hlSet?0.3:1;
     PV.l.forEach(l=>{if(!pvtRegOn(l[2]))return;ctx.strokeStyle=l[1];ctx.beginPath();
       l[4].forEach(ch=>ch.forEach((i,j)=>{const p=PVL.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);}));ctx.stroke();});
     ctx.globalAlpha=1;}
@@ -241,6 +241,10 @@ function tap(x,y){const G=A().G;let best=-1,bd=16;
       const ax=a[0]*k+tx,ay=a[1]*k+ty,dx=b[0]*k+tx-ax,dy=b[1]*k+ty-ay;const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/((dx*dx+dy*dy)||1)));const d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<bd){bd=d;pl=li;}}});});
     if(pl>=0){pvLinePop(pl,x,y);return;}}
   closePop();}
+// JRの駅に乗り入れる私鉄（表示中のものだけ）
+function pvAt(j){if(!PVL||!(pvtRegOn('kanto')||pvtRegOn('kansai')))return '';const set=new Set();
+  PVL.jr.forEach((x,i)=>{if(x===j&&pvStOn(i))pvLinesOf(i).forEach(li=>{if(pvtRegOn(PV.l[li][2]))set.add(li);});});
+  return set.size?`<div class="sp-m">私鉄</div><div class="sp-ls">${[...set].map(li=>`<button class="sp-l" data-li="${li}">${pvLineHtml(li)}</button>`).join('')}</div>`:'';}
 function pvLinesOf(i){return PV.l.map((l,li)=>l[4].some(ch=>ch.includes(i))?li:-1).filter(li=>li>=0);}
 function pvLineHtml(li){const r=A(),l=PV.l[li];return `<span class="pv-dot" style="background:${r.esc(l[1])}"></span>${r.esc(l[0])}<small>${r.esc(l[3])}</small>`;}
 function pvStationPop(i,x,y){const r=A();const ls=pvLinesOf(i);const j=PVL.jr[i];
@@ -249,14 +253,15 @@ function pvStationPop(i,x,y){const r=A();const ls=pvLinesOf(i);const j=PVL.jr[i]
   pop.querySelectorAll('.sp-l').forEach(b=>b.onclick=()=>{const li=+b.dataset.li;pvFit(li);pvLinePop(li,vw/2,140);});
   const jb=pop.querySelector('[data-jr]');if(jb)jb.onclick=()=>stationPop(j,x,y);}
 function pvLinePop(li,x,y){const r=A(),l=PV.l[li];const ids=[];l[4].forEach(ch=>ch.forEach(i=>{if(!ids.includes(i))ids.push(i);}));
-  openPop(`<div class="sp-h"><span>${r.esc(l[0])}</span><button class="sp-x">✕</button></div><div class="sp-m">${r.esc(l[3])}・${ids.length}駅</div><div class="popup"><div class="rl-sts">${ids.map(i=>`<span>${r.esc(PV.s[i][0])}</span>`).join('')}</div></div>`,x,y);}
+  openPop(`<div class="sp-h"><span>${r.esc(l[0])}</span><button class="sp-x">✕</button></div><div class="sp-m">${r.esc(l[3])}・${ids.length}駅</div><div class="popup rl-pop"><div class="rl-sts">${ids.map(i=>`<span>${r.esc(PV.s[i][0])}</span>`).join('')}</div></div>`,x,y);}
 function pvFit(li){const pts=[];PV.l[li][4].forEach(ch=>ch.forEach(i=>pts.push(PVL.pos[i])));if(pts.length)fitBox(bboxOf(pts),6);}
 function placePop(x,y){pop.style.left=Math.max(8,Math.min(vw-pop.offsetWidth-8,x+12))+'px';pop.style.top=Math.max(110,Math.min(viewRect()[3]-pop.offsetHeight,y+12))+'px';}
 function stationPop(i,x,y){const r=A(),G=r.G,s=G.s[i];const ls=r.stationLines(i);
   openPop(`<div class="sp-h">${r.esc(r.stDisplay(i))}<button class="sp-x">✕</button></div><div class="sp-m">${r.esc(r.PREF_NAMES[s[4]]||'')}</div>
     <div class="sp-ls">${ls.map(x=>{const st=r.lineStyle(x.li);return `<button class="sp-l" data-n="${r.esc(x.n)}"><span class="mx-code${x.k===2?' shk':''}" style="--lc:${st.c}">${r.esc(st.code)}</span>${r.esc(x.n)}</button>`;}).join('')}</div>
-    <div class="sp-b"><button class="mx-k" data-a="from">出発</button><button class="mx-k" data-a="to">着・経由に追加</button></div>`,x,y);
-  pop.querySelectorAll('.sp-l').forEach(b=>b.onclick=()=>{closePop();window.railLine(b.dataset.n);});
+    ${pvAt(i)}<div class="sp-b"><button class="mx-k" data-a="from">出発</button><button class="mx-k" data-a="to">着・経由に追加</button></div>`,x,y);
+  pop.querySelectorAll('.sp-l[data-n]').forEach(b=>b.onclick=()=>{closePop();window.railLine(b.dataset.n);});
+  pop.querySelectorAll('.sp-l[data-li]').forEach(b=>b.onclick=()=>{const li=+b.dataset.li;pvFit(li);pvLinePop(li,vw/2,140);});
   pop.querySelector('[data-a="from"]').onclick=()=>{closePop();r.addStation(i,'from');};
   pop.querySelector('[data-a="to"]').onclick=()=>{closePop();r.addStation(i);};}
 function linePop(name,x,y){const html=A().lineInfoHtml(name);if(!html)return;openPop(`<div class="sp-h"><span></span><button class="sp-x">✕</button></div>`+html,x,y);}
@@ -279,14 +284,14 @@ const css=document.createElement('style');css.textContent=`
 #schemPop .sp-l small{margin-left:auto;color:var(--muted);font-size:10.5px;font-weight:700;}
 #schemPop .pv-dot{display:inline-block;width:10px;height:4px;border-radius:1px;flex:none;}
 #schemLay{position:fixed;left:10px;top:calc(112px + env(safe-area-inset-top));z-index:5;display:none;flex-direction:column;gap:1px;padding:3px 4px;
-  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:10.5px;font-weight:800;line-height:1.2;user-select:none;}
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:10px;font-weight:800;line-height:1.15;opacity:.94;user-select:none;}
 html.schem #schemLay{display:flex;}
-#schemLay label{display:flex;align-items:center;gap:3px;cursor:pointer;padding:1px 2px;white-space:nowrap;}
-#schemLay label.sub{padding-left:14px;}
+#schemLay label{display:flex;align-items:center;gap:3px;cursor:pointer;padding:0 2px;white-space:nowrap;}
+#schemLay label.sub{padding-left:13px;}
 #schemLay label.off{opacity:.4;}
 #schemLay input{width:11px;height:11px;margin:0;accent-color:var(--mx-on,#16447a);}
 #schemLay i{display:inline-block;width:9px;height:3px;border-radius:1px;}
-#schemLay .lic{font-size:8.5px;font-weight:600;color:var(--muted);padding:1px 2px 0;display:none;}
+#schemLay .lic{font-size:8px;font-weight:600;color:var(--muted);padding:1px 2px 0;display:none;}
 #schemLay.pv .lic{display:block;}
 `;document.head.appendChild(css);
 function ensure(){if(!cv){cv=document.createElement('canvas');cv.id='railSchem';document.body.appendChild(cv);ctx=cv.getContext('2d');

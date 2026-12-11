@@ -448,6 +448,7 @@ window.updateCost=function(){
   const c=calcAll();R.cost=c;const restSec=totalDwellSec();
   const calcKm=c.tickets.reduce((a,x)=>a+x.f.calc,0);
   $('rDist').innerHTML=lastDistanceKm.toFixed(1)+' km'+(Math.abs(calcKm-lastDistanceKm)>0.05?SUB('計算 '+calcKm.toFixed(1)+'km'):'');
+  {const k=$('rTime').parentElement.querySelector('.k');if(k)k.firstChild.nodeValue=st.fareOnly?'乗換':'所要時間';}
   $('rTime').innerHTML=st.fareOnly?('乗換'+(R.trains.length-1)+'回'):fmtDuration(lastDurationSec+restSec)+SUB('乗換'+(R.trains.length-1)+'回');
   $('rGas').innerHTML=yen(c.fare)+(c.tickets.length>1?SUB(c.tickets.length+'枚'):'');
   $('rToll').innerHTML=yen(c.fee)+(c.fees.items.some(x=>x.est)?'<span class="mx-est">目安</span>':'');
