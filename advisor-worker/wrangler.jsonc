@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tabimap-advisor",
+  "main": "src/index.ts",
+  // 同梱の workerd（wrangler 4.151.0）が対応する最新日付。SDK が node: の組み込みを使う場合に備えて nodejs_compat を付ける
+  "compatibility_date": "2026-10-12",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabimap-advisor",
+      // `npx wrangler d1 create tabimap-advisor --location=apac` で作り、表示された database_id をここに書く（秘密ではない）
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // 呼び出しを許すページの Origin（scheme + host・カンマ区切り）。ローカル開発用は .dev.vars で上書き
+    "ALLOWED_ORIGINS": "https://ysnagaeiku-byte.github.io",
+    // key＝アクセスキーを持つ端末だけ ／ open＝誰でも（接続元ごとに DAILY_REQUESTS_PER_IP 回まで）
+    "ACCESS_MODE": "key",
+    // 1回の相談はツールの往復で3〜6回の呼び出しになる
+    "DAILY_REQUESTS_PER_KEY": "300",
+    "DAILY_REQUESTS_PER_IP": "40",
+    // 全体の1日の上限（ドル・Haiku の単価で概算）。超えたらその日は止める
+    "DAILY_BUDGET_USD": "3",
+    // 考える深さ（low｜medium｜high）。low は速く安い
+    "EFFORT": "low"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  }
+}
