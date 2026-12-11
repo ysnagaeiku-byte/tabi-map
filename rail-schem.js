@@ -124,6 +124,7 @@ function buildPvt(){if(!PV||!L)return null;const G=A().G;
   const nl=new Uint8Array(PV.s.length);PV.l.forEach(l=>{const seen=new Set();l[4].forEach(ch=>ch.forEach(i=>{if(!seen.has(i)){seen.add(i);nl[i]++;}}));});
   const reg=PV.s.map(()=>0);PV.l.forEach(l=>{const f=l[2]==='kanto'?1:2;l[4].forEach(ch=>ch.forEach(i=>reg[i]|=f));});
   return {pos:pos.map(x=>x.p),jr:pos.map(x=>x.jr),nl,reg};}
+const PV_DOT=[0,0.5,1.2,2.2,4.6];   // 私鉄の駅の点を出し始める縮尺（JRより遅め：都市部で点が詰まりすぎないように）
 const pvStOn=i=>(PVL.reg[i]&1&&pvtRegOn('kanto'))||(PVL.reg[i]&2&&pvtRegOn('kansai'));
 
 /* ---------- 陸地（都道府県）の形 ---------- */
@@ -179,7 +180,7 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
   if(pvOn){const visJ=new Set(vis);
     for(let i=0;i<PV.s.length;i++){if(!pvStOn(i))continue;const j=PVL.jr[i];if(j!=null&&visJ.has(j))continue;
       const p=PVL.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(x<-40||y<-20||x>vw+40||y>vh+20)continue;
-      const R=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<DOT_Z[R])continue;pvVis.push(i);
+      const R=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<PV_DOT[R])continue;pvVis.push(i);
       ctx.globalAlpha=routeOn||hlSet?0.3:1;ctx.beginPath();ctx.arc(x,y,(R<=3?2.8:2.1)*rs,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.1;ctx.strokeStyle='#666';ctx.stroke();}
     ctx.globalAlpha=1;}
   // 駅名（重なるものは省く）
@@ -189,7 +190,7 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
   const labOk=i=>{const t=tier(i);if(t<0)return true;return z>=(routeSt.has(i)?LAB_Z[t]*0.6:LAB_Z[t]);};
   const cand=vis.filter(labOk).map(i=>{const p=L.pos[i];const t=tier(i);return {x:p[0]*k+tx,y:p[1]*k+ty,name:G.s[i][0],t,imp:L.imp[i],
       fade:(routeOn&&!routeSt.has(i))||(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))};});
-  pvVis.forEach(i=>{const j=PVL.jr[i];const t=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<LAB_Z[t])return;const p=PVL.pos[i];
+  pvVis.forEach(i=>{const j=PVL.jr[i];const t=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<Math.max(LAB_Z[t],PV_DOT[t]))return;const p=PVL.pos[i];
     cand.push({x:p[0]*k+tx,y:p[1]*k+ty,name:PV.s[i][0],t,imp:PVL.nl[i]*12,fade:routeOn||!!hlSet});});
   cand.sort((a,b)=>a.t-b.t||b.imp-a.imp);
   const boxes=[];ctx.textBaseline='middle';
