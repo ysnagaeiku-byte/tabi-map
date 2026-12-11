@@ -89,8 +89,42 @@ function build(){const G=A().G;if(!G)return null;const N=G.s.length;
   const rk=new Uint8Array(N);for(let i=0;i<N;i++)rk[i]=shk[i]||nl[i]>=3?2:nl[i]>=2?3:4;
   const byName=new Map();G.s.forEach((s,i)=>{const a=byName.get(s[0]);if(a==null||imp[i]>imp[a])byName.set(s[0],i);});
   RANK_NAMES.forEach((ns,r)=>ns.split(' ').forEach(n=>{const i=byName.get(n);if(i!=null)rk[i]=Math.min(rk[i],r);}));
-  return {pos:stPos,lines,bbox:bb,imp,nl,shk,key,rk};
+  // 駅ごとに、どの種別の線が通るか（表示の切替用）1=新幹線 2=JR在来線・航路
+  const kinds=new Uint8Array(N);G.l.forEach(l=>{const f=l[2]===2?1:2;l[3].forEach(s=>kinds[s]|=f);});
+  return {pos:stPos,geo,lines,bbox:bb,imp,nl,shk,key,rk,kinds};
 }
+
+/* ---------- 表示する線の種類（新幹線・JR在来線・私鉄：関東／関西） ---------- */
+const LK='tabi_rail_schem_lay';
+let LAY={shk:true,jr:true,pvt:false,kanto:false,kansai:false};
+try{const o=JSON.parse(localStorage.getItem(LK)||'null');if(o&&typeof o==='object')LAY=Object.assign(LAY,o);}catch(e){}
+function saveLay(){try{localStorage.setItem(LK,JSON.stringify(LAY));}catch(e){}}
+const lineOn=li=>{const kd=A().G.l[li][2];return kd===2?LAY.shk:LAY.jr;};
+const stOn=i=>{const f=L.kinds[i];return (LAY.shk&&(f&1))||(LAY.jr&&(f&2));};
+const pvtRegOn=r=>LAY.pvt&&LAY[r];
+
+/* ---------- 私鉄（関東・関西）：rail/rail-private.json（OpenStreetMap から作成） ----------
+   {s:[[駅名,緯度,経度]], l:[[路線名,色,地域,会社,[[駅番号…],…]]]}。運賃の計算には使わない（表示だけ） */
+let PV=null,PVL=null,pvLoading=false;
+function loadPvt(){if(PV||pvLoading)return;pvLoading=true;
+  fetch('rail/rail-private.json?v=1').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{PV=d;pvLoading=false;if(L)PVL=buildPvt();req();}).catch(e=>{pvLoading=false;console.warn('rail-private',e);});}
+function buildPvt(){if(!PV||!L)return null;const G=A().G;
+  // JR駅の「変形前→変形後」のずれを近くの私鉄駅にも当てる（同じ場所の線がずれないように）
+  const CELL=30,grid=new Map();
+  G.s.forEach((s,i)=>{if(!L.key[i])return;const g=L.geo[i];const k=Math.floor(g[0]/CELL)+','+Math.floor(g[1]/CELL);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(i);});
+  const byName=new Map();G.s.forEach((s,i)=>{const a=byName.get(s[0])||[];a.push(i);byName.set(s[0],a);});
+  const pos=PV.s.map(s=>{const g=W(s[1],s[2]);
+    // 同じ名前のJR駅が近ければ、その位置に合わせる
+    const jr=(byName.get(s[0])||[]).find(i=>{const q=L.geo[i];return Math.hypot(q[0]-g[0],q[1]-g[1])<2.5;});
+    if(jr!=null)return {p:L.pos[jr].slice(),jr};
+    const cx=Math.floor(g[0]/CELL),cy=Math.floor(g[1]/CELL);let sw=0,dx=0,dy=0;
+    for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const a=grid.get((cx+ox)+','+(cy+oy));if(!a)continue;
+      a.forEach(i=>{const q=L.geo[i];const d2=(q[0]-g[0])**2+(q[1]-g[1])**2;const w=1/(d2+4);sw+=w;dx+=(L.pos[i][0]-q[0])*w;dy+=(L.pos[i][1]-q[1])*w;});}
+    return {p:sw?[g[0]+dx/sw,g[1]+dy/sw]:g,jr:null};});
+  const nl=new Uint8Array(PV.s.length);PV.l.forEach(l=>{const seen=new Set();l[4].forEach(ch=>ch.forEach(i=>{if(!seen.has(i)){seen.add(i);nl[i]++;}}));});
+  const reg=PV.s.map(()=>0);PV.l.forEach(l=>{const f=l[2]==='kanto'?1:2;l[4].forEach(ch=>ch.forEach(i=>reg[i]|=f));});
+  return {pos:pos.map(x=>x.p),jr:pos.map(x=>x.jr),nl,reg};}
+const pvStOn=i=>(PVL.reg[i]&1&&pvtRegOn('kanto'))||(PVL.reg[i]&2&&pvtRegOn('kansai'));
 
 /* ---------- 陸地（都道府県）の形 ---------- */
 let landGeo=null,land=null;
@@ -100,7 +134,7 @@ function buildLand(){if(!landGeo)return;land=[];
 
 /* ---------- 描画 ---------- */
 let on=false,cv=null,ctx=null,dpr=1,vw=0,vh=0;let tx=0,ty=0,k=0.2;let need=false;
-let routeR=null,hlSet=null,pop=null,visSet=null;
+let routeR=null,hlSet=null,pop=null,visSet=null,pvVisSet=null;
 function dark(){return document.documentElement.getAttribute('data-theme')==='dark';}
 function S2(x,y){return [x*k+tx,y*k+ty];}
 function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark();
@@ -116,8 +150,14 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
     ctx.beginPath();pathLine(LN,0,LN.v.length-1);ctx.lineWidth=lw(LN.li)*wmul;
     if(l[2]===3){ctx.setLineDash([5,5]);ctx.strokeStyle=sty.c;ctx.stroke();ctx.setLineDash([]);}
     else{ctx.strokeStyle=sty.c;ctx.stroke();if(l[2]===2){ctx.lineWidth=lw(LN.li)*wmul*0.3;ctx.strokeStyle='#fff';ctx.stroke();}}};
+  // 私鉄（JRの下に描く）
+  const pvOn=PVL&&(pvtRegOn('kanto')||pvtRegOn('kansai'));
+  if(pvOn){const pw=2.2*Math.max(0.55,Math.min(1.5,0.7+z*0.35));ctx.lineWidth=pw;ctx.globalAlpha=routeOn||hlSet?0.3:1;
+    PV.l.forEach(l=>{if(!pvtRegOn(l[2]))return;ctx.strokeStyle=l[1];ctx.beginPath();
+      l[4].forEach(ch=>ch.forEach((i,j)=>{const p=PVL.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);}));ctx.stroke();});
+    ctx.globalAlpha=1;}
   // 地方交通線→幹線→新幹線の順に
-  [1,0,3,2].forEach(kd=>L.lines.forEach(LN=>{if(G.l[LN.li][2]!==kd||LN.v.length<2)return;drawLine(LN,dim(LN.li)?0.22:1,hlSet&&hlSet.has(LN.li)?1.5:1);}));
+  [1,0,3,2].forEach(kd=>L.lines.forEach(LN=>{if(G.l[LN.li][2]!==kd||LN.v.length<2||!lineOn(LN.li))return;drawLine(LN,dim(LN.li)?0.22:1,hlSet&&hlSet.has(LN.li)?1.5:1);}));
   ctx.globalAlpha=1;
   // 経路
   const routeSt=new Set();
@@ -129,29 +169,41 @@ function draw(){need=false;if(!on||!ctx||!L)return;const G=A().G;const dk=dark()
   const vis=[];const N=G.s.length;const rs=Math.max(0.75,Math.min(1.5,0.65+z*0.22));
   for(let i=0;i<N;i++){const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(x<-40||y<-20||x>vw+40||y>vh+20)continue;
     const R=L.rk[i];const major=R<=2;const inR=routeSt.has(i);
-    if(!(inR||z>=DOT_Z[R]))continue;vis.push(i);
+    if(!(inR||(z>=DOT_Z[R]&&stOn(i))))continue;vis.push(i);
     const r=[4.6,3.8,3.3,2.8,2.2][R]*rs;
     const dimSt=(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))||(routeOn&&!inR);ctx.globalAlpha=dimSt?0.3:1;
     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=major?1.8:1.2;ctx.strokeStyle=inR?'#111':(major?'#333':'#666');
     ctx.stroke();ctx.globalAlpha=1;}
+  // 私鉄の駅（JRと同じ駅は、JRの駅が出ていればそちらで表す）
+  const pvVis=[];
+  if(pvOn){const visJ=new Set(vis);
+    for(let i=0;i<PV.s.length;i++){if(!pvStOn(i))continue;const j=PVL.jr[i];if(j!=null&&visJ.has(j))continue;
+      const p=PVL.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;if(x<-40||y<-20||x>vw+40||y>vh+20)continue;
+      const R=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<DOT_Z[R])continue;pvVis.push(i);
+      ctx.globalAlpha=routeOn||hlSet?0.3:1;ctx.beginPath();ctx.arc(x,y,(R<=3?2.8:2.1)*rs,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.1;ctx.strokeStyle='#666';ctx.stroke();}
+    ctx.globalAlpha=1;}
   // 駅名（重なるものは省く）
   // 発着・経由駅は常に、経路上の駅は一段早く出す
   const ends=new Set();points.forEach(p=>{if(p._st!=null&&routeSt.has(p._st))ends.add(p._st);});
   const tier=i=>ends.has(i)?-1:L.rk[i];
   const labOk=i=>{const t=tier(i);if(t<0)return true;return z>=(routeSt.has(i)?LAB_Z[t]*0.6:LAB_Z[t]);};
-  const cand=vis.filter(labOk).sort((a,b)=>tier(a)-tier(b)||L.imp[b]-L.imp[a]);
+  const cand=vis.filter(labOk).map(i=>{const p=L.pos[i];const t=tier(i);return {x:p[0]*k+tx,y:p[1]*k+ty,name:G.s[i][0],t,imp:L.imp[i],
+      fade:(routeOn&&!routeSt.has(i))||(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))};});
+  pvVis.forEach(i=>{const j=PVL.jr[i];const t=j!=null?Math.max(2,L.rk[j]):(PVL.nl[i]>=2?3:4);if(z<LAB_Z[t])return;const p=PVL.pos[i];
+    cand.push({x:p[0]*k+tx,y:p[1]*k+ty,name:PV.s[i][0],t,imp:PVL.nl[i]*12,fade:routeOn||!!hlSet});});
+  cand.sort((a,b)=>a.t-b.t||b.imp-a.imp);
   const boxes=[];ctx.textBaseline='middle';
   const fsOf=t=>{const T=Math.max(0,t);const g=z/Math.max(0.35,LAB_Z[T]);const f=z<0.35?0.88:Math.max(1,Math.min(1.35,1+0.18*Math.log2(g)));return Math.round(FS[T]*f*2)/2;};
   // 駅名は、名前を出す駅の点と先に置いた駅名には重ねない
-  cand.forEach(i=>{const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;boxes.push([x-3,y-3,x+3,y+3]);});
-  for(const i of cand){const p=L.pos[i];const x=p[0]*k+tx,y=p[1]*k+ty;const name=G.s[i][0];const t=tier(i);const fs=fsOf(t);
+  cand.forEach(c=>boxes.push([c.x-3,c.y-3,c.x+3,c.y+3]));
+  for(const c of cand){const {x,y,name,t}=c;const fs=fsOf(t);
     ctx.font=`${FW[Math.max(0,t)]} ${fs}px "Hiragino Sans","Noto Sans JP",sans-serif`;const w=ctx.measureText(name).width,h=fs+2;
     const o=t<0?11:t<=1?8:6;const tries=[[x+o,y-h/2],[x-o-w,y-h/2],[x-w/2,y-h-o+1],[x-w/2,y+o-1]];let ok=null;
     for(const [bx,by] of tries){const b=[bx-1,by-1,bx+w+1,by+h+1];if(boxes.some(o=>!(b[2]<o[0]||b[0]>o[2]||b[3]<o[1]||b[1]>o[3])))continue;ok=b;break;}
-    if(!ok)continue;boxes.push(ok);ctx.globalAlpha=(routeOn&&!routeSt.has(i))||(hlSet&&!routeOn&&!A().stationLines(i).some(x=>hlSet.has(x.li)))?0.45:1;
+    if(!ok)continue;boxes.push(ok);ctx.globalAlpha=c.fade?0.45:1;
     ctx.lineWidth=Math.max(3,fs*0.26);ctx.strokeStyle=dk?'rgba(13,18,25,.95)':'rgba(255,255,255,.95)';ctx.strokeText(name,ok[0]+1,ok[1]+1+h/2);
     ctx.fillStyle=t>=3?(dk?'#c3ccd6':'#3a3f48'):(dk?'#eef2f6':'#111318');ctx.fillText(name,ok[0]+1,ok[1]+1+h/2);}
-  visSet=new Set(vis);
+  visSet=new Set(vis);pvVisSet=new Set(pvVis);
   ctx.globalAlpha=1;
   // 経路の発着
   if(routeR&&points.length){points.forEach((pt,j)=>{if(pt._st==null)return;const p=L.pos[pt._st];const x=p[0]*k+tx,y=p[1]*k+ty;
@@ -179,12 +231,26 @@ function onWheel(e){e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.01
 function tap(x,y){const G=A().G;let best=-1,bd=16;
   for(let i=0;i<G.s.length;i++){const p=L.pos[i];const sx=p[0]*k+tx,sy=p[1]*k+ty;const d=Math.hypot(sx-x,sy-y);if(d<bd){if(visSet&&!visSet.has(i))continue;bd=d;best=i;}}
   if(best>=0){stationPop(best,x,y);return;}
+  if(PVL&&pvVisSet){let pb=-1,pd=14;pvVisSet.forEach(i=>{const p=PVL.pos[i];const d=Math.hypot(p[0]*k+tx-x,p[1]*k+ty-y);if(d<pd){pd=d;pb=i;}});if(pb>=0){pvStationPop(pb,x,y);return;}}
   // 線
-  let bl=-1;bd=9;L.lines.forEach(LN=>{for(let i=0;i+1<LN.v.length;i++){const a=LN.v[i],b=LN.v[i+1];if(isNaN(a.x)||isNaN(b.x))continue;
+  let bl=-1;bd=9;L.lines.forEach(LN=>{if(!lineOn(LN.li))return;for(let i=0;i+1<LN.v.length;i++){const a=LN.v[i],b=LN.v[i+1];if(isNaN(a.x)||isNaN(b.x))continue;
     const ax=a.x*k+tx,ay=a.y*k+ty,bx=b.x*k+tx,by=b.y*k+ty;const dx=bx-ax,dy=by-ay;const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/((dx*dx+dy*dy)||1)));
     const d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<bd){bd=d;bl=LN.li;}}});
   if(bl>=0){linePop(A().G.l[bl][0],x,y);return;}
+  if(PVL&&(pvtRegOn('kanto')||pvtRegOn('kansai'))){let pl=-1;bd=9;PV.l.forEach((l,li)=>{if(!pvtRegOn(l[2]))return;l[4].forEach(ch=>{for(let i=0;i+1<ch.length;i++){const a=PVL.pos[ch[i]],b=PVL.pos[ch[i+1]];
+      const ax=a[0]*k+tx,ay=a[1]*k+ty,dx=b[0]*k+tx-ax,dy=b[1]*k+ty-ay;const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/((dx*dx+dy*dy)||1)));const d=Math.hypot(ax+dx*t-x,ay+dy*t-y);if(d<bd){bd=d;pl=li;}}});});
+    if(pl>=0){pvLinePop(pl,x,y);return;}}
   closePop();}
+function pvLinesOf(i){return PV.l.map((l,li)=>l[4].some(ch=>ch.includes(i))?li:-1).filter(li=>li>=0);}
+function pvLineHtml(li){const r=A(),l=PV.l[li];return `<span class="pv-dot" style="background:${r.esc(l[1])}"></span>${r.esc(l[0])}<small>${r.esc(l[3])}</small>`;}
+function pvStationPop(i,x,y){const r=A();const ls=pvLinesOf(i);const j=PVL.jr[i];
+  openPop(`<div class="sp-h">${r.esc(PV.s[i][0])}駅<button class="sp-x">✕</button></div><div class="sp-ls">${ls.map(li=>`<button class="sp-l" data-li="${li}">${pvLineHtml(li)}</button>`).join('')}</div>`
+    +(j!=null?`<div class="sp-b"><button class="mx-k" data-jr="1">JR ${r.esc(r.stDisplay(j))}</button></div>`:''),x,y);
+  pop.querySelectorAll('.sp-l').forEach(b=>b.onclick=()=>{const li=+b.dataset.li;pvFit(li);pvLinePop(li,vw/2,140);});
+  const jb=pop.querySelector('[data-jr]');if(jb)jb.onclick=()=>stationPop(j,x,y);}
+function pvLinePop(li,x,y){const r=A(),l=PV.l[li];const ids=[];l[4].forEach(ch=>ch.forEach(i=>{if(!ids.includes(i))ids.push(i);}));
+  openPop(`<div class="sp-h"><span>${r.esc(l[0])}</span><button class="sp-x">✕</button></div><div class="sp-m">${r.esc(l[3])}・${ids.length}駅</div><div class="popup"><div class="rl-sts">${ids.map(i=>`<span>${r.esc(PV.s[i][0])}</span>`).join('')}</div></div>`,x,y);}
+function pvFit(li){const pts=[];PV.l[li][4].forEach(ch=>ch.forEach(i=>pts.push(PVL.pos[i])));if(pts.length)fitBox(bboxOf(pts),6);}
 function placePop(x,y){pop.style.left=Math.max(8,Math.min(vw-pop.offsetWidth-8,x+12))+'px';pop.style.top=Math.max(110,Math.min(viewRect()[3]-pop.offsetHeight,y+12))+'px';}
 function stationPop(i,x,y){const r=A(),G=r.G,s=G.s[i];const ls=r.stationLines(i);
   openPop(`<div class="sp-h">${r.esc(r.stDisplay(i))}<button class="sp-x">✕</button></div><div class="sp-m">${r.esc(r.PREF_NAMES[s[4]]||'')}</div>
@@ -210,13 +276,38 @@ const css=document.createElement('style');css.textContent=`
 #schemPop .sp-l{display:flex;align-items:center;gap:7px;border:none;border-bottom:1px dotted var(--line);background:none;color:var(--fg);font-weight:800;font-size:12.5px;padding:5px 4px;cursor:pointer;text-align:left;}
 #schemPop .sp-b{display:flex;gap:4px;padding:6px;border-top:1px solid var(--line);} #schemPop .sp-b .mx-k{flex:1;}
 #schemPop .popup{padding:6px 10px 10px;} #schemPop .popup h3{font-size:14px;margin:2px 0 4px;}
+#schemPop .sp-l small{margin-left:auto;color:var(--muted);font-size:10.5px;font-weight:700;}
+#schemPop .pv-dot{display:inline-block;width:10px;height:4px;border-radius:1px;flex:none;}
+#schemLay{position:fixed;left:10px;top:calc(112px + env(safe-area-inset-top));z-index:5;display:none;flex-direction:column;gap:1px;padding:3px 4px;
+  background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:4px;box-shadow:0 2px 8px rgba(0,0,0,.15);font-size:10.5px;font-weight:800;line-height:1.2;user-select:none;}
+html.schem #schemLay{display:flex;}
+#schemLay label{display:flex;align-items:center;gap:3px;cursor:pointer;padding:1px 2px;white-space:nowrap;}
+#schemLay label.sub{padding-left:14px;}
+#schemLay label.off{opacity:.4;}
+#schemLay input{width:11px;height:11px;margin:0;accent-color:var(--mx-on,#16447a);}
+#schemLay i{display:inline-block;width:9px;height:3px;border-radius:1px;}
+#schemLay .lic{font-size:8.5px;font-weight:600;color:var(--muted);padding:1px 2px 0;display:none;}
+#schemLay.pv .lic{display:block;}
 `;document.head.appendChild(css);
 function ensure(){if(!cv){cv=document.createElement('canvas');cv.id='railSchem';document.body.appendChild(cv);ctx=cv.getContext('2d');
     cv.addEventListener('pointerdown',onDown);cv.addEventListener('pointermove',onMove);cv.addEventListener('pointerup',onUp);cv.addEventListener('pointercancel',onUp);
     cv.addEventListener('wheel',onWheel,{passive:false});cv.addEventListener('dblclick',e=>zoomAt(2,e.clientX,e.clientY));
     window.addEventListener('resize',resize);
     new MutationObserver(req).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}
-  if(!L){L=build();buildLand();}}
+  if(!L){L=build();buildLand();if(PV)PVL=buildPvt();}
+  layUi();}
+function layUi(){let p=$('schemLay');
+  if(!p){p=document.createElement('div');p.id='schemLay';p.setAttribute('role','group');p.setAttribute('aria-label','表示する路線');
+    const row=(k,t,c,sub)=>`<label class="${sub?'sub':''}" data-k="${k}"><input type="checkbox" data-k="${k}">${c?`<i style="background:${c}"></i>`:''}${t}</label>`;
+    p.innerHTML=row('shk','新幹線','#1d5fb4')+row('jr','JR在来線','#2fa84f')+row('pvt','私鉄','#8a8f98')+row('kanto','関東圏','',1)+row('kansai','関西圏','',1)+'<div class="lic">私鉄 © OpenStreetMap contributors</div>';
+    document.body.appendChild(p);
+    p.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{const k=inp.dataset.k;LAY[k]=inp.checked;
+      if(k==='pvt'&&LAY.pvt&&!LAY.kanto&&!LAY.kansai){LAY.kanto=LAY.kansai=true;}
+      if((k==='kanto'||k==='kansai')&&inp.checked)LAY.pvt=true;
+      saveLay();layUi();req();});}
+  p.querySelectorAll('input').forEach(inp=>{inp.checked=!!LAY[inp.dataset.k];});
+  p.querySelectorAll('label.sub').forEach(l=>l.classList.toggle('off',!LAY.pvt));
+  const pv=LAY.pvt&&(LAY.kanto||LAY.kansai);p.classList.toggle('pv',pv);if(pv)loadPvt();}
 function show(v,quiet){on=!!v;try{localStorage.setItem(SK,on?'1':'0');}catch(e){}
   if(on){ensure();resize();cv.classList.add('show');document.documentElement.classList.add('schem');if(!quiet||!tx)fitBox(routeR?routeBox():L.bbox);}
   else{if(cv)cv.classList.remove('show');document.documentElement.classList.remove('schem');closePop();}
