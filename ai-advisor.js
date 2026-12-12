@@ -247,6 +247,9 @@ const okLL=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs
 function straightKm(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;return S.reg[id]||null;}
 
+function fillPhoto(pid,card){if(typeof placesSvc==='undefined'||!placesSvc||!pid)return;
+  try{placesSvc.getDetails({placeId:pid,fields:['photos']},(r,st)=>{const ph=r&&r.photos&&r.photos[0];if(!ph||!ph.getUrl)return;
+    const url=ph.getUrl({maxWidth:480}),attr=photoAttr(ph.html_attributions);if(S.reg[pid]){S.reg[pid].photo=url;S.reg[pid].attr=attr;}card.photo=url;card.attr=attr;save();if(!busy)render();});}catch(e){}}
 // 写真の撮影者（Googleの html_attributions）を、名前と https のリンクだけ取り出す
 function photoAttr(list){const h=Array.isArray(list)&&list[0];if(!h)return null;try{const d=new DOMParser().parseFromString(String(h),'text/html');const a=d.querySelector('a');const name=(d.body.textContent||'').trim().slice(0,60);const href=a&&/^https:\/\//.test(a.getAttribute('href')||'')?a.getAttribute('href'):'';return name?{name,href}:null;}catch(e){return null;}}
 function searchPlaces(inp){return new Promise(res=>{
@@ -316,7 +319,8 @@ function placePins(inp){
   if(inp.mode==='add'){const nums=new Set(next.map(p=>p.number));S.pins=S.pins.filter(p=>!nums.has(p.number)).concat(next);}else S.pins=next;
   S.pins.sort((a,b)=>a.number-b.number);drawPins();
   const cards=next.map(p=>{const r=S.reg[p.place_id]||{};return {n:p.number,name:p.name,photo:r.photo||'',attr:r.attr||null};});
-  if(cards.some(c=>c.photo))pendingCards={k:'cards',ts:Date.now(),items:cards};   // 写真カードは、AIの答えの下に出す
+  pendingCards={k:'cards',ts:Date.now(),items:cards};   // 写真カードは、AIの答えの下に出す
+  cards.forEach((c,i)=>{if(c.photo)return;const pid=next[i].place_id;fillPhoto(pid,c);});   // 前の版で検索した場所など、写真の記録がない場所は写真だけ取り直す
   const bb=new google.maps.LatLngBounds();S.pins.forEach(p=>bb.extend(p));if(ctxOrigin&&ctxOrigin.src!=='地図の中心')bb.extend(ctxOrigin);
   map.fitBounds(bb,{top:90,bottom:window.matchMedia('(max-width:767px)').matches?Math.round(window.innerHeight*0.72):40,left:40,right:window.matchMedia('(max-width:767px)').matches?40:430});
   add({k:'t',t:`地図にピンを立てました（${S.pins.length}か所）`});
