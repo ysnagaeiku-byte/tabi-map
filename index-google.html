@@ -1910,6 +1910,7 @@
   <div class="set-sec"><div class="set-label">Google Maps APIキー</div><input id="gmapInput" placeholder="Google Maps APIキー" autocomplete="off" /><div class="set-help">この版は地図表示・渋滞ETAにGoogleを使用（課金あり）。「Maps JavaScript API」＋「Directions API」＋<b>「Routes API」</b>（区間ごとの実渋滞表示に必須）を有効化し<b>HTTPリファラー制限</b>を設定。キーは端末内のみ保存。</div><button class="set-save" id="gmapSave">保存して再読込</button><div class="set-msg" id="gmapMsg"></div></div>
   <div class="set-sec" id="festSetSec" style="display:none;"><div class="set-label">本祭支援ツール：3D</div><input id="festMapIdInput" placeholder="Map ID（Google Cloud の地図管理で作成）" autocomplete="off" /><button class="set-save" id="festMapIdSave">保存して再読込</button><div class="set-msg" id="festMapIdMsg"></div><div class="set-help">Google Cloud の<b>地図管理</b>で「JavaScript・<b>ベクター</b>」のMap IDを作成し（<b>傾斜</b>と<b>回転</b>を有効化）ここに貼ると、3Dで建物が立体表示されます。Map IDは秘密情報ではありません。<b>ベクター地図では配色がCloud側のスタイルに従う</b>ため、当方の建物・道路強調スタイルは <a href="fest-map-style.json" target="_blank" rel="noopener">ライト用</a>／<a href="fest-map-style-dark.json" target="_blank" rel="noopener">ダーク用</a> のJSON（Cloud用の新形式）を、スタイル作成画面の「JSON」タブの中身と丸ごと置き換えて保存し、Map IDに紐付けると再現できます（テーマ切替で自動的に使い分け）。</div></div>
   <div class="set-sec"><div class="set-label">到達圏マップ</div><input id="mbxInput" placeholder="Mapbox public token (pk.xxx)" autocomplete="off" /><div class="set-help">「到達圏」で、任意地点から ○分で行ける範囲（アイソクロン）を描画します。<b>URL（リファラー）制限</b>の設定を推奨。トークンは端末内のみ保存。</div><button class="set-save ghost" id="mbxSave">保存</button><div class="set-msg" id="mbxMsg"></div></div>
+  <div class="set-sec" id="aiSetSec"><div class="set-label">AI旅行プランナー</div><input id="aiKeyMain" type="password" placeholder="アクセスキー（管理者から受け取ったもの）" autocomplete="off" spellcheck="false" /><button class="set-save ghost" id="aiKeyMainSave">保存</button><div class="set-help">キーを保存すると、検索バーに「AI」ボタンが出ます。キーはこの端末にだけ保存します。</div><div class="set-msg" id="aiKeyMainMsg"></div></div>
   <div class="set-sec"><div class="set-label">楽天トラベル連携</div><input id="rakInput" placeholder="楽天 applicationId" autocomplete="off" /><button class="set-save ghost" id="rakSave">保存</button><div class="set-msg" id="rakMsg"></div></div>
   <div class="set-sec"><div class="set-label">高速・有料の回避</div><input id="orsInput" placeholder="ORS APIキー" autocomplete="off" /><button class="set-save ghost" id="orsSave">保存</button><div class="set-msg" id="orsMsg"></div></div>
   <div class="set-sec"><div class="set-label">保存したレイヤー</div><button class="set-save ghost" id="lsOpenBtn">保存したレイヤーを参照 / 読み込む</button><div class="set-help">現在のレイヤー（ルート・ピン・距離円）を<b>一括で名前を付けて保存</b>し、あとから呼び出せます（最大300件）。保存は<b>レイヤーパネル右上の「保存」</b>から行います。</div></div>
@@ -6863,6 +6864,11 @@ overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.classList.rem
 document.getElementById('gmapSave').onclick=()=>{const v=document.getElementById('gmapInput').value.trim();v?localStorage.setItem('tabi_gmap_key',v):localStorage.removeItem('tabi_gmap_key');document.getElementById('gmapMsg').textContent='保存しました。再読込します…';setTimeout(()=>location.reload(),700);};
 document.getElementById('rakSave').onclick=()=>{const v=document.getElementById('rakInput').value.trim();v?localStorage.setItem('tabi_rakuten_id',v):localStorage.removeItem('tabi_rakuten_id');document.getElementById('rakMsg').textContent=v?'保存しました':'解除しました';};
 document.getElementById('orsSave').onclick=()=>{const v=document.getElementById('orsInput').value.trim();v?localStorage.setItem('tabi_ors_id',v):localStorage.removeItem('tabi_ors_id');document.getElementById('orsMsg').textContent=v?'保存しました':'解除しました';updatePrefHint();if(points.length>=2)computeRoute();};
+(function(){const sec=document.getElementById('aiSetSec');if(!sec)return;if(FEST||RAIL){sec.style.display='none';return;}   // AI旅行プランナーのアクセスキー（ドライブ版だけ）
+  const inp=document.getElementById('aiKeyMain'),msg=document.getElementById('aiKeyMainMsg');try{inp.value=localStorage.getItem('tabi_ai_key')||'';}catch(e){}
+  document.getElementById('aiKeyMainSave').onclick=()=>{const v=inp.value.trim();if(v&&!/^[A-Za-z0-9_-]{20,100}$/.test(v)){msg.textContent='キーの形が違います';return;}
+    try{v?localStorage.setItem('tabi_ai_key',v):localStorage.removeItem('tabi_ai_key');}catch(e){}
+    if(window.aiAdvisor&&aiAdvisor.refreshBtn)aiAdvisor.refreshBtn();msg.textContent=v?'保存しました（検索バーの「AI」から使えます）':'消去しました';};})();
 document.getElementById('mbxSave').onclick=()=>{const v=document.getElementById('mbxInput').value.trim();v?localStorage.setItem('tabi_mapbox_key',v):localStorage.removeItem('tabi_mapbox_key');document.getElementById('mbxMsg').textContent=v?'保存しました':'解除しました';if(v&&activeTab==='iso'&&isoCenter)fetchIsochrone(isoCenter.lat,isoCenter.lng);};
 // 端末間共有（共有コード）の配線（保存先URLはソースに直書き＝各端末での登録不要）
 document.getElementById('sharePublish').onclick=sharePublish;
@@ -9216,7 +9222,7 @@ function taxiToggleEnabled(){
   }
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=5"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
