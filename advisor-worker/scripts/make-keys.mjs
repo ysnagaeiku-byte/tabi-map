@@ -47,14 +47,15 @@ function putSecret(name, value) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[m]);
 function writeSetup(file, state, base) {
   const rows = Object.entries(state.keys)
-    .map(([l, k]) => `<tr><th>${esc(l)}</th><td><a href="${esc(base)}#ai=${esc(k)}">この端末で開く</a></td></tr>`)
+    .map(([l, k]) => `<tr><th>${esc(l)}</th><td><a href="${esc(base)}#ai=${esc(k)}">この端末で開く</a></td><td><button type="button" onclick="navigator.clipboard.writeText('${esc(k)}').then(()=>this.textContent='コピーしました')">キーをコピー</button></td></tr>`)
     .join("\n");
   writePrivate(
     file,
-    `<!doctype html><meta charset="utf-8"><title>旅行アドバイザー 端末の設定</title>
-<style>body{font:15px/1.6 sans-serif;margin:24px;max-width:640px}th{text-align:left;padding:6px 14px 6px 0}td{padding:6px 0}</style>
-<h1>旅行アドバイザー 端末の設定</h1>
+    `<!doctype html><meta charset="utf-8"><title>AI旅行プランナー 端末の設定</title>
+<style>body{font:15px/1.6 sans-serif;margin:24px;max-width:640px}th{text-align:left;padding:6px 14px 6px 0}td{padding:6px 14px 6px 0}button{font:inherit;padding:4px 10px}</style>
+<h1>AI旅行プランナー 端末の設定</h1>
 <p>使う端末で、その人のリンクを開いてください。アクセスキーが端末に保存され、アドレスからは消えます。このファイルは人に渡さないでください（リンクにキーが入っています）。</p>
+<p>スマートフォン：リンクを AirDrop やメッセージで自分のスマートフォンに送り、Safari などで開いてください。ホーム画面に追加したアプリで使うときは、「キーをコピー」したキーを、アプリの設定（右上の調整ボタン）→「AI旅行プランナー」に貼り付けて保存してください（ホーム画面のアプリは、ブラウザと保存場所が別です）。</p>
 <table>${rows || "<tr><td>キーがありません</td></tr>"}</table>
 `,
   );
