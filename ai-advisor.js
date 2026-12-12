@@ -32,7 +32,8 @@ function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if
 
 /* ---------- 見た目 ---------- */
 const css=document.createElement('style');css.textContent=`
-.searchbar .s-ai{flex:none;display:flex;align-items:center;gap:3px;height:28px;padding:0 9px 0 7px;margin-right:4px;border:none;border-radius:999px;background:var(--accent-weak);color:var(--accent);font-weight:800;font-size:12px;cursor:pointer;}
+.searchbar .s-ai{flex:none;display:flex;align-items:center;gap:3px;height:28px;padding:0 10px 0 8px;margin-right:4px;border:none;border-radius:999px;background:linear-gradient(135deg,#8b5cf6 0%,#6366f1 55%,#3b82f6 100%);color:#fff;font-weight:800;font-size:12px;cursor:pointer;box-shadow:0 1px 6px rgba(99,102,241,.38);}
+.searchbar .s-ai:active{transform:scale(.96);}
 .searchbar .s-ai svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;}
 #aiPanel{display:none;position:fixed;z-index:1300;right:12px;top:calc(60px + var(--qk,0px) + env(safe-area-inset-top));width:min(400px,calc(100vw - 24px));height:min(640px,calc(100dvh - 90px));flex-direction:column;background:var(--panel,var(--surface));color:var(--fg);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px var(--shadow);overflow:hidden;}
 #aiPanel.show{display:flex;}
@@ -75,10 +76,10 @@ const GEAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="
 
 function buildUi(){
   const bar=document.querySelector('#topbar .searchbar');
-  if(bar&&!$('aiBtn')&&(getKey()||OPEN_TO_ALL)){const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AIに旅の相談';b.setAttribute('aria-label','AIに旅の相談');b.innerHTML=SPARK+'AI';bar.appendChild(b);
+  if(bar&&!$('aiBtn')&&(getKey()||OPEN_TO_ALL)){const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AI旅行プランナー';b.setAttribute('aria-label','AI旅行プランナー');b.innerHTML=SPARK+'AI';bar.appendChild(b);
     b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;$('aiText').focus();};}
-  const p=document.createElement('div');p.id='aiPanel';p.setAttribute('role','dialog');p.setAttribute('aria-label','AI相談');
-  p.innerHTML=`<div class="ai-h"><b>AI相談</b><button type="button" id="aiNew">新しい相談</button><button type="button" id="aiSetBtn" title="設定" aria-label="設定">${GEAR}</button><button type="button" class="ai-x" id="aiClose" title="閉じる" aria-label="閉じる">✕</button></div>
+  const p=document.createElement('div');p.id='aiPanel';p.setAttribute('role','dialog');p.setAttribute('aria-label','AI旅行プランナー');
+  p.innerHTML=`<div class="ai-h"><b>AI旅行プランナー</b><button type="button" id="aiNew">新しい相談</button><button type="button" id="aiSetBtn" title="設定" aria-label="設定">${GEAR}</button><button type="button" class="ai-x" id="aiClose" title="閉じる" aria-label="閉じる">✕</button></div>
   <div class="ai-set" id="aiSet"><label for="aiKeyIn">アクセスキー</label><input id="aiKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="管理者から受け取ったキー">
     <div class="ai-row"><button type="button" id="aiKeySave">保存</button><button type="button" class="ai-g" id="aiKeyTest">接続を確認</button><span class="ai-msg" id="aiKeyMsg"></span></div></div>
   <div class="ai-log" id="aiLog" aria-live="polite"></div>
@@ -108,7 +109,7 @@ const SUGGEST=['近くで雨の日も楽しめる場所','片道1時間以内の
 function render(){
   const log=$('aiLog');if(!log)return;
   if(!getKey()&&!OPEN_TO_ALL){log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
-  if(!S.view.length&&!busy){log.innerHTML='<div class="ai-a">行き先の提案や、行程づくりを手伝います。地図にピンを立て、頼まれれば行程も編集します。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
+  if(!S.view.length&&!busy){log.innerHTML='<div class="ai-a">行き先のご提案、行程づくりをお手伝いします！行程の編集も可能です。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
     log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));return;}
   log.innerHTML=S.view.map(v=>{
     if(v.k==='u')return `<div class="ai-u">${esc(v.t)}</div>`;
@@ -270,14 +271,24 @@ async function driveTimes(inp){
 /* ---------- ピン ---------- */
 function pinIcon(){return {path:google.maps.SymbolPath.CIRCLE,scale:13,fillColor:'#7c3aed',fillOpacity:1,strokeColor:'#fff',strokeWeight:2.5};}
 function clearPins(){pinMarkers.forEach(m=>m.setMap(null));pinMarkers=[];}
+function layerSync(){if(typeof renderLayerPanel==='function')try{renderLayerPanel();}catch(e){}}
+function removePin(n){const k=S.pins.length;S.pins=S.pins.filter(p=>p.number!==n);if(S.pins.length===k)return;save();drawPins();if(typeof infoWindow!=='undefined'&&infoWindow)try{infoWindow.close();}catch(e){}}
+function clearAllPins(){if(!S.pins.length)return;S.pins=[];save();drawPins();}
+// AIのピンを、ふつうの保存ピン（tabi_pins）として残す。AIのピンは地図から外す
+function keepPin(n){const p=S.pins.find(x=>x.number===n);if(!p||typeof addSavedPin!=='function')return;
+  const kept=addSavedPin({name:p.name,lat:p.lat,lng:p.lng,sub:p.addr||''});if(!kept)return;
+  removePin(n);if(typeof showStatus==='function'){showStatus('ピンを残しました（レイヤーの「ピン」に入ります）',false);if(typeof hideStatusLater==='function')hideStatusLater();}}
+window.aiAdvisor={pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),remove:removePin,clear:clearAllPins,keep:keepPin,
+  focus:n=>{const i=S.pins.findIndex(p=>p.number===n);if(i<0||!pinMarkers[i])return;map.panTo(pinMarkers[i].getPosition());if(map.getZoom()<13)map.setZoom(13);google.maps.event.trigger(pinMarkers[i],'click');}};
 function drawPins(){
   clearPins();if(typeof map==='undefined'||!map||!window.google)return;
   S.pins.forEach(p=>{const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,icon:pinIcon(),zIndex:2000+p.number,title:p.name,
       label:{text:String(p.number),color:'#fff',fontWeight:'800',fontSize:'13px'}});
     m.addListener('click',()=>{const e=encodeURIComponent(p.name);
-      const html=`<div class="popup"><h3>${circ(p.number)} ${esc(p.name)}</h3>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${p.addr?`<div class="meta">${esc(p.addr)}</div>`:''}<div class="links"><button class="dest" onclick="window.routeTo(${p.lat},${p.lng},'${e}')">ルートに追加</button>${typeof circleIsoBtns==='function'?circleIsoBtns(p.lat,p.lng,p.name):''}</div></div>`;
+      const html=`<div class="popup"><h3>${circ(p.number)} ${esc(p.name)}</h3>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${p.addr?`<div class="meta">${esc(p.addr)}</div>`:''}<div class="meta" style="color:var(--muted);font-size:11px;">AI旅行プランナーの提案</div><div class="links"><button class="dest" onclick="window.aiAdvisor.keep(${p.number})">ピンを残す</button><button class="dest" onclick="window.routeTo(${p.lat},${p.lng},'${e}')">ルートに追加</button>${typeof circleIsoBtns==='function'?circleIsoBtns(p.lat,p.lng,p.name):''}</div></div>`;
       if(typeof openInfo==='function')openInfo(m,html);});
     pinMarkers.push(m);});
+  layerSync();
 }
 function placePins(inp){
   const pins=Array.isArray(inp.pins)?inp.pins.slice(0,8):[];const bad=[];const next=[];
