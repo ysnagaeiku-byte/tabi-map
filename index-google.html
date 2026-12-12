@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
 <title>たびマップ（ドライブサポートツール）</title>
 <meta name="description" content="ドライブの計画をまとめて。ルート・費用・休憩・行程表を作れる地図ツール。" />
 <meta property="og:title" content="たびマップ（ドライブサポートツール）" />
@@ -9215,14 +9215,14 @@ function taxiToggleEnabled(){
       try{if(typeof festB3d!=='undefined'&&festB3d){festB3dDirty=true;festB3d.requestRedraw();}}catch(e){}
     },250);
   });
-  // PCのトラックパッドのピンチ（ctrl+ホイール／Safariのジェスチャー）が地図以外の所で起きるとページ全体が拡大され、見切れたままになる→地図以外では無効
-  if(!IS_TOUCH){
-    document.addEventListener('wheel',e=>{if(e.ctrlKey&&!(e.target.closest&&e.target.closest('#map,.gm-style')))e.preventDefault();},{passive:false});
-    ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>{if(!(e.target.closest&&e.target.closest('#map,.gm-style')))e.preventDefault();},{passive:false}));
-  }
+  // ピンチ（PCのトラックパッド＝ctrl+ホイール、iPhone/iPad＝Safariのジェスチャー）が地図以外の所で起きるとページ全体が拡大され、見切れたままになる→地図以外では無効
+  if(!IS_TOUCH)document.addEventListener('wheel',e=>{if(e.ctrlKey&&!(e.target.closest&&e.target.closest('#map,.gm-style')))e.preventDefault();},{passive:false});
+  ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>{if(!(e.target.closest&&e.target.closest('#map,.gm-style')))e.preventDefault();},{passive:false}));
+  // スマホ：パネル等のダブルタップで拡大しない（地図は地図側で扱う）
+  if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=5"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

@@ -57,7 +57,7 @@ const css=document.createElement('style');css.textContent=`
 #aiPanel .ai-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
 #aiPanel .ai-sug button{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer;}
 #aiPanel .ai-in{display:flex;gap:6px;align-items:flex-end;padding:8px 10px 10px;border-top:1px solid var(--line);}
-#aiPanel textarea{flex:1;resize:none;max-height:120px;min-height:38px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);padding:8px 10px;font:inherit;font-size:15px;line-height:1.45;}
+#aiPanel textarea{flex:1;resize:none;max-height:120px;min-height:38px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);padding:8px 10px;font:inherit;font-size:16px;line-height:1.45;}
 #aiPanel .ai-send{flex:none;height:38px;border:none;border-radius:12px;background:var(--accent-btn);color:#fff;font-weight:800;padding:0 14px;cursor:pointer;}
 #aiPanel .ai-send:disabled{opacity:.5;cursor:default;}
 #aiPanel .ai-set{padding:12px 14px;border-bottom:1px solid var(--line);font-size:13px;display:none;}
@@ -88,7 +88,7 @@ const GEAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="
 function makeBtn(){const bar=document.querySelector('#topbar .searchbar');const has=getKey()||OPEN_TO_ALL;const old=$('aiBtn');
   if(!has){if(old)old.remove();return;}if(!bar||old)return;
   const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AI旅行プランナー';b.setAttribute('aria-label','AI旅行プランナー');b.innerHTML=SPARK+'AI';bar.appendChild(b);
-  b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;$('aiText').focus();};}
+  b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;if(!TOUCH)$('aiText').focus();};}   // スマホは開いただけでキーボードを出さない
 function buildUi(){
   const bar=document.querySelector('#topbar .searchbar');
   makeBtn();
@@ -110,8 +110,16 @@ function buildUi(){
 }
 const IS_TOUCH_=()=>typeof IS_TOUCH!=='undefined'&&IS_TOUCH;
 function autoSize(){const t=$('aiText');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
-function open(){$('aiPanel').classList.add('show');render();if(typeof toolMenuClose==='function')try{toolMenuClose();}catch(e){}}
+function open(){$('aiPanel').classList.add('show');fitKb();render();if(typeof toolMenuClose==='function')try{toolMenuClose();}catch(e){}}
 function close(){$('aiPanel').classList.remove('show');}
+// スマホ：キーボードが出ても、パネルを見えている範囲（キーボードの上）に収める
+const TOUCH=window.matchMedia('(hover:none) and (pointer:coarse)').matches;
+function fitKb(){const p=$('aiPanel'),vv=window.visualViewport;if(!p)return;
+  if(!vv||innerWidth>767||!p.classList.contains('show')){p.style.bottom='';p.style.height='';return;}
+  const kb=Math.max(0,innerHeight-vv.height-vv.offsetTop);
+  if(kb<60){p.style.bottom='';p.style.height='';return;}
+  p.style.bottom=kb+'px';p.style.height=Math.max(220,Math.min(innerHeight*0.72,vv.height-12))+'px';}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitKb);visualViewport.addEventListener('scroll',fitKb);}
 async function testKey(){const m=$('aiKeyMsg');m.textContent='確認中…';
   try{const r=await fetch(apiBase()+'/api/v1/me',{headers:{Authorization:'Bearer '+getKey()}});const j=await r.json().catch(()=>({}));
     m.textContent=r.ok?`使えます（今日 ${j.used}/${j.limit} 回）`:(r.status===401?'キーが違います':'接続できません（'+r.status+'）');}
