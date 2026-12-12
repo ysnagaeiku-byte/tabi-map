@@ -26,7 +26,8 @@ const apiBase=()=>{let a='';try{a=localStorage.getItem(LS_API)||'';}catch(e){}re
 /* ---------- 状態 ---------- */
 // msgs：APIへ送る会話（受け取ったままの形で送り返す）／reg：place_id→場所（ツールで取得したものだけ）／pins：地図のピン／view：画面の表示
 let S={msgs:[],reg:{},pins:[],view:[]};
-let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];
+let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];let pendingCards=null;
+const PHOTO_KEEP_MS=30*86400000;   // 写真（Googleの施設写真のURL）は30日を過ぎたら出さない
 function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}localStorage.setItem(LS_CONV,JSON.stringify(S));}catch(e){}}
 function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if(o&&Array.isArray(o.msgs)){S={msgs:o.msgs,reg:o.reg||{},pins:o.pins||[],view:o.view||[]};}}catch(e){}}
 
@@ -68,6 +69,16 @@ const css=document.createElement('style');css.textContent=`
 #aiPanel .ai-set .ai-row .ai-g{background:var(--surface-2);color:var(--fg);}
 #aiPanel .ai-set .ai-msg{color:var(--muted);font-size:12px;}
 #aiPanel .ai-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:aiDots 1.2s steps(4) infinite;}
+#aiPanel .ai-cards{align-self:stretch;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:-2px -2px 0;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;}
+#aiPanel .ai-card{flex:none;width:148px;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;}
+#aiPanel .ai-card:active{transform:scale(.98);}
+#aiPanel .ai-ph{position:relative;display:block;width:100%;height:98px;background:var(--surface);}
+#aiPanel .ai-ph img{width:100%;height:100%;object-fit:cover;display:block;}
+#aiPanel .ai-ph.none{background:linear-gradient(135deg,rgba(139,92,246,.18),rgba(59,130,246,.18));}
+#aiPanel .ai-ph i{position:absolute;left:7px;top:7px;width:22px;height:22px;border-radius:50%;background:#7c3aed;color:#fff;font-style:normal;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3);}
+#aiPanel .ai-cn{padding:7px 9px 2px;font-size:12.5px;font-weight:800;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+#aiPanel .ai-at{padding:0 9px 7px;font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#aiPanel .ai-at a{color:var(--muted);}
 @keyframes aiDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 `;document.head.appendChild(css);
 
@@ -117,8 +128,12 @@ function render(){
     if(v.k==='t')return `<div class="ai-t">${esc(v.t)}</div>`;
     if(v.k==='e')return `<div class="ai-e">${esc(v.t)}</div>`;
     if(v.k==='ed')return `<div class="ai-ed"><b>行程を変更しました</b><ul>${v.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="ai-eb"><button type="button" data-undo="${v.u}"${undos[v.u]?'':' disabled'}>元に戻す</button><button type="button" data-show="1">行程を見る</button></div></div>`;
+    if(v.k==='cards'){const old=Date.now()-(v.ts||0)>PHOTO_KEEP_MS;
+      return '<div class="ai-cards">'+v.items.map(c=>`<div class="ai-card" role="button" tabindex="0" data-n="${c.n}"><span class="ai-ph${(c.photo&&!old)?'':' none'}">${(c.photo&&!old)?`<img loading="lazy" decoding="async" alt="" src="${esc(c.photo)}">`:''}<i>${c.n}</i></span><span class="ai-cn">${esc(c.name)}</span>${(c.attr&&!old)?`<span class="ai-at">写真：${c.attr.href?`<a href="${esc(c.attr.href)}" target="_blank" rel="noopener noreferrer">${esc(c.attr.name)}</a>`:esc(c.attr.name)}</span>`:''}</div>`).join('')+'</div>';}
     return `<div class="ai-n">${esc(v.t)}</div>`;}).join('')+(busy?'<div class="ai-t ai-dots" id="aiBusy">考えています</div>':'');
   log.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undo(b.dataset.undo));
+  log.querySelectorAll('.ai-card img').forEach(img=>img.onerror=()=>{const ph=img.parentNode;img.remove();if(ph)ph.classList.add('none');});
+  log.querySelectorAll('.ai-card').forEach(c=>{const go=e=>{if(e.target.closest('a'))return;const n=+c.dataset.n;if(!S.pins.some(p=>p.number===n))return;if(window.innerWidth<700)close();window.aiAdvisor.focus(n);};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go(e);};});
   log.querySelectorAll('[data-show]').forEach(b=>b.onclick=showRoute);
   log.scrollTop=log.scrollHeight;
   const sb=$('aiSend');if(sb)sb.disabled=busy;
@@ -198,7 +213,7 @@ async function ask(text){
     S.msgs.length=mark;   // 途中で失敗した依頼は会話から外す（次の依頼を正しい形で送るため）
     add({k:'e',t:e instanceof ApiErr?e.message:'エラーが起きました。もう一度送ってください。'});
     if(!(e instanceof ApiErr))console.warn('ai',e);
-  }finally{busy=false;save();render();}
+  }finally{if(pendingCards){add(pendingCards);pendingCards=null;}busy=false;save();render();}
 }
 
 /* ---------- ツールの実行 ---------- */
@@ -232,6 +247,8 @@ const okLL=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs
 function straightKm(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;return S.reg[id]||null;}
 
+// 写真の撮影者（Googleの html_attributions）を、名前と https のリンクだけ取り出す
+function photoAttr(list){const h=Array.isArray(list)&&list[0];if(!h)return null;try{const d=new DOMParser().parseFromString(String(h),'text/html');const a=d.querySelector('a');const name=(d.body.textContent||'').trim().slice(0,60);const href=a&&/^https:\/\//.test(a.getAttribute('href')||'')?a.getAttribute('href'):'';return name?{name,href}:null;}catch(e){return null;}}
 function searchPlaces(inp){return new Promise(res=>{
   const q=String(inp.query||'').trim().slice(0,120);if(!q)return res({error:'query が空です'});
   if(typeof placesSvc==='undefined'||!placesSvc)return res({error:'施設検索を使えません（Googleのキーが未設定）'});
@@ -243,6 +260,7 @@ function searchPlaces(inp){return new Promise(res=>{
     if(s!==SS.OK||!r)return res({error:'検索に失敗しました（'+s+'）'});
     res({results:r.slice(0,5).map(p=>{const lat=p.geometry.location.lat(),lng=p.geometry.location.lng();
       S.reg[p.place_id]={place_id:p.place_id,name:p.name,lat,lng,addr:p.formatted_address||''};
+      const ph=p.photos&&p.photos[0];if(ph&&ph.getUrl)try{S.reg[p.place_id].photo=ph.getUrl({maxWidth:480});S.reg[p.place_id].attr=photoAttr(ph.html_attributions);}catch(e){}   // 写真は画面のカードにだけ使う（AIには渡さない）
       const o={place_id:p.place_id,name:p.name,address:(p.formatted_address||'').replace(/^日本、?〒?[\d-]*\s*/,''),lat:r4(lat),lng:r4(lng),business_status:p.business_status||'UNKNOWN'};
       if(p.rating)o.rating=p.rating;if(p.user_ratings_total)o.ratings_count=p.user_ratings_total;
       if(p.types)o.types=p.types.filter(t=>t!=='point_of_interest'&&t!=='establishment').slice(0,3);
@@ -297,6 +315,8 @@ function placePins(inp){
   if(!next.length)return Promise.resolve({error:'ピンを立てられる場所がありません（search_places で取得した place_id を使ってください）',unknown_place_ids:bad});
   if(inp.mode==='add'){const nums=new Set(next.map(p=>p.number));S.pins=S.pins.filter(p=>!nums.has(p.number)).concat(next);}else S.pins=next;
   S.pins.sort((a,b)=>a.number-b.number);drawPins();
+  const cards=next.map(p=>{const r=S.reg[p.place_id]||{};return {n:p.number,name:p.name,photo:r.photo||'',attr:r.attr||null};});
+  if(cards.some(c=>c.photo))pendingCards={k:'cards',ts:Date.now(),items:cards};   // 写真カードは、AIの答えの下に出す
   const bb=new google.maps.LatLngBounds();S.pins.forEach(p=>bb.extend(p));if(ctxOrigin&&ctxOrigin.src!=='地図の中心')bb.extend(ctxOrigin);
   map.fitBounds(bb,{top:90,bottom:window.matchMedia('(max-width:767px)').matches?Math.round(window.innerHeight*0.72):40,left:40,right:window.matchMedia('(max-width:767px)').matches?40:430});
   add({k:'t',t:`地図にピンを立てました（${S.pins.length}か所）`});
