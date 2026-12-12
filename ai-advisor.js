@@ -69,8 +69,8 @@ const css=document.createElement('style');css.textContent=`
 #aiPanel .ai-set .ai-row .ai-g{background:var(--surface-2);color:var(--fg);}
 #aiPanel .ai-set .ai-msg{color:var(--muted);font-size:12px;}
 #aiPanel .ai-dots::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:aiDots 1.2s steps(4) infinite;}
-#aiPanel .ai-cards{align-self:stretch;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:-2px -2px 0;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;}
-#aiPanel .ai-card{flex:none;width:148px;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;}
+#aiPanel .ai-cards{align-self:stretch;flex:none;display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:-2px -2px 0;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;}
+#aiPanel .ai-card{flex:none;width:148px;min-height:150px;scroll-snap-align:start;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow:hidden;cursor:pointer;display:flex;flex-direction:column;}
 #aiPanel .ai-card:active{transform:scale(.98);}
 #aiPanel .ai-ph{position:relative;display:block;width:100%;height:98px;background:var(--surface);}
 #aiPanel .ai-ph img{width:100%;height:100%;object-fit:cover;display:block;}
@@ -85,10 +85,13 @@ const css=document.createElement('style');css.textContent=`
 const SPARK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
 const GEAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>';
 
+function makeBtn(){const bar=document.querySelector('#topbar .searchbar');const has=getKey()||OPEN_TO_ALL;const old=$('aiBtn');
+  if(!has){if(old)old.remove();return;}if(!bar||old)return;
+  const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AI旅行プランナー';b.setAttribute('aria-label','AI旅行プランナー');b.innerHTML=SPARK+'AI';bar.appendChild(b);
+  b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;$('aiText').focus();};}
 function buildUi(){
   const bar=document.querySelector('#topbar .searchbar');
-  if(bar&&!$('aiBtn')&&(getKey()||OPEN_TO_ALL)){const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AI旅行プランナー';b.setAttribute('aria-label','AI旅行プランナー');b.innerHTML=SPARK+'AI';bar.appendChild(b);
-    b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;$('aiText').focus();};}
+  makeBtn();
   const p=document.createElement('div');p.id='aiPanel';p.setAttribute('role','dialog');p.setAttribute('aria-label','AI旅行プランナー');
   p.innerHTML=`<div class="ai-h"><b>AI旅行プランナー</b><button type="button" id="aiNew">新しい相談</button><button type="button" id="aiSetBtn" title="設定" aria-label="設定">${GEAR}</button><button type="button" class="ai-x" id="aiClose" title="閉じる" aria-label="閉じる">✕</button></div>
   <div class="ai-set" id="aiSet"><label for="aiKeyIn">アクセスキー</label><input id="aiKeyIn" type="password" autocomplete="off" spellcheck="false" placeholder="管理者から受け取ったキー">
@@ -299,7 +302,7 @@ function clearAllPins(){if(!S.pins.length)return;S.pins=[];save();drawPins();}
 function keepPin(n){const p=S.pins.find(x=>x.number===n);if(!p||typeof addSavedPin!=='function')return;
   const kept=addSavedPin({name:p.name,lat:p.lat,lng:p.lng,sub:p.addr||''});if(!kept)return;
   removePin(n);if(typeof showStatus==='function'){showStatus('ピンを残しました（レイヤーの「ピン」に入ります）',false);if(typeof hideStatusLater==='function')hideStatusLater();}}
-window.aiAdvisor={pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),remove:removePin,clear:clearAllPins,keep:keepPin,
+window.aiAdvisor={refreshBtn:()=>{makeBtn();render();},pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),remove:removePin,clear:clearAllPins,keep:keepPin,
   focus:n=>{const i=S.pins.findIndex(p=>p.number===n);if(i<0||!pinMarkers[i])return;map.panTo(pinMarkers[i].getPosition());if(map.getZoom()<13)map.setZoom(13);google.maps.event.trigger(pinMarkers[i],'click');}};
 function drawPins(){
   clearPins();if(typeof map==='undefined'||!map||!window.google)return;
