@@ -241,7 +241,7 @@ function panel(){
     if(it.t==='photo')r+=`<button type="button" class="me-tb${it.fr?' on':''}" data-a="fr">白いふち</button>`;
     if(editing!==it.id)r+=`<label class="me-op">透明度<input type="range" min="0" max="90" step="5" value="${Math.round((1-it.op)*100)}" id="meOp" aria-label="透明度"></label>`;
     r+=`<button type="button" class="me-tb${it.sm==='map'?' on':''}" data-a="sm" title="オン：地図を拡大・縮小すると同じ割合で伸び縮みする／オフ：読みやすい大きさを保つ">地図に合わせて拡大</button>`;
-    r+=`<button type="button" class="me-ib" data-a="front" aria-label="いちばん前へ" title="いちばん前へ">${IC.front}</button><button type="button" class="me-ib" data-a="back" aria-label="いちばん後ろへ" title="いちばん後ろへ">${IC.back}</button><button type="button" class="me-ib" data-a="dup" aria-label="複製" title="複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="削除" title="削除">${IC.del}</button>`;
+    r+=`<button type="button" class="me-ib" data-a="front" aria-label="いちばん前へ" title="いちばん前へ">${IC.front}</button><button type="button" class="me-ib" data-a="back" aria-label="いちばん後ろへ" title="いちばん後ろへ">${IC.back}</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="複製" title="複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="削除" title="削除">${IC.del}</button></span>`;
     h+='<div class="me-row me-props">'+r+'</div>';
     if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
@@ -336,7 +336,10 @@ const css=document.createElement('style');css.textContent=`
 .h-n::after,.h-s::after{width:18px;height:7px;left:6px;top:11.5px;border-radius:4px;}.h-e::after,.h-w::after{width:7px;height:18px;left:11.5px;top:6px;border-radius:4px;}
 .h-nw,.h-se{cursor:nwse-resize;}.h-ne,.h-sw{cursor:nesw-resize;}.h-n,.h-s{cursor:ns-resize;}.h-e,.h-w{cursor:ew-resize;}.h-p1,.h-p2{cursor:crosshair;}
 .h-rot{top:-30px;cursor:grab;}.h-rot::after{background:#0a84ff;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);}
-@media(max-width:600px){#editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:50px;}}
+.me-fix{display:flex;gap:2px;}
+@media(min-width:601px){.me-props{flex-wrap:wrap;overflow:visible;}.me-fix{margin-left:auto;}}
+@media(max-width:600px){.me-fix{position:sticky;right:0;margin-left:auto;padding-left:4px;background:var(--p-bg,var(--panel));border-radius:10px;box-shadow:-8px 0 8px -4px var(--p-bg,transparent);}
+#editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:50px;}}
 `;document.head.appendChild(css);
 
 window.mapEdit={open,close,layerHtml,layerBind,pack,load,count:()=>items.length};

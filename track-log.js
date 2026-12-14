@@ -142,7 +142,7 @@ function recover(){   // 精算の前に閉じられた記録を軌跡にする�
   if(!r)return;const pts=okPts(r.pts),lt=pts.length?pts[pts.length-1][2]*1000:(r.t0||0);
   if(r.sid!==sid&&Date.now()-lt<180000){setTimeout(recover,180000);return;}
   try{localStorage.removeItem(K_REC);}catch(e){}
-  if(makeTrack(r,{suffix:'（精算前に終了）'}))say('前回、精算の前に閉じた移動の記録を、軌跡としてレイヤーに保存しました');
+  if(makeTrack(r,{suffix:'（精算前に終了）'}))setTimeout(()=>say('前回、精算の前に閉じた移動の記録を、軌跡としてレイヤーに保存しました'),3000);   // 起動時の案内に上書きされないように少し待つ
 }
 window.trackLog={onFix,begin,settle,discard,onStop,layerHtml,layerBind,load,recording:()=>rec?rec.pts.length:0,count:()=>tracks.length,serialize:()=>tracks.map(plain)};
 (function wait(n){

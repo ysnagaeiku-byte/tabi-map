@@ -7021,7 +7021,7 @@ function openWxPref(prefName){
 const WXM_KEY='tabi_wxmode_on';
 const WX_STYLE={fillColor:'#1c7ed6',fillOpacity:0.01,strokeColor:'#1c7ed6',strokeWeight:0.5,strokeOpacity:0,zIndex:1};   // 押せる範囲だけ（線は「都道府県の境界」の極細線が描く）
 // 都道府県の区切りは、ルート・到達圏のタブを開いている間は押せないようにする（地図を押して地点を置く操作を受け取らない）
-function wxClickSync(){if(wxData)wxData.setStyle(Object.assign({},WX_STYLE,{clickable:!(activeTab==='route'||activeTab==='iso'||activeTab==='edit')}));}
+function wxClickSync(){if(wxData)wxData.revertStyle();if(wxData)wxData.setStyle(Object.assign({},WX_STYLE,{clickable:!(activeTab==='route'||activeTab==='iso'||activeTab==='edit')}));}
 function toggleWeatherMode(quiet){
   quiet=quiet===true;
   if(wxOn){if(wxData)wxData.setMap(null);wxOn=false;try{localStorage.setItem(WXM_KEY,'0');}catch(e){}renderToolMenu();showStatus('天気予報モード OFF',false);hideStatusLater();return;}
@@ -9260,7 +9260,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=7"><\/script><script src="track-log.js?v=1"><\/script><script src="map-edit.js?v=1"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=7"><\/script><script src="track-log.js?v=2"><\/script><script src="map-edit.js?v=2"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
