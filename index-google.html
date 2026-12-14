@@ -1407,6 +1407,10 @@
   html:not(.fest) #myLocFab, html:not(.fest) #trackFab, html:not(.fest) #layerBtn, html:not(.fest) #settleBtn, html:not(.fest) #imgBtn{border:none;background:var(--chip);box-shadow:var(--elev-sm);}
   html:not(.fest) #myLocFab, html:not(.fest) #trackFab{color:var(--accent);}
   html:not(.fest) #myLocFab.on, html:not(.fest) #trackFab.on{background:var(--accent);color:#fff;}
+  html:not(.fest) #trackFab.cab{background:linear-gradient(180deg,#ffd83d,#ffc400);color:#1c1c1e;} html:not(.fest) #trackFab.cab small{color:#1c1c1e;}   /* 追跡＝タクシー：空車は黄色、追跡中は黒に黄色で行灯が灯る */
+  html:not(.fest) #trackFab.cab .cab-l,html:not(.fest) #trackFab.cab .cab-lamp{fill:currentColor;stroke:none;}
+  html:not(.fest) #trackFab.cab.on{background:#1c1c1e;color:#ffd60a;box-shadow:0 0 0 2px #ffd60a,0 4px 14px rgba(0,0,0,.35);} html:not(.fest) #trackFab.cab.on small{color:#ffd60a;}
+  html:not(.fest) #trackFab.cab.on .cab-lamp{fill:#ff453a;filter:drop-shadow(0 0 2.5px #ff453a);}
   html:not(.fest) #myLocFab small, html:not(.fest) #trackFab small, html:not(.fest) #layerBtn small, html:not(.fest) #settleBtn small, html:not(.fest) #imgBtn small{letter-spacing:0;font-size:9px;}
   html:not(.fest) #myLocFab .svgi, html:not(.fest) #trackFab .svgi, html:not(.fest) #layerBtn .svgi, html:not(.fest) #settleBtn .svgi, html:not(.fest) #imgBtn .svgi{stroke-width:1.9;}
   @media(min-width:601px){   /* PC：少し小さくして間をつめる（ルートのシートを開いたとき、上の時計に重ならないように） */
@@ -1716,6 +1720,7 @@
   <div class="tabs" id="tabs"></div>
   <div id="customPanel"></div>
   <div id="isoPanel"></div>
+  <div id="editPanel" aria-label="マップの編集"></div>
   <div id="tourPanel" aria-label="観光特集"></div>
 </div>
 <div id="festBaseBar"></div>
@@ -2033,9 +2038,9 @@ const cssvar=v=>getComputedStyle(document.documentElement).getPropertyValue(v).t
 const catColor=k=>cssvar(CATS[k]?CATS[k].cv:'--muted')||'#888';
 const TAB_ORDER=FEST?['custom','iso','route']   // 試験用（学園祭）では「温泉郷」は使わないので出さない
   :RAIL?['custom','iso','route']   // 鉄道マップ：観光特集は出さない
-  :['tour','custom','route']; // 温泉郷・温泉/銭湯・駐車場・SA/PA・到達圏はカスタムタブの中で切り替える
+  :['tour','custom','edit','route']; // 温泉郷・温泉/銭湯・駐車場・SA/PA・到達圏はカスタムタブの中で切り替える
 const ISO_IN_CUSTOM=!FEST&&!RAIL;   // ドライブ版：到達圏はカスタムタブの中から開く（タブは出さない）
-const TAB_META={onsengo:{label:'温泉郷',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'到達圏',emoji:'',cv:'--accent'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
+const TAB_META={onsengo:{label:'温泉郷',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'到達圏',emoji:'',cv:'--accent'},edit:{label:'マップの編集',emoji:'',cv:'--c-edit'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
 // 均一料金区間（普通車ベース・ETC概算／車種はVEH係数で按分）— 距離別ではなく定額の有料区間
 const FLAT_ROADS=[
   {re:/アクアライン|海ほたる|木更津金田/,yen:800,name:'東京湾アクアライン'},
@@ -2558,6 +2563,7 @@ document.getElementById('themeBtn').onclick=()=>{
 const TAB_ICONS={tour:'<path d="M2.8 19.2 9 9.6l4 6 2.4-3.4 5.8 7z"/><circle cx="17.2" cy="6.4" r="2.1"/>',
   custom:'<path d="M12 21.2s-6.6-5.5-6.6-11a6.6 6.6 0 0 1 13.2 0c0 5.5-6.6 11-6.6 11z"/><circle cx="12" cy="10.2" r="2.3"/>',
   iso:'<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.1"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
+  edit:'<path d="M12 5H6.8A2.8 2.8 0 0 0 4 7.8v9.4A2.8 2.8 0 0 0 6.8 20h9.4a2.8 2.8 0 0 0 2.8-2.8V12"/><path d="m9.6 14.4.7-3.1 7.5-7.5a1.7 1.7 0 0 1 2.4 2.4l-7.5 7.5z"/>',
   route:'<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19h5.3a4 4 0 0 0 0-8H9.5a4 4 0 0 1 0-8h6.3"/>'};
 const tabsEl=document.getElementById('tabs');
 function buildTabs(){tabsEl.innerHTML='';
@@ -2573,7 +2579,7 @@ function buildTabs(){tabsEl.innerHTML='';
 function setPlain(){
   activeTab=null;buildTabs();try{wxClickSync();}catch(e){}
   if(map)map.setOptions({disableDoubleClickZoom:false}); // ルート以外は通常のダブルクリックズームに戻す
-  customPanel.classList.remove('open');document.getElementById('isoPanel').classList.remove('open');routeSheet.classList.remove('open');tourPanel.classList.remove('open');
+  customPanel.classList.remove('open');document.getElementById('isoPanel').classList.remove('open');routeSheet.classList.remove('open');tourPanel.classList.remove('open');if(window.mapEdit)mapEdit.close();
   document.getElementById('controls').style.display='none';
   if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷/POI/到達圏レイヤーはタブ離脱後も保持
 }
@@ -2585,11 +2591,13 @@ function selectTab(key){
   customPanel.classList.toggle('open',key==='custom');tourPanel.classList.toggle('open',key==='tour');
   document.getElementById('isoPanel').classList.toggle('open',isoMode);
   routeSheet.classList.toggle('open',routeMode);
+  if(window.mapEdit)mapEdit[key==='edit'?'open':'close']();
   if(routeMode)routeSheet.classList.remove('collapsed'); // 「ルート・費用」を押したら常に展開（前回の収納状態を引きずらない）
-  document.getElementById('controls').style.display=(routeMode||isoMode||key==='tour')?'none':'flex';
+  document.getElementById('controls').style.display=(routeMode||isoMode||key==='tour'||key==='edit')?'none':'flex';
   if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷レイヤー/到達圏はタブを切り替えても保持
   if(key==='custom'){buildCustomPanel();runSearch();}
   else if(key==='tour'){tourOpen();}
+  else if(key==='edit'){}   // マップの編集：中身は map-edit.js
   else if(isoMode){buildIsoPanel();showStatus('地図をタップして到達圏の基準地点を設定',false);hideStatusLater();}
   else if(routeMode){renderPoints();updatePrefHint();showStatus('地図を「ダブルタップ」で地点を追加できます（誤操作防止）',false);hideStatusLater();}
   else{runSearch();}
@@ -2681,7 +2689,7 @@ function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
 // どの画面からでも押せる「全消去」：レイヤー・ピン・到達圏・距離円・保存車両・ルートをまとめて消去
 function clearAllObjects(){
-  if(!confirm('地図上のレイヤー・到達圏・距離円・検索ピン・ルート（ルートタブの行程と割り勘の車両）をすべて消去します。\n※「保存済みのピン集合」と「お気に入り登録された施設」は残ります。よろしいですか？'))return;
+  if(!confirm('地図上のレイヤー・到達圏・距離円・検索ピン・ルート（ルートタブの行程と割り勘の車両）をすべて消去します。\n※「保存済みのピン集合」と「お気に入り登録された施設」'+(window.mapEdit?'「移動の軌跡」「マップの編集」':'')+'は残ります。よろしいですか？'))return;
   didAutoCollapse=false;
   clearAllBuffers();
   removeTempPin();
@@ -2838,10 +2846,10 @@ function startLiveLoc(){
   liveWatchId=navigator.geolocation.watchPosition(pos=>{
     const la=pos.coords.latitude,ln=pos.coords.longitude,acc=pos.coords.accuracy;
     updateLiveLoc(la,ln,acc);updateSpeed(pos);
-    try{taxiSync();taxiOnFix(pos);}catch(e){console.warn('taxi',e);}try{navOnFix(pos);}catch(e){console.warn('nav',e);}
+    try{taxiSync();taxiOnFix(pos);}catch(e){console.warn('taxi',e);}try{if(window.trackLog)trackLog.onFix(pos);}catch(e){console.warn('trk',e);}try{navOnFix(pos);}catch(e){console.warn('nav',e);}
     if(!liveFirstFix){liveFirstFix=true;statusEl.classList.remove('show');map.setCenter({lat:la,lng:ln});if(map.getZoom()<15)map.setZoom(16);
       showStatus('リアルタイム追跡中（ドラッグで追従解除・ボタン再タップで停止）',false);hideStatusLater();
-      if(activeTab&&activeTab!=='route'&&activeTab!=='iso'&&activeTab!=='onsengo')runSearch();
+      if(activeTab&&activeTab!=='route'&&activeTab!=='iso'&&activeTab!=='edit'&&activeTab!=='onsengo')runSearch();
     }else if(liveFollow){map.panTo({lat:la,lng:ln});}
     liveFabUi();
   },err=>{
@@ -2857,6 +2865,7 @@ function startLiveLoc(){
 function stopLiveLoc(){
   if(liveWatchId!=null){try{navigator.geolocation.clearWatch(liveWatchId);}catch(e){}}
   liveWatchId=null;liveFollow=true;liveFabUi();speedChip(false);
+  try{if(window.trackLog)trackLog.onStop();}catch(e){console.warn('trk',e);}
   try{taxiOnTrackStop();}catch(e){console.warn('taxi',e);}  // メーターは一時停止（内容は保持）
   try{if(navOn)navStop('追跡の終了にともない走行支援ナビを終了しました');}catch(e){}
 }
@@ -3146,7 +3155,7 @@ window.fetchDetail=function(pid){
   });
 };
 function runSearch(){
-  if(activeTab==='onsengo'||activeTab==='route')return;
+  if(activeTab==='onsengo'||activeTab==='route'||activeTab==='edit')return;
   touchDepTime(); // 検索などの操作時に出発日時を現在時刻へ自動更新（手動指定時を除く）
   if(!map.getBounds()||map.getZoom()<11){showStatus('もう少しズームしてから検索してください',false);hideStatusLater();return;}
   let cats=(activeTab==='custom')?[...customSelected]:[activeTab];
@@ -3761,6 +3770,8 @@ function renderLayerPanel(){
       aiPins.forEach(p=>{h+=`<div class="ly-item ly-subitem"><span class="ai-num">${p.number}</span><span class="ly-name ai-go" data-n="${p.number}" style="cursor:pointer;">${escapeHtml(p.name)}${p.addr?`<br><small style="color:var(--muted);font-weight:500;">${escapeHtml(p.addr)}</small>`:''}</span><button class="ly-del ai-del" data-n="${p.number}" title="このピンを削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
       h+='</div>';}
   }
+  if(window.trackLog)h+=trackLog.layerHtml();   // 移動の軌跡
+  if(window.mapEdit)h+=mapEdit.layerHtml();     // マップの編集
   savedRoutes.forEach((r,i)=>{
     h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・¥${r.toll.toLocaleString()}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
     h+=`<div class="ly-acts"><button class="ly-btn ly-ren" data-e="${i}" title="この車両の表示名を変えます">${SVG_PEN}名前を変更</button>${(r.pts&&r.pts.length)?`<button class="ly-btn ly-reedit" data-ed="${i}" title="この車両の地点をルートタブに読み込み、経由地や順番を編集します">${SVG_ROUTE}工程を再編集</button>`:''}</div>`;
@@ -3770,8 +3781,9 @@ function renderLayerPanel(){
     h=`<div class="ly-item ly-grp"><span class="ly-sw fw-all${festWayOn?' on':''}" style="border:1px solid #f76707;cursor:pointer;" title="構内の動線を${festWayOn?'消す':'表示'}"></span><span class="ly-name">構内の動線 <small style="color:var(--muted);font-weight:500;">${festWayOn?nOn+'/'+FEST_WAYL.length+'要素':'非表示（左のスイッチ・各要素で表示）'}</small></span>`+(festWayOn?`<button class="ly-del" id="lyFestWayDel" title="構内の動線をすべて消す"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button>`:'')+`</div>`
       +FEST_WAYL.map(([k,lab,col])=>`<div class="ly-item" style="padding-left:14px;"><span class="ly-sw fw-sw${festWayOn&&festWayL[k]?' on':''}" data-k="${k}" style="border:1px solid ${col};"></span><span class="ly-name">${lab}</span></div>`).join('')+h;
   }
-  if(!savedRoutes.length&&!isoShapes.length&&!onsenLayerOn&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉郷・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
+  if(!savedRoutes.length&&!isoShapes.length&&!onsenLayerOn&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉郷・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
   list.innerHTML=h;
+  if(window.trackLog)trackLog.layerBind(list);if(window.mapEdit)mapEdit.layerBind(list);
   const lyOnsen=document.getElementById('lyOnsen');if(lyOnsen)lyOnsen.onclick=toggleOnsenLayer;
   const fwDel=document.getElementById('lyFestWayDel');if(fwDel)fwDel.onclick=()=>festDrawWays(false);
   list.querySelectorAll('.fw-sw').forEach(sw=>sw.onclick=()=>{const k=sw.dataset.k;
@@ -3827,8 +3839,8 @@ function serializeCurrentLayer(){ // 現在のレイヤーを永続化可能な�
   return {routes,pins,buffers};
 }
 async function saveCurrentLayerSet(){
-  const data=serializeCurrentLayer();
-  if(!data.routes.length&&!data.pins.length&&!data.buffers.length){showStatus('保存するレイヤーがありません（ルートを保存・ピンを残す・距離円を追加してください）',false);hideStatusLater();return;}
+  const data=serializeCurrentLayer(),nT=window.trackLog?trackLog.count():0,nE=window.mapEdit?mapEdit.count():0;
+  if(!data.routes.length&&!data.pins.length&&!data.buffers.length&&!nT&&!nE){showStatus('保存するレイヤーがありません（ルートを保存・ピンを残す・距離円を追加してください）',false);hideStatusLater();return;}
   let sets;try{sets=await getLayerSets();}catch(e){sets=[];}
   if(sets.length>=MAX_LAYER_SETS){showStatus('保存上限（'+MAX_LAYER_SETS+'件）に達しています。設定→「保存したレイヤー」で不要なものを削除してください',false);hideStatusLater();return;}
   const d=new Date(),z=n=>String(n).padStart(2,'0');
@@ -3836,7 +3848,8 @@ async function saveCurrentLayerSet(){
   const name=(prompt('保存するレイヤーの名前',defName)||'').trim();
   if(!name)return;
   const set={id:Date.now(),name,at:d.toISOString(),routes:data.routes,pins:data.pins,buffers:data.buffers};
-  try{await idbPut(set);showStatus('「'+name+'」にレイヤーを保存しました（ルート'+data.routes.length+'・ピン'+data.pins.length+'・距離円'+data.buffers.length+'）。設定→「保存したレイヤー」から参照',false);hideStatusLater();}
+  if(window.trackLog)set.tracks=trackLog.serialize();if(window.mapEdit)try{set.edits=await mapEdit.pack();}catch(e){}   // 移動の軌跡・マップの編集（写真も一緒に）
+  try{await idbPut(set);showStatus('「'+name+'」にレイヤーを保存しました（ルート'+data.routes.length+'・ピン'+data.pins.length+'・距離円'+data.buffers.length+(nT?'・軌跡'+nT:'')+(nE?'・編集'+nE:'')+'）。設定→「保存したレイヤー」から参照',false);hideStatusLater();}
   catch(e){try{const arr=JSON.parse(localStorage.getItem('tabi_layer_sets')||'[]');arr.push(set);localStorage.setItem('tabi_layer_sets',JSON.stringify(arr));showStatus('「'+name+'」を保存しました',false);hideStatusLater();}catch(e2){showStatus('保存に失敗しました（'+((e2&&e2.name==='QuotaExceededError')?'保存容量が不足':'エラー')+'）。不要なルート/レイヤーを削除してお試しください',false);hideStatusLater();}}
 }
 function rebuildSavedRouteObj(r){ // 保存ルート1件を地図に復元（restoreStateの再構築と同等）
@@ -3859,12 +3872,13 @@ async function loadLayerSet(id){ // 保存レイヤーを読み込み（現在�
   let set=null;try{set=await idbGet(id);}catch(e){}
   if(!set){try{set=(JSON.parse(localStorage.getItem('tabi_layer_sets')||'[]')).find(s=>s.id===id);}catch(_){}}
   if(!set)return;
-  const cur=serializeCurrentLayer(),hasCur=cur.routes.length||cur.pins.length||cur.buffers.length;
-  if(hasCur&&!confirm('現在のレイヤー（ルート'+cur.routes.length+'・ピン'+cur.pins.length+'・距離円'+cur.buffers.length+'）を、保存レイヤー「'+set.name+'」で置き換えます。よろしいですか？'))return;
+  const cur=serializeCurrentLayer(),nT=set.tracks&&window.trackLog?trackLog.count():0,nE=set.edits&&window.mapEdit?mapEdit.count():0,hasCur=cur.routes.length||cur.pins.length||cur.buffers.length||nT||nE;   // 軌跡・編集を含まない以前の保存分では、今ある軌跡・編集はそのまま残す
+  if(hasCur&&!confirm('現在のレイヤー（ルート'+cur.routes.length+'・ピン'+cur.pins.length+'・距離円'+cur.buffers.length+(nT?'・軌跡'+nT:'')+(nE?'・編集'+nE:'')+'）を、保存レイヤー「'+set.name+'」で置き換えます。よろしいですか？'))return;
   clearCurrentLayerObjects();
   (set.routes||[]).forEach(r=>savedRoutes.push(rebuildSavedRouteObj(r)));
   (set.pins||[]).forEach(o=>{const pin={id:o.id||Date.now()+Math.floor(Math.random()*1e6),name:o.name,lat:o.lat,lng:o.lng,sub:o.sub||'',visible:o.visible!==false,color:o.color||null,note:o.note||'',label:o.label||null};pin.marker=makePinMarker(pin);if(pin.visible===false&&pin.marker)pin.marker.setMap(null);savedPins.push(pin);if(pin.label&&pin.label.on&&pin.visible!==false)pinLabels[pin.id]=makePinLabel(pin);});
   (set.buffers||[]).forEach(b=>{if(b.lat!=null&&b.lng!=null)drawBuffer(b.lat,b.lng,b.name);});
+  if(set.tracks&&window.trackLog)trackLog.load(set.tracks);if(set.edits&&window.mapEdit)await mapEdit.load(set.edits);
   persistPins();persistState();renderLayerPanel();renderSettlePanel();if(activeTab==='custom')buildCustomPanel();
   document.getElementById('lsOverlay').classList.remove('open');
   document.getElementById('layerPanel').classList.add('open');
@@ -3893,7 +3907,7 @@ async function renderLayerSets(){
   sets=sets.slice().sort((a,b)=>(b.id||0)-(a.id||0));
   if(!sets.length){box.innerHTML='<div class="ls-empty">保存したレイヤーはありません。<br>レイヤーパネル右上の「保存」で、現在のレイヤー（ルート・ピン・距離円）を名前を付けて保存できます。</div>';return;}
   const fmtAt=iso=>{try{const d=new Date(iso),z=n=>String(n).padStart(2,'0');return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes());}catch(e){return'';}};
-  box.innerHTML='<div class="ls-count">'+sets.length+' / '+MAX_LAYER_SETS+' 件</div>'+sets.map(s=>`<div class="ls-item"><div class="ls-main"><div class="ls-name">${escapeHtml(s.name)}</div><div class="ls-meta">${fmtAt(s.at)}　ルート${(s.routes||[]).length}・ピン${(s.pins||[]).length}・距離円${(s.buffers||[]).length}</div></div><button class="ls-load" data-id="${s.id}">読込</button><button class="ls-ren" data-id="${s.id}" title="名前を変更">✎</button><button class="ls-del" data-id="${s.id}" title="削除">✕</button></div>`).join('');
+  box.innerHTML='<div class="ls-count">'+sets.length+' / '+MAX_LAYER_SETS+' 件</div>'+sets.map(s=>`<div class="ls-item"><div class="ls-main"><div class="ls-name">${escapeHtml(s.name)}</div><div class="ls-meta">${fmtAt(s.at)}　ルート${(s.routes||[]).length}・ピン${(s.pins||[]).length}・距離円${(s.buffers||[]).length}${s.tracks&&s.tracks.length?'・軌跡'+s.tracks.length:''}${s.edits&&s.edits.items&&s.edits.items.length?'・編集'+s.edits.items.length:''}</div></div><button class="ls-load" data-id="${s.id}">読込</button><button class="ls-ren" data-id="${s.id}" title="名前を変更">✎</button><button class="ls-del" data-id="${s.id}" title="削除">✕</button></div>`).join('');
   box.querySelectorAll('.ls-load').forEach(b=>b.onclick=()=>loadLayerSet(+b.dataset.id));
   box.querySelectorAll('.ls-ren').forEach(b=>b.onclick=()=>renameLayerSet(+b.dataset.id));
   box.querySelectorAll('.ls-del').forEach(b=>b.onclick=()=>deleteLayerSet(+b.dataset.id));
@@ -6508,6 +6522,8 @@ document.getElementById('geoBtn').onclick=doGeocode;
   ts.addEventListener('blur',()=>setTimeout(()=>{if(!ts.value.trim()){const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';}},220));
   tc.onclick=()=>{ts.value='';tc.classList.remove('show');const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';};
 })();
+if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='追跡（タクシーメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
+  f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
 function toggleRouteSheet(){routeSheet.classList.toggle('collapsed');if(lastDistanceKm!=null)updateCost();}
 let didAutoCollapse=false; // 自動折りたたみは1ルートにつき初回のみ（経由地追加のたびに閉じない）
 function maybeCollapse(){if(didAutoCollapse)return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
@@ -6755,7 +6771,7 @@ function h2cLoad(){
   return h2cP;
 }
 let imgMoving=true;   // 地図が動いている間（idle で false）
-const IMG_SKIP=/(^|\s)(gm-control-active|gm-bundled-control|gm-fullscreen-control|gm-svpc|gm-style-mtc|gm-style-iw-a|gm-style-iw-t|gm-style-iw-c)(\s|$)/;
+const IMG_SKIP=/(^|\s)(gm-control-active|gm-bundled-control|gm-fullscreen-control|gm-svpc|gm-style-mtc|gm-style-iw-a|gm-style-iw-t|gm-style-iw-c|me-ui)(\s|$)/;
 /** 画像にする前の写し（画面そのものは変えない）の手直し：
  *  ・Google が地図の目印に付ける負の重なり順（z-index）を正の値にずらす（そのままだと目印の文字「的」などが地図の下に描かれて消える）
  *  ・大きさの指定がない SVG 画像（Google のロゴ）を、表示中の大きさの PNG にしてから描かせる（そのままだと大きく崩れる） */
@@ -7005,7 +7021,7 @@ function openWxPref(prefName){
 const WXM_KEY='tabi_wxmode_on';
 const WX_STYLE={fillColor:'#1c7ed6',fillOpacity:0.01,strokeColor:'#1c7ed6',strokeWeight:0.5,strokeOpacity:0,zIndex:1};   // 押せる範囲だけ（線は「都道府県の境界」の極細線が描く）
 // 都道府県の区切りは、ルート・到達圏のタブを開いている間は押せないようにする（地図を押して地点を置く操作を受け取らない）
-function wxClickSync(){if(wxData)wxData.setStyle(Object.assign({},WX_STYLE,{clickable:!(activeTab==='route'||activeTab==='iso')}));}
+function wxClickSync(){if(wxData)wxData.setStyle(Object.assign({},WX_STYLE,{clickable:!(activeTab==='route'||activeTab==='iso'||activeTab==='edit')}));}
 function toggleWeatherMode(quiet){
   quiet=quiet===true;
   if(wxOn){if(wxData)wxData.setMap(null);wxOn=false;try{localStorage.setItem(WXM_KEY,'0');}catch(e){}renderToolMenu();showStatus('天気予報モード OFF',false);hideStatusLater();return;}
@@ -9118,6 +9134,7 @@ function taxiHide(){
 function taxiStart(){
   taxiState='run';taxiAdv=0;taxiAdvBase=0;taxiDist=0;taxiSlowMs=0;taxiUnits=0;taxiT0=Date.now();taxiT1=0;taxiFix=null;
   taxiPaused=false;taxiPauseAt=0;taxiPauseMs=0;
+  if(window.trackLog)trackLog.begin();   // 移動の軌跡：1分に1回の記録を始める
   const el=document.getElementById('taxiMeter');if(el)el.classList.remove('show-rcpt');
   taxiCalc();taxiFareShown=taxiFare;taxiRender();requestAnimationFrame(taxiOffset);
   showStatus('タクシーメーター：賃走を開始しました（メーター '+taxiFmt(taxiFare)+'円）',false);hideStatusLater();
@@ -9128,6 +9145,12 @@ function taxiSettle(){
   const el=document.getElementById('taxiMeter');
   if(el){taxiFolded=false;el.classList.remove('mini','show-tbl');el.classList.add('show-rcpt');}
   taxiBuildRcpt();taxiRender();requestAnimationFrame(taxiOffset);
+  taxiTrack();
+}
+// 精算：記録した点をつないで移動の軌跡にし、レイヤーに残す（結果は領収書の下にも書く）
+function taxiTrack(){
+  if(!window.trackLog)return;let t=null;try{t=trackLog.settle({dist:taxiDist,ms:taxiElapsed(),fare:taxiFare});}catch(e){console.warn('trk',e);return;}
+  const n=document.querySelector('#txmRcpt .txm-rc-n');if(n)n.insertAdjacentHTML('afterbegin',t?'移動の軌跡：'+t.pts.length+'点をレイヤーに保存しました<br>':'移動がほとんどないため、軌跡は保存していません<br>');
 }
 function taxiReset(){
   taxiState='idle';taxiAdv=0;taxiAdvBase=0;taxiDist=0;taxiSlowMs=0;taxiUnits=0;taxiFare=0;taxiFareShown=-1;taxiT0=0;taxiT1=0;taxiFix=null;
@@ -9210,7 +9233,7 @@ function taxiToggleEnabled(){
   taxiBuildTbl();
   const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn;};
   on('txmGrip',()=>{taxiFolded=!taxiFolded;el.classList.toggle('mini',taxiFolded);requestAnimationFrame(taxiOffset);});
-  on('txmStart',()=>{if(taxiState==='run')taxiReset();else taxiStart();});
+  on('txmStart',()=>{if(taxiState==='run'){if(window.trackLog){if(trackLog.recording()>1&&!confirm('精算せずに空車に戻すと、ここまでの移動の軌跡は保存されません。よろしいですか？'))return;trackLog.discard();}taxiReset();}else taxiStart();});
   on('txmPay',()=>{if(taxiState==='run')taxiSettle();else if(taxiState==='paid'){el.classList.toggle('show-rcpt');requestAnimationFrame(taxiOffset);}});
   on('txmTblBtn',()=>{el.classList.toggle('show-tbl');requestAnimationFrame(taxiOffset);});
   on('txmDock',()=>{taxiCfg.dock=(taxiCfg.dock==='t')?'b':'t';taxiSave();el.classList.toggle('dock-t',taxiCfg.dock==='t');el.classList.toggle('dock-b',taxiCfg.dock!=='t');requestAnimationFrame(taxiOffset);});
@@ -9237,7 +9260,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=7"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=7"><\/script><script src="track-log.js?v=1"><\/script><script src="map-edit.js?v=1"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
