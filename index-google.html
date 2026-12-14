@@ -779,7 +779,8 @@
   .fp-p{width:15px;height:15px;border-radius:3.5px;background:#1971c2;border:1.7px solid #fff;color:#fff;font:900 9.5px/11.6px sans-serif;text-align:center;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.3);}
   .fp-p.sm{width:12px;height:12px;border-radius:2.5px;border-width:1.3px;font:900 7.5px/9.4px sans-serif;}   /* 有料・9号館駐車場以外のPは少し小さく */
   .fp-mc,.fp-gb{line-height:0;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));}
-  .fest-pin.fz-tiny>.fp-gb{transform:scale(.55);}   /* ごみ収集場所の印：既定の視点では極小 */
+  .fest-pin .fp-ev,.fest-pin .fp-p,.fest-pin .fp-mc,.fest-pin .fp-gb,.fest-pin .fp-en,.fest-pin .fp-bs,.fest-peer svg{transform:scale(var(--pz,1));}
+  .fest-pin.fz-tiny>.fp-gb{transform:scale(calc(.55*var(--pz,1)));}   /* ごみ収集場所の印：既定の視点では極小 */
   .fest-pin>.fp-ln{display:block;line-height:0;} .fest-pin.fz-tiny>.fp-ln{display:none;}   /* 出店区画の提灯：既定の視点では出さない */
   .fp-en{width:20px;height:20px;position:relative;}
   .fp-en::before{content:"";position:absolute;inset:3px;background:#e8590c;border:2px solid #fff;transform:rotate(45deg);box-shadow:0 1px 3px rgba(0,0,0,.3);}
@@ -2671,7 +2672,7 @@ function drawIso(mbData,sel,center){
       isoShapes.push(new google.maps.Circle({center,radius:(m/60)*speed*1000,strokeColor:col,strokeWeight:2,strokeOpacity:.85,fillColor:col,fillOpacity:.05,map,clickable:false,zIndex:idx}));
     }
   });
-  isoShapes.push(new google.maps.Marker({position:center,map,icon:dotIcon('#d93025',6.5),zIndex:6}));
+  isoShapes.push(zoomPin(new google.maps.Marker({position:center,map,icon:dotIcon('#d93025',6.5),zIndex:6})));
   const b=new google.maps.LatLngBounds();isoShapes.forEach(s=>{if(s.getPaths)s.getPaths().forEach(pa=>pa.forEach(ll=>b.extend(ll)));else if(s.getBounds&&s.getBounds())b.union(s.getBounds());});if(!b.isEmpty())map.fitBounds(b,60);
   document.getElementById('isoClearFab').classList.add('show'); // どのタブからでも消去できる常設ボタン
   isoVisible=true;renderLayerPanel(); // 到達圏をレイヤーへ（表示中）
@@ -2765,6 +2766,24 @@ function hideStatusLater(){if(statusTimer)clearTimeout(statusTimer);statusTimer=
 function dot(color,scale){return {path:google.maps.SymbolPath.CIRCLE,scale:scale||11,fillColor:color,fillOpacity:1,strokeColor:cssvar('--panel'),strokeWeight:2};}
 const PIN_PATH='M12 0C5.37 0 0 5.37 0 12c0 8.4 12 24 12 24s12-15.6 12-24C24 5.37 18.63 0 12 0z';
 function pinIcon(color,scale){return {path:PIN_PATH,fillColor:color,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:1.4,scale:scale||1.5,anchor:new google.maps.Point(12,36),labelOrigin:new google.maps.Point(12,12)};}
+// 縮尺に合わせたピンの大きさ（全版共通）：引くほど小さくする。zoomPin(m) で登録したピンは、縮尺が変わるたびに元の大きさ×倍率で描き直す
+// 本祭支援ツールは構内の既定の視点を等倍とし、そこから引いた分だけ縮める
+function pinZoomF(){const z=map&&map.getZoom?map.getZoom():null;if(z==null)return 1;
+  if(FEST){const d=festCamZoom()-z-0.5;return d<=0?1:Math.max(.55,Math.round((1-d*.14)*20)/20);}
+  const r=Math.round(z);return r>=13?1:({12:.84,11:.78,10:.7,9:.64,8:.58})[r]||.54;}
+const zpPins=new Set();let zpMap=null,zpF=1;   // WeakRef で持つ（消したピンを抱え続けない）
+function zpIcon(ic,f){if(!ic||f===1)return ic;
+  if(ic.path!=null)return Object.assign({},ic,{scale:(ic.scale||1)*f,strokeWeight:(ic.strokeWeight||0)*Math.max(f,.7)});
+  if(!ic.scaledSize)return ic;const pt=p=>p?new google.maps.Point(p.x*f,p.y*f):p,o=Object.assign({},ic,{scaledSize:new google.maps.Size(ic.scaledSize.width*f,ic.scaledSize.height*f)});
+  if(ic.anchor)o.anchor=pt(ic.anchor);if(ic.labelOrigin)o.labelOrigin=pt(ic.labelOrigin);return o;}
+function zpApply(m,f){m.__zSet(zpIcon(m.__zIcon,f));
+  if(m.__zFont){const L=m.getLabel();if(L)m.setLabel(Object.assign({},L,{fontSize:Math.max(6.5,m.__zFont*f).toFixed(1)+'px'}));}}
+function zoomPin(m,keepLabel){   // keepLabel＝文字の大きさは変えない（車両名など）
+  if(map&&zpMap!==map){zpMap=map;zpF=pinZoomF();map.addListener('zoom_changed',pinZoomSync);}
+  const L=m.getLabel();m.__zIcon=m.getIcon();m.__zFont=(!keepLabel&&L&&parseFloat(L.fontSize))||0;
+  m.__zSet=m.setIcon.bind(m);m.setIcon=ic=>{m.__zIcon=ic;m.__zSet(zpIcon(ic,zpF));};   // 色の変更などで差し替えても縮小を保つ
+  zpPins.add(new WeakRef(m));if(zpF!==1)zpApply(m,zpF);return m;}
+function pinZoomSync(){const f=pinZoomF();if(f===zpF)return;zpF=f;zpPins.forEach(r=>{const m=r.deref();if(m)zpApply(m,f);else zpPins.delete(r);});}
 // 小さい円マーカー（ルート上の休憩・到達圏中心など控えめに見せたいピン用。中心アンカー）
 function dotIcon(color,scale){return {path:google.maps.SymbolPath.CIRCLE,fillColor:color,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2,scale:scale||7};}
 // 現在地：GPS誤差(accuracy m)を半径にした円＋中心ドット
@@ -2895,10 +2914,10 @@ function festShRender(){
     const dla=p.dla!=null?p.dla:p.la,dln=p.dln!=null?p.dln:p.ln;   // なめらかに動かしている表示位置
     const svg=festShSvg(col,rot),lbl=p.n+(stale?'（'+(p.lost&&age<FEST_SH_STALE?'途絶':festShAgo(age))+'）':'');
     if(mode==='gm'){
-      if(!p.gm){p.gm=new google.maps.Marker({map,zIndex:90,clickable:true,title:''});p.gm.addListener('click',()=>festShInfo(id));p.gk=null;}
+      if(!p.gm){p.gm=zoomPin(new google.maps.Marker({map,zIndex:90,clickable:true,title:''}),true);p.gm.addListener('click',()=>festShInfo(id));p.gk=null;}
       p.gm.setPosition({lat:dla,lng:dln});const k=svg+lbl;
-      if(p.gk!==k){p.gk=k;p.gm.setOptions({title:lbl,icon:{url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(30,30),anchor:new google.maps.Point(15,15),labelOrigin:new google.maps.Point(15,37)},
-        label:{text:lbl,className:'fest-peer-lbl',color:'#1c1f24',fontSize:'11px',fontWeight:'800'}});}
+      if(p.gk!==k){p.gk=k;p.gm.setIcon({url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(30,30),anchor:new google.maps.Point(15,15),labelOrigin:new google.maps.Point(15,37)});
+        p.gm.setOptions({title:lbl,label:{text:lbl,className:'fest-peer-lbl',color:'#1c1f24',fontSize:'11px',fontWeight:'800'}});}
       if(p.gm.getMap()!==map)p.gm.setMap(map);
     }else if(p.gm){p.gm.setMap(null);p.gm=null;}
     if(mode==='pin'){
@@ -3054,7 +3073,7 @@ function festShInit(){
 }
 function addPoiMarker(lat,lng,cat,tags){
   const c=CATS[cat]||{emoji:''},color=catColor(cat);
-  const m=new google.maps.Marker({position:{lat,lng},map,icon:pinIcon(color),label:{text:c.emoji||'・',fontSize:(String(c.emoji).length>1?'8.5px':'11px'),color:'#fff',fontWeight:'700'},title:tags.name||''});
+  const m=zoomPin(new google.maps.Marker({position:{lat,lng},map,icon:pinIcon(color),label:{text:c.emoji||'・',fontSize:(String(c.emoji).length>1?'8.5px':'11px'),color:'#fff',fontWeight:'700'},title:tags.name||''}));
   m.addListener('click',()=>{if(!openInfo(m,popupHtml(tags,lat,lng,cat)))return;setTimeout(()=>fillRakuten(),300);});
   poiAdd(cat,m);
 }
@@ -3068,7 +3087,7 @@ const PLACES={onsen:{keyword:'温泉'},parking:{type:'parking'},hotel:{type:'lod
 function addPlaceMarker(place,cat){
   const loc=place.geometry&&place.geometry.location;if(!loc)return;
   const c=CATS[cat]||{emoji:''},color=catColor(cat);
-  const m=new google.maps.Marker({position:loc,map,icon:pinIcon(color),label:{text:c.emoji||'・',fontSize:(String(c.emoji).length>1?'8.5px':'11px'),color:'#fff',fontWeight:'700'},title:place.name});
+  const m=zoomPin(new google.maps.Marker({position:loc,map,icon:pinIcon(color),label:{text:c.emoji||'・',fontSize:(String(c.emoji).length>1?'8.5px':'11px'),color:'#fff',fontWeight:'700'},title:place.name}));
   m.addListener('click',()=>{
     if(place.place_id)_placeReg[place.place_id]={place,cat};
     if(!openInfo(m,placePopup(place,cat)))return; // 再クリックで閉じたら詳細は取得しない
@@ -3220,7 +3239,7 @@ function onsenScale(o){return ONSEN_SCALE[o.s||2]||ONSEN_SCALE[2];}
 function taxOku(tx){return (tx/100000).toFixed(2)+'億円';}
 function renderOnsenGo(){clearArr(onsengoMarkers);
   [...ONSEN_GO].sort((a,b)=>(a.s||2)-(b.s||2)).forEach(o=>{const sc=onsenScale(o);
-    const m=new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map,icon:onsenIcon(sc.c,sc.sz),label:{text:'♨',fontSize:Math.round(4+sc.sz*5.5)+'px',color:'#fff',fontWeight:'700'},title:o.name+'（'+sc.l+'）',zIndex:(o.s||2)});
+    const m=zoomPin(new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map,icon:onsenIcon(sc.c,sc.sz),label:{text:'♨',fontSize:Math.round(4+sc.sz*5.5)+'px',color:'#fff',fontWeight:'700'},title:o.name+'（'+sc.l+'）',zIndex:(o.s||2)}));
     m._s=o.s||2;m.addListener('click',()=>onsenOpen(m,o));onsengoMarkers.push(m);});
   guideLoad('onsen').catch(()=>{});   // 紹介文・写真の一覧（約60KB）を先に読んでおく。写真そのものは吹き出しを開いたときに読む
   if(!renderOnsenGo._lod){renderOnsenGo._lod=true;if(map)map.addListener('zoom_changed',applyOnsenLod);} // ズームで表示密度を調整（一度だけ登録）
@@ -3454,14 +3473,11 @@ function computePointRoles(){
   return roles;
 }
 function roleColor(label){if(label==='出発'||label==='帰宅')return FEST?'#2f9e44':'#34c759';if(label.indexOf('目的')===0)return FEST?'#e03131':'#ff3b30';return cssvar('--accent');}
-// 経由地・目的地のピン：番号入りの真円（白い縁と柔らかい影）。出発・帰宅は従来のしずく形のまま、引きの縮尺では小さくする
+// 経由地・目的地のピン：番号入りの真円（白い縁と柔らかい影）。出発・帰宅は従来のしずく形のまま（引きの縮尺での縮小は zoomPin）
 const STOP_D=22,STOP_BOX=30;
 function stopIcon(color){const c=encodeURIComponent(color);
   const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='${STOP_BOX}' height='${STOP_BOX}' viewBox='0 0 30 30'><defs><filter id='s' x='-30%' y='-30%' width='160%' height='160%'><feDropShadow dx='0' dy='1' stdDeviation='1.1' flood-color='%23000' flood-opacity='.32'/></filter></defs><circle cx='15' cy='14' r='${STOP_D/2-1}' fill='${c}' stroke='%23fff' stroke-width='2' filter='url(%23s)'/></svg>`;
   return {url:'data:image/svg+xml,'+svg,scaledSize:new google.maps.Size(STOP_BOX,STOP_BOX),anchor:new google.maps.Point(15,14),labelOrigin:new google.maps.Point(15,14)};}
-function originScale(){const z=map&&map.getZoom?map.getZoom()||12:12;return z>=13?1.3:z>=11?1.12:z>=9?0.95:0.8;}
-function originMarkerSync(){const sc=originScale();routeMarkers.forEach(m=>{if(!m.__orig)return;if(m.__sc===sc)return;m.__sc=sc;m.setIcon(pinIcon(m.__col,sc));const L=m.getLabel();if(L)m.setLabel(Object.assign({},L,{fontSize:(sc>=1.12?10:sc>=0.95?9:8)+'px'}));});}
-let originZoomHooked=false;
 function roleShort(label){return label==='出発'?'出':label==='帰宅'?'帰':label.indexOf('目的')===0?'的':label.replace('経由地','');}
 function renderPoints(){
   clearArr(routeMarkers);updateSegExport();renderFavs();
@@ -3474,11 +3490,9 @@ function renderPoints(){
     const label=roles[i],color=roleColor(label),badge=label.replace('経由地','経由').replace('目的地','目的');
     const isOrig=FEST||label==='出発'||label==='帰宅';
     let m;
-    if(isOrig){const sc=FEST?1.3:originScale();m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:pinIcon(color,sc),label:{text:roleShort(label),fontSize:(sc>=1.12?10:sc>=0.95?9:8)+'px',color:'#fff',fontWeight:'700'},title:IS_TOUCH?'':'ドラッグで移動',zIndex:30}); // タッチ端末は誤操作防止でドラッグ無効
-      if(!FEST){m.__orig=true;m.__col=color;m.__sc=sc;}}
+    if(isOrig){m=zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:pinIcon(color,1.3),label:{text:roleShort(label),fontSize:'10px',color:'#fff',fontWeight:'700'},title:IS_TOUCH?'':'ドラッグで移動',zIndex:30}));} // タッチ端末は誤操作防止でドラッグ無効
     else{const num=label.replace('経由地','').replace('目的地','');   // 経由地・目的地は番号だけを真円に
-      m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:stopIcon(color),label:{text:num,fontSize:(num.length>1?'9.5px':'11px'),color:'#fff',fontWeight:'700'},title:IS_TOUCH?label:label+'（ドラッグで移動）',zIndex:31});}
-    if(!FEST&&!originZoomHooked&&map){originZoomHooked=true;map.addListener('zoom_changed',originMarkerSync);}
+      m=zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:stopIcon(color),label:{text:num,fontSize:(num.length>1?'9.5px':'11px'),color:'#fff',fontWeight:'700'},title:IS_TOUCH?label:label+'（ドラッグで移動）',zIndex:31}));}
     if(!IS_TOUCH)m.addListener('dragend',ev=>{points[i]={lat:+ev.latLng.lat().toFixed(6),lng:+ev.latLng.lng().toFixed(6),label:p.label,stay:p.stay||0,role:p.role};renderPoints();computeRoute();});
     m.addListener('click',()=>openRoutePointPopup(i,m)); // 出発/経由/目的ピンをクリック→情報・距離円・到達圏
     routeMarkers.push(m);
@@ -3591,7 +3605,7 @@ function saveCurrentRoute(){
   const polys=[new google.maps.Polyline({path:d.fullPath,strokeColor:(mapIsDark()?'#000':'#ffffff'),strokeOpacity:.7,strokeWeight:7,map,zIndex:2}),
                new google.maps.Polyline({path:d.fullPath,strokeColor:color,strokeOpacity:.95,strokeWeight:3.8,map,zIndex:3})];
   const ends=[points[0],points[points.length-1]];
-  const markers=ends.map((p,k)=>new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,icon:pinIcon(color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4}));
+  const markers=ends.map((p,k)=>zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,icon:pinIcon(color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4})));
   const ev=window.editingVehicle||null;
   const label=(points[0].label||'出発').split(',')[0]+'→'+(points[points.length-1].label||'目的').split(',')[0];
   const eff=parseFloat(document.getElementById('eff').value)||0,price=parseFloat(document.getElementById('price').value)||0;
@@ -3663,7 +3677,7 @@ function restoreState(){
         polys=[new google.maps.Polyline({path:r.path,strokeColor:(mapIsDark()?'#000':'#ffffff'),strokeOpacity:.7,strokeWeight:7,map,zIndex:2}),
                new google.maps.Polyline({path:r.path,strokeColor:r.color,strokeOpacity:.95,strokeWeight:3.8,map,zIndex:3})];
         const a=r.path[0],b=r.path[r.path.length-1];
-        markers=[a,b].map((p,k)=>new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4}));
+        markers=[a,b].map((p,k)=>zoomPin(new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4})));
         if(r.visible===false){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
       }
       savedRoutes.push(Object.assign({},r,{polys,markers,visible:r.visible!==false}));
@@ -3831,7 +3845,7 @@ function rebuildSavedRouteObj(r){ // 保存ルート1件を地図に復元（res
     polys=[new google.maps.Polyline({path:r.path,strokeColor:(mapIsDark()?'#000':'#ffffff'),strokeOpacity:.7,strokeWeight:7,map,zIndex:2}),
            new google.maps.Polyline({path:r.path,strokeColor:r.color,strokeOpacity:.95,strokeWeight:3.8,map,zIndex:3})];
     const a=r.path[0],b=r.path[r.path.length-1];
-    markers=[a,b].map((p,k)=>new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4}));
+    markers=[a,b].map((p,k)=>zoomPin(new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4})));
     if(r.visible===false){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
   }
   return Object.assign({},r,{polys,markers,visible:r.visible!==false});
@@ -5242,7 +5256,7 @@ function finalizeRests(list,box){
     const ovStay=restStayOv[r.t]; // 手入力した休憩時間があれば既定に戻さず維持
     const rest={t:r.t,name:r.name,kind:r.kind,lat:r.lat,lng:r.lng,stay:(ovStay!=null?ovStay:restStay),stayManual:(ovStay!=null),data:r.data};
     lastRests.push(rest);
-    const m=new google.maps.Marker({position:{lat:r.lat,lng:r.lng},map,icon:dotIcon('#8a5a2b',8.5),label:{text:'休',fontSize:'9px',color:'#fff',fontWeight:'700'},title:r.name,zIndex:5});
+    const m=zoomPin(new google.maps.Marker({position:{lat:r.lat,lng:r.lng},map,icon:dotIcon('#8a5a2b',8.5),label:{text:'休',fontSize:'9px',color:'#fff',fontWeight:'700'},title:r.name,zIndex:5}));
     m.addListener('click',()=>openInfo(m,restPopupHtml(r)));
     rest._marker=m;restMarkers.push(m); // 削除時にこのピンを消せるよう休憩に紐付け
   });
@@ -6242,7 +6256,7 @@ function removeTempPin(){if(tempPin){tempPin.setMap(null);tempPin=null;}}
 function placeTempPin(lat,lng,name,sub){
   touchDepTime(); // 検索でピンを置く操作時にも出発日時を更新
   removeTempPin();
-  const m=new google.maps.Marker({position:{lat,lng},map,icon:pinIcon('#5f6368',1.5),label:{text:'●',fontSize:'11px',color:'#fff'},opacity:.95,zIndex:55,animation:google.maps.Animation.DROP});
+  const m=zoomPin(new google.maps.Marker({position:{lat,lng},map,icon:pinIcon('#5f6368',1.5),label:{text:'●',fontSize:'11px',color:'#fff'},opacity:.95,zIndex:55,animation:google.maps.Animation.DROP}));
   m._info={lat,lng,name,sub};m.addListener('click',()=>openTempPopup(m));tempPin=m;
   map.panTo({lat,lng});if(map.getZoom()<14)map.setZoom(15);openTempPopup(m);
 }
@@ -6252,13 +6266,13 @@ function openTempPopup(m){const i=m._info,e=encodeURIComponent(i.name||''),es=i.
 // ===== 常設ピン（保存ピン）：友達の最寄り駅などを地図に残し、レイヤータブに個別表示・カスタムタブで一括保存/描画 =====
 // 保存ピン＝休憩(茶円)と区別したピンクの円。ハロー(外周の淡い輪)＋白フチ＋濃い縁で明暗どちらの地図でも埋もれず目立つ
 function pinHaloIcon(color){
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34">'
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">'
     +'<circle cx="17" cy="17" r="15" fill="'+color+'" fill-opacity="0.28"/>'
     +'<circle cx="17" cy="17" r="9" fill="'+color+'" stroke="#ffffff" stroke-width="3"/>'
     +'<circle cx="17" cy="17" r="10.5" fill="none" stroke="'+color+'" stroke-width="1.4" stroke-opacity="0.9"/></svg>';
   return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(34,34),anchor:new google.maps.Point(17,17)};
 }
-function makePinMarker(o){const m=new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:(o.visible!==false)?map:null,icon:pinHaloIcon(o.color||'#e6197a'),zIndex:66,title:o.name||''});m._info={lat:o.lat,lng:o.lng,name:o.name,sub:o.sub,id:o.id};
+function makePinMarker(o){const m=zoomPin(new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:(o.visible!==false)?map:null,icon:pinHaloIcon(o.color||'#e6197a'),zIndex:66,title:o.name||''}));m._info={lat:o.lat,lng:o.lng,name:o.name,sub:o.sub,id:o.id};
   let ct=null; // シングルクリック=情報ポップアップ／ダブルクリック=地名ラベル切替（250ms猶予で誤発火防止）
   m.addListener('click',()=>{if(ct)clearTimeout(ct);ct=setTimeout(()=>{ct=null;openKeptPopup(m);},250);});
   m.addListener('dblclick',()=>{if(ct){clearTimeout(ct);ct=null;}togglePinLabel(o);});
@@ -6677,8 +6691,8 @@ function showEvacResult(){ // 選択中の移動手段で「約10分圏内の最
   const dest=evacHighestWithin(EVAC_R[evacMode]);evacDest=dest;
   const safeIn=dest.elev>=40,modeL=evacMode==='WALKING'?'徒歩':'車';
   const showSafe=(!safeIn&&evacSafe);
-  evacMarker=new google.maps.Marker({position:{lat:dest.lat,lng:dest.lng},map,zIndex:60,icon:{path:google.maps.SymbolPath.CIRCLE,scale:11,fillColor:safeIn?'#2f9e44':'#f08c00',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:'避',fontSize:'11px',color:'#fff',fontWeight:'800'},title:'約10分圏内の最高地点（海抜'+Math.round(dest.elev)+'m）'});
-  if(showSafe)evacSafeMarker=new google.maps.Marker({position:{lat:evacSafe.lat,lng:evacSafe.lng},map,zIndex:59,icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#2f9e44',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:'40',fontSize:'9px',color:'#fff',fontWeight:'800'},title:'海抜40m以上（最寄り・海抜'+Math.round(evacSafe.elev)+'m）'});
+  evacMarker=zoomPin(new google.maps.Marker({position:{lat:dest.lat,lng:dest.lng},map,zIndex:60,icon:{path:google.maps.SymbolPath.CIRCLE,scale:11,fillColor:safeIn?'#2f9e44':'#f08c00',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:'避',fontSize:'11px',color:'#fff',fontWeight:'800'},title:'約10分圏内の最高地点（海抜'+Math.round(dest.elev)+'m）'}));
+  if(showSafe)evacSafeMarker=zoomPin(new google.maps.Marker({position:{lat:evacSafe.lat,lng:evacSafe.lng},map,zIndex:59,icon:{path:google.maps.SymbolPath.CIRCLE,scale:10,fillColor:'#2f9e44',fillOpacity:1,strokeColor:'#fff',strokeWeight:2},label:{text:'40',fontSize:'9px',color:'#fff',fontWeight:'800'},title:'海抜40m以上（最寄り・海抜'+Math.round(evacSafe.elev)+'m）'}));
   const oe=(evacOrigin.elev!=null)?('現在地 海抜 '+Math.round(evacOrigin.elev)+'m　→　'):'';
   const body=document.getElementById('evacBody');
   body.innerHTML='<div class="evac-modes"><button data-m="WALKING" class="'+(evacMode==='WALKING'?'on':'')+'">徒歩</button><button data-m="DRIVING" class="'+(evacMode==='DRIVING'?'on':'')+'">車</button></div>'
@@ -7114,7 +7128,7 @@ function festZoomInUi(){
   festZoomIn.forEach(m=>{if(!(m instanceof google.maps.Marker))return;
     if(m.__ln){if(m.__vis!==on){m.__vis=on;m.setOptions({visible:on});}return;}   // 出店区画の提灯：既定の視点では出さない
     if(m.__big!==on){m.__big=on;const z=on?15:8;   // 既定の視点では極小、寄ると通常の大きさ
-    m.setOptions({icon:{url:FEST_GB_ICON,scaledSize:new google.maps.Size(z,z),anchor:new google.maps.Point(z/2,z/2)}});}});
+    m.setIcon({url:FEST_GB_ICON,scaledSize:new google.maps.Size(z,z),anchor:new google.maps.Point(z/2,z/2)});}});
 }
 function festDrawCampus(on){
   festCampusOn=!!on;
@@ -7192,8 +7206,8 @@ function festDrawCampus(on){
       label:{text:'避難場所 '+ev.n,fontSize:(festSmall()?'8.5px':'9.5px'),fontWeight:'800',color:light?'#ffc9c9':'#c92a2a',className:lcls}}));
   });
   FEST_STATIONS.forEach(s=>{
-    festShapes.push(new google.maps.Marker({position:{lat:s.lat,lng:s.lng},map,clickable:false,zIndex:7,
-      icon:{path:google.maps.SymbolPath.CIRCLE,scale:s.main?7:5.5,fillColor:'#1c7ed6',fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2.2}}));
+    festShapes.push(zoomPin(new google.maps.Marker({position:{lat:s.lat,lng:s.lng},map,clickable:false,zIndex:7,
+      icon:{path:google.maps.SymbolPath.CIRCLE,scale:s.main?7:5.5,fillColor:'#1c7ed6',fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2.2}})));
     festShapes.push(new google.maps.Marker({position:{lat:s.lat+0.00032,lng:s.lng},map,clickable:false,zIndex:7,
       icon:{path:google.maps.SymbolPath.CIRCLE,scale:.1,fillOpacity:0,strokeOpacity:0},
       label:{text:s.n,fontSize:'10px',fontWeight:'800',color:light?'#ffffff':'#13487f',className:lcls}}));
@@ -7776,7 +7790,7 @@ function festMk(id,lat,lng,html,title,onClick,gOpt,ax,ay){   // 地形ONなら�
   if(festPinsActive()){const el=document.createElement('div');el.innerHTML=html;el.title=title||'';
     if(onClick)el.onclick=ev=>{ev.stopPropagation();onClick();};else el.style.pointerEvents='none';
     festPinSet(id,lat,lng,el,ax,ay);return{setMap(m){if(!m)festPinDel(id);},addListener(){return{remove(){}};}};}
-  const m=new google.maps.Marker(Object.assign({position:{lat,lng},map,title:title||''},gOpt||{}));if(onClick)m.addListener('click',onClick);return m;
+  const m=zoomPin(new google.maps.Marker(Object.assign({position:{lat,lng},map,title:title||''},gOpt||{})));if(onClick)m.addListener('click',onClick);return m;
 }
 window.festPinSet=festPinSet;window.festPinDel=festPinDel;window.festPinsActive=festPinsActive;window.festTZ=festTZ;
 let festB3dHi=null;
@@ -8184,7 +8198,8 @@ function festB3dLabels(M){   // 建物名を屋上の少し上に表示（重な
     });
   }
   if(!festB3dWH||festB3dWH.box!==box){festB3dWH={box,W:box.clientWidth,H:box.clientHeight};if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(festB3dWH&&festB3dWH.box===box){festB3dWH.W=box.clientWidth;festB3dWH.H=box.clientHeight;}});ro.observe(box);}}
-  const W=festB3dWH.W,H=festB3dWH.H,placed=[],zc=map.getZoom()||17,show=zc>=15.5,zLow=festCamZoom()+0.5;
+  const W=festB3dWH.W,H=festB3dWH.H,placed=[],zc=map.getZoom()||17,show=zc>=15.5,zLow=festCamZoom()+0.5,pz=pinZoomF();
+  if(box.__pz!==pz){box.__pz=pz;box.style.setProperty('--pz',pz);}   // 引いたときは印だけ小さく（文字はそのまま）
   const prj=(x,y,z)=>{const cx=M[0]*x+M[4]*y+M[8]*z+M[12],cy=M[1]*x+M[5]*y+M[9]*z+M[13],cw=M[3]*x+M[7]*y+M[11]*z+M[15];
     return cw>0?[(cx/cw+1)/2*W,(1-cy/cw)/2*H]:null;};
   if(festIwOpen){const iw=map.getDiv().querySelector('.gm-style-iw-c');   // 開いている吹き出しの範囲は避ける
@@ -8575,9 +8590,9 @@ function festDrawFac(on){
   const light=(festBase==='sat'||festBase==='3d'||currentTheme==='dark')&&festBase!=='white';
   FEST_FAC.forEach(f=>{
     const col=(f.k==='gate')?'#e03131':(f.k==='toilets'?'#1c7ed6':'#0ca678');
-    festFacShapes.push(new google.maps.Marker({position:{lat:f.c[0],lng:f.c[1]},map,clickable:false,zIndex:8,
+    festFacShapes.push(zoomPin(new google.maps.Marker({position:{lat:f.c[0],lng:f.c[1]},map,clickable:false,zIndex:8,
       icon:{path:google.maps.SymbolPath.CIRCLE,scale:4.6,fillColor:col,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:1.8},
-      title:(FEST_FAC_JP[f.k]||f.k)+(f.n?('：'+f.n):'')}));
+      title:(FEST_FAC_JP[f.k]||f.k)+(f.n?('：'+f.n):'')})));
     const lab=new google.maps.Marker({position:{lat:f.c[0]+0.00018,lng:f.c[1]},map:null,clickable:false,zIndex:8,
       icon:{path:google.maps.SymbolPath.CIRCLE,scale:.1,fillOpacity:0,strokeOpacity:0},
       label:{text:(f.n||FEST_FAC_JP[f.k]||f.k),fontSize:'9px',fontWeight:'700',color:light?'#ffffff':'#1b4332'}});
@@ -9222,7 +9237,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=6"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=7"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
