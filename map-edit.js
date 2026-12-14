@@ -61,7 +61,7 @@ const layerOpen=()=>{const p=$('layerPanel');return !!(p&&p.classList.contains('
 
 /* ---------- 地図への重ね方 ---------- */
 // 大きさ：map＝地図と同じ倍率で伸び縮み（範囲を示す図形向き）。auto＝寄っても大きくならず、引くとゆるやかに小さくなる（文字・写真向き）
-function scaleOf(it){const d=(map.getZoom()||0)-it.z;return it.sm==='map'?Math.pow(2,d):clamp(Math.pow(2,d*.5),.28,1);}
+function scaleOf(it){const d=(map.getZoom()||0)-it.z;return it.sm==='map'?Math.pow(2,d):clamp(Math.pow(2,d*.5),.14,1);}
 const proj=()=>ov&&ov.getProjection&&ov.getProjection();
 const toPx=it=>proj().fromLatLngToDivPixel(new google.maps.LatLng(it.lat,it.lng));
 function setPx(it,x,y){const l=proj().fromDivPixelToLatLng(new google.maps.Point(x,y));it.lat=+l.lat().toFixed(7);it.lng=+l.lng().toFixed(7);}
