@@ -199,6 +199,10 @@ async function run(){
   busy=false;
 }
 const canvasBlob=(cv,type,q)=>new Promise((ok,ng)=>cv.toBlob(b=>b?ok(b):ng(new Error('blob')),type||'image/png',q));
+// 地図の区画（画像）がそろうまで待つ：読み込み済みの枚数が増えなくなり、全部読み終えた状態が続いたら終わり
+async function settleTiles(el,ms){const t0=Date.now();let last=-1,ok=0;
+  while(Date.now()-t0<ms){const ims=[...el.querySelectorAll('img')],done=ims.filter(i=>i.complete&&i.naturalWidth>0).length;
+    if(done>0&&done===ims.length&&done===last){if(++ok>=4)break;}else ok=0;last=done;await sleep(250);}}
 async function waitImgs(el,ms){for(let k=0;k<ms/100&&![...el.querySelectorAll('img')].every(i=>i.complete);k++)await sleep(100);}
 const ignore=e=>e.tagName==='IFRAME'||IMG_SKIP.test(typeof e.className==='string'?e.className:'')||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||''));
 
@@ -266,6 +270,7 @@ async function shootMap(b,outW,outH,base,reuse){
       await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,reuse?4000:20000);});
       await sleep(reuse?150:400);}
     await waitImgs(div,reuse?2500:8000);
+    if(!reuse)await settleTiles(div,12000);
     const cv=await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
       ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
     const f=256*Math.pow(2,z)*scale;
