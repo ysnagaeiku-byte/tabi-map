@@ -25,11 +25,11 @@ const apiBase=()=>{let a='';try{a=localStorage.getItem(LS_API)||'';}catch(e){}re
 
 /* ---------- 状態 ---------- */
 // msgs：APIへ送る会話（受け取ったままの形で送り返す）／reg：place_id→場所（ツールで取得したものだけ）／pins：地図のピン／view：画面の表示
-let S={msgs:[],reg:{},pins:[],view:[]};
+let S={msgs:[],reg:{},pins:[],view:[],concept:null};   // concept：最初に選ぶ旅のコンセプト（日帰り/宿泊・重視したいもの）
 let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];let pendingCards=null;
 const PHOTO_KEEP_MS=30*86400000;   // 写真（Googleの施設写真のURL）は30日を過ぎたら出さない
 function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}localStorage.setItem(LS_CONV,JSON.stringify(S));}catch(e){}}
-function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if(o&&Array.isArray(o.msgs)){S={msgs:o.msgs,reg:o.reg||{},pins:o.pins||[],view:o.view||[]};}}catch(e){}}
+function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if(o&&Array.isArray(o.msgs)){S={msgs:o.msgs,reg:o.reg||{},pins:o.pins||[],view:o.view||[],concept:o.concept||null};}}catch(e){}}
 
 /* ---------- 見た目 ---------- */
 const css=document.createElement('style');css.textContent=`
@@ -79,6 +79,27 @@ const css=document.createElement('style');css.textContent=`
 #aiPanel .ai-cn{padding:7px 9px 2px;font-size:12.5px;font-weight:800;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 #aiPanel .ai-at{padding:0 9px 7px;font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #aiPanel .ai-at a{color:var(--muted);}
+#aiPanel .ai-cp{align-self:stretch;display:flex;flex-direction:column;gap:10px;font-size:13px;}
+#aiPanel .ai-cp-q{font-weight:800;font-size:13px;margin-bottom:5px;}
+#aiPanel .ai-cp-q small{font-weight:700;color:var(--muted);font-size:11px;margin-left:4px;}
+#aiPanel .ai-cp-opts{display:flex;flex-direction:column;gap:6px;}
+#aiPanel .ai-cp-opt{display:block;text-align:left;border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:12px;padding:8px 11px;font:inherit;font-size:13px;font-weight:800;cursor:pointer;}
+#aiPanel .ai-cp-opt span{display:block;font-weight:600;font-size:11px;color:var(--muted);margin-top:1px;line-height:1.45;}
+#aiPanel .ai-cp-opt.on,#aiPanel .ai-cp-chips button.on,#aiPanel .ai-cp-seg button.on{background:var(--bt-blue-bg,#dbeafe);color:var(--bt-blue-fg,#1e40af);border-color:transparent;}
+#aiPanel .ai-cp-opt.on span{color:inherit;opacity:.8;}
+#aiPanel .ai-cp-sub{border-left:3px solid var(--line);margin:2px 0 0 6px;padding:2px 0 2px 10px;display:flex;flex-direction:column;gap:6px;}
+#aiPanel .ai-cp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+#aiPanel .ai-cp-row>b{font-size:12px;min-width:44px;}
+#aiPanel .ai-cp-seg{display:inline-flex;flex-wrap:wrap;gap:4px;}
+#aiPanel .ai-cp-seg button,#aiPanel .ai-cp-chips button{border:1px solid var(--line);background:var(--surface-2);color:var(--fg);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+#aiPanel .ai-cp-chips{display:flex;flex-wrap:wrap;gap:6px;}
+#aiPanel .ai-cp-other{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);padding:7px 9px;font-size:16px;margin-top:6px;}
+#aiPanel .ai-cp-go{border:none;border-radius:12px;background:var(--accent-btn);color:#fff;font:inherit;font-weight:800;font-size:14px;min-height:40px;cursor:pointer;}
+#aiPanel .ai-cp-go:disabled{opacity:.4;cursor:default;}
+#aiPanel .ai-cs{align-self:stretch;display:flex;align-items:flex-start;gap:8px;border:1px solid var(--line);border-radius:12px;padding:7px 10px;font-size:12px;line-height:1.5;background:var(--surface-2);}
+#aiPanel .ai-cs div{flex:1;min-width:0;}
+#aiPanel .ai-cs b{font-size:12px;}
+#aiPanel .ai-cs button{flex:none;border:1px solid var(--line);background:var(--panel,var(--surface));color:var(--fg);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:700;cursor:pointer;}
 @keyframes aiDots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 `;document.head.appendChild(css);
 
@@ -100,11 +121,11 @@ function buildUi(){
   <form class="ai-in" id="aiForm"><textarea id="aiText" rows="1" placeholder="例：雨でも楽しめる日帰りの温泉"></textarea><button type="submit" class="ai-send" id="aiSend">送信</button></form>`;
   document.body.appendChild(p);
   $('aiClose').onclick=close;
-  $('aiNew').onclick=()=>{if(busy)return;S={msgs:[],reg:{},pins:[],view:[]};clearPins();save();render();};
+  $('aiNew').onclick=()=>{if(busy)return;S={msgs:[],reg:{},pins:[],view:[],concept:null};cDraft=null;clearPins();save();render();};
   $('aiSetBtn').onclick=()=>{const s=$('aiSet');s.classList.toggle('show');if(s.classList.contains('show')){$('aiKeyIn').value=getKey();$('aiKeyMsg').textContent='';}};
   $('aiKeySave').onclick=()=>{const v=$('aiKeyIn').value.trim();try{v?localStorage.setItem(LS_KEY,v):localStorage.removeItem(LS_KEY);}catch(e){}$('aiKeyMsg').textContent=v?'保存しました':'消去しました';render();};
   $('aiKeyTest').onclick=testKey;
-  $('aiForm').onsubmit=e=>{e.preventDefault();const t=$('aiText').value.trim();if(!t||busy)return;$('aiText').value='';autoSize();ask(t);};
+  $('aiForm').onsubmit=e=>{e.preventDefault();const t=$('aiText').value.trim();if(!t||busy)return;if(cDraft||!S.concept&&!S.view.length){render();return;}$('aiText').value='';autoSize();ask(t);};
   const ta=$('aiText');ta.addEventListener('input',autoSize);
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!IS_TOUCH_()){e.preventDefault();$('aiForm').requestSubmit();}});
 }
@@ -128,12 +149,52 @@ async function testKey(){const m=$('aiKeyMsg');m.textContent='確認中…';
 /* ---------- 表示 ---------- */
 function md(t){return esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');}
 const SUGGEST=['近くで雨の日も楽しめる場所','片道1時間以内の日帰り温泉を3つ','今の行程にランチの店を入れて'];
+/* ---------- 旅のコンセプト（最初に選ぶ） ----------
+   必須：日帰り【お手軽たび】＝午前0時までに帰宅（最終目的地に到着）／日帰り【長距離たび】＝出発翌日の午前5時までに帰宅（同）／
+         宿泊旅＝泊数を選び、各泊を施設宿泊か車中泊から選ぶ。
+   任意：重視したいもの（複数選択）。選んだ内容は依頼ごとに <context> の trip_concept として AI に渡す。 */
+const C_TYPES=[['easy','日帰り【お手軽たび】','午前0時までに帰宅（最終目的地に到着）'],['long','日帰り【長距離たび】','出発翌日の午前5時までに帰宅（最終目的地に到着）'],['stay','宿泊旅','泊数と、各泊の泊まり方を選びます']];
+const C_LIKES=['温泉','夜景','レジャー','体験','グルメ','景勝地','ウィンタースポーツ','旅館','ホテル','ドライブ','お酒','その他'];
+const C_MAXN=7;
+let cDraft=null;   // 選んでいる途中の内容（決定すると S.concept に入る）
+function cNew(){const c=S.concept;return c?JSON.parse(JSON.stringify(c)):{type:null,nights:1,stays:['inn'],likes:[],other:''};}
+function cSummary(c){if(!c)return '';
+  let s=c.type==='stay'?('宿泊旅 '+c.nights+'泊（'+c.stays.map((x,i)=>(i+1)+'泊目'+(x==='car'?'車中泊':'施設宿泊')).join('・')+'）'):(C_TYPES.find(x=>x[0]===c.type)||[0,''])[1];
+  const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
+  return s+(lk.length?' ／ 重視：'+lk.join('・'):'');}
+function cContext(){const c=S.concept;if(!c||!c.type)return '';
+  let d=c.type==='easy'?'日帰り【お手軽たび】：出発当日の午前0時までに帰宅（最終目的地に到着）できる行程にする'
+    :c.type==='long'?'日帰り【長距離たび】：出発翌日の午前5時までに帰宅（最終目的地に到着）できる行程にする'
+    :'宿泊旅 '+c.nights+'泊：'+c.stays.map((x,i)=>(i+1)+'泊目＝'+(x==='car'?'車中泊（道の駅・RVパーク等）':'施設に宿泊')).join('、');
+  const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
+  return 'trip_concept: '+d+(lk.length?'／重視したいもの：'+lk.join('、'):'')+'\n';}
+function cFormHtml(){const c=cDraft;
+  let h='<div class="ai-cp"><div class="ai-a">はじめに旅のコンセプトを選んでください。条件に合わせてご提案します。</div>';
+  h+='<div><div class="ai-cp-q">旅のかたち<small>必須</small></div><div class="ai-cp-opts">'+C_TYPES.map(x=>`<button type="button" class="ai-cp-opt${c.type===x[0]?' on':''}" data-ct="${x[0]}">${esc(x[1])}<span>${esc(x[2])}</span></button>`).join('')+'</div>';
+  if(c.type==='stay'){
+    h+='<div class="ai-cp-sub" style="margin-top:6px;"><div class="ai-cp-row"><b>泊数</b><span class="ai-cp-seg">'+Array.from({length:C_MAXN},(_,i)=>`<button type="button" data-cn="${i+1}"${c.nights===i+1?' class="on"':''}>${i+1}泊</button>`).join('')+'</span></div>';
+    h+=c.stays.map((s,i)=>`<div class="ai-cp-row"><b>${i+1}泊目</b><span class="ai-cp-seg"><button type="button" data-cs="${i}" data-v="inn"${s!=='car'?' class="on"':''}>施設宿泊</button><button type="button" data-cs="${i}" data-v="car"${s==='car'?' class="on"':''}>車中泊</button></span></div>`).join('')+'</div>';}
+  h+='</div><div><div class="ai-cp-q">重視したいもの<small>任意・複数選択可</small></div><div class="ai-cp-chips">'+C_LIKES.map(x=>`<button type="button" data-cl="${esc(x)}"${c.likes.includes(x)?' class="on"':''}>${esc(x)}</button>`).join('')+'</div>';
+  if(c.likes.includes('その他'))h+=`<input class="ai-cp-other" id="aiCpOther" maxlength="40" placeholder="その他の希望（例：美術館、子ども連れ）" value="${esc(c.other||'')}">`;
+  h+=`</div><button type="button" class="ai-cp-go" id="aiCpGo"${c.type?'':' disabled'}>${S.concept?'この内容に変更':'この内容で相談をはじめる'}</button>${S.concept?'<button type="button" class="ai-cp-opt" id="aiCpCancel" style="text-align:center;">変更しない</button>':''}</div>`;
+  return h;}
+function cBind(log){
+  log.querySelectorAll('[data-ct]').forEach(b=>b.onclick=()=>{cDraft.type=b.dataset.ct;render();});
+  log.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{const n=+b.dataset.cn;cDraft.nights=n;const s=cDraft.stays.slice(0,n);while(s.length<n)s.push('inn');cDraft.stays=s;render();});
+  log.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{cDraft.stays[+b.dataset.cs]=b.dataset.v;render();});
+  log.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{const v=b.dataset.cl,i=cDraft.likes.indexOf(v);if(i<0)cDraft.likes.push(v);else cDraft.likes.splice(i,1);render();});
+  const o=$('aiCpOther');if(o)o.oninput=()=>{cDraft.other=o.value.trim();};
+  const g=$('aiCpGo');if(g)g.onclick=()=>{if(!cDraft.type)return;if(cDraft.type!=='stay'){cDraft.nights=0;cDraft.stays=[];}if(!cDraft.likes.includes('その他'))cDraft.other='';
+    const changed=!!S.concept;S.concept=cDraft;cDraft=null;if(changed&&S.view.length)S.view.push({k:'note',t:'旅のコンセプトを変更しました：'+cSummary(S.concept)});save();render();};
+  const x=$('aiCpCancel');if(x)x.onclick=()=>{cDraft=null;render();};}
 function render(){
   const log=$('aiLog');if(!log)return;
   if(!getKey()&&!OPEN_TO_ALL){log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
-  if(!S.view.length&&!busy){log.innerHTML='<div class="ai-a">行き先のご提案、行程づくりをお手伝いします！行程の編集も可能です。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
-    log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));return;}
-  log.innerHTML=S.view.map(v=>{
+  if(!busy&&(cDraft||(!S.concept&&!S.view.length))){if(!cDraft)cDraft=cNew();log.innerHTML=cFormHtml();cBind(log);log.scrollTop=0;const sb=$('aiSend');if(sb)sb.disabled=!S.concept;return;}
+  const cs=S.concept?`<div class="ai-cs"><div><b>旅のコンセプト</b>：${esc(cSummary(S.concept))}</div><button type="button" id="aiCpEdit"${busy?' disabled':''}>変更</button></div>`:'';
+  if(!S.view.length&&!busy){log.innerHTML=cs+'<div class="ai-a">行き先のご提案、行程づくりをお手伝いします！行程の編集も可能です。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
+    log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));const e=$('aiCpEdit');if(e)e.onclick=()=>{cDraft=cNew();render();};const sb=$('aiSend');if(sb)sb.disabled=false;return;}
+  log.innerHTML=cs+S.view.map(v=>{
     if(v.k==='u')return `<div class="ai-u">${esc(v.t)}</div>`;
     if(v.k==='a')return `<div class="ai-a">${md(v.t)}</div>`;
     if(v.k==='t')return `<div class="ai-t">${esc(v.t)}</div>`;
@@ -146,6 +207,7 @@ function render(){
   log.querySelectorAll('.ai-card img').forEach(img=>img.onerror=()=>{const ph=img.parentNode;img.remove();if(ph)ph.classList.add('none');});
   log.querySelectorAll('.ai-card').forEach(c=>{const go=e=>{if(e.target.closest('a'))return;const n=+c.dataset.n;if(!S.pins.some(p=>p.number===n))return;if(window.innerWidth<700)close();window.aiAdvisor.focus(n);};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go(e);};});
   log.querySelectorAll('[data-show]').forEach(b=>b.onclick=showRoute);
+  {const e=$('aiCpEdit');if(e)e.onclick=()=>{if(busy)return;cDraft=cNew();render();};}
   log.scrollTop=log.scrollHeight;
   const sb=$('aiSend');if(sb)sb.disabled=busy;
 }
@@ -178,7 +240,7 @@ async function buildContext(){
   if(b&&google.maps.geometry){rad=Math.max(1,Math.round(google.maps.geometry.spherical.computeDistanceBetween(c,b.getNorthEast())/1000));}
   const it=itinLines();
   const pins=S.pins.length?S.pins.map(p=>`${circ(p.number)} ${p.name}（place_id: ${p.place_id}）`).join('\n  '):'なし';
-  return `<context>\ncurrent_datetime: ${jstIso(new Date())}\norigin: ${ctxOrigin.name}（${r4(ctxOrigin.lat)}, ${r4(ctxOrigin.lng)}）［${ctxOrigin.src}］\nmap_view: 中心（${r4(c.lat())}, ${r4(c.lng())}）半径約${rad}km\nitinerary: ${it.length===1?it[0]:'\n  '+it.join('\n  ')}\nexisting_pins: ${S.pins.length?'\n  '+pins:'なし'}\n</context>\n`;
+  return `<context>\ncurrent_datetime: ${jstIso(new Date())}\n${cContext()}origin: ${ctxOrigin.name}（${r4(ctxOrigin.lat)}, ${r4(ctxOrigin.lng)}）［${ctxOrigin.src}］\nmap_view: 中心（${r4(c.lat())}, ${r4(c.lng())}）半径約${rad}km\nitinerary: ${it.length===1?it[0]:'\n  '+it.join('\n  ')}\nexisting_pins: ${S.pins.length?'\n  '+pins:'なし'}\n</context>\n`;
 }
 function circ(n){return n>=1&&n<=20?String.fromCharCode(0x245F+n):'('+n+')';}
 

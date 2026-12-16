@@ -1783,6 +1783,9 @@
   .rwx-tag.snow{background:#ece7fd;color:#5b45b5;} .rwx-tag.ice{background:#dcf4fa;color:#167a93;} .rwx-tag.cold{background:#e3eefa;color:#2f5f93;}
   :root[data-theme="dark"] .rwx-tag.snow{background:rgba(155,135,245,.25);color:#cfc4fb;} :root[data-theme="dark"] .rwx-tag.ice{background:rgba(63,193,224,.22);color:#a6e6f4;} :root[data-theme="dark"] .rwx-tag.cold{background:rgba(127,178,230,.22);color:#c0d8f2;}
 
+  .rs-card .val .val-sub{font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted);letter-spacing:0;line-height:1.35;}
+  html.fest #rentBtn,html.rail #rentBtn{display:none !important;}
+
   /* 無料版（OpenStreetMap）の地図：出典の表示と、使えない機能の薄灰色 */
   .osm-attr{margin:0 6px 4px 0;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font-size:10.5px;line-height:1.5;}
   .osm-attr a{color:#245fbf;text-decoration:none;}
@@ -2077,6 +2080,10 @@
       <div class="rs-inputs" style="margin-top:8px;"><label>レンタル時間 (時間)<input id="timesHrs" type="number" inputmode="decimal" min="0" step="0.5" value="6"></label></div>
       <label class="opt" style="margin-top:8px;"><input type="checkbox" id="timesNightChk"> ナイトパック（18:00-翌9:00・距離は全km課金）</label>
       <div class="rs-hint" id="timesHint" style="margin-top:6px;"></div>
+    </div>
+    <button class="times-toggle" id="rentBtn" style="margin-top:8px;">その他レンタカー</button>
+    <div id="rentPanel" style="display:none;margin-top:10px;">
+      <div class="rs-inputs"><label>レンタル代 (円)<input id="rentFee" type="number" inputmode="numeric" min="0" step="100" placeholder="例: 8000"></label></div>
     </div>
   </div>
   <div class="rs-section" id="fuelSec">
@@ -2848,7 +2855,7 @@ let routeAlts=[], altIndex=0, savedRoutes=[], onsenLayerOn=false, isoVisible=tru
 const ROUTE_COLORS=['#1a73e8','#d6336c','#f76707','#7048e8','#0ca678','#e8590c'];
 let fuelType='regular', priceManual=false;
 // ===== タイムズカー料金（学生プラン前提・月額/eチケット/給油洗車/ステージ割引は除外。2026-07-16 公式確認）=====
-let timesOn=false, timesRank='basic', timesHours=6, timesNight=false;
+let timesOn=false, timesRank='basic', timesHours=6, timesNight=false, rentOn=false, rentFee=0;   // rentOn＝その他レンタカー（レンタル代は手入力・燃料と高速は別に計算・油種3種・車種は軽/普通/準中型）
 const TIMES_RATE15={basic:220,middle:330,premium:440};
 const TIMES_CAP=[[6,{basic:4290,middle:6490,premium:8690}],[12,{basic:5500,middle:7700,premium:9900}],[24,{basic:6600,middle:8800,premium:12100}],[36,{basic:8800,middle:11000,premium:17600}],[48,{basic:9900,middle:13200,premium:20900}],[72,{basic:14300,middle:18700,premium:27500}]];
 const TIMES_PERDAY={basic:5500,middle:6600,premium:7700}; // 72時間超は以降1日毎
@@ -4099,7 +4106,7 @@ function saveCurrentRoute(){
   let gas=0,rental=0,other,total;
   const isTimes=!!timesOn;
   if(isTimes){rental=timesRentalCost();other=TIMES_INSURANCE;total=rental+toll+other;}
-  else{gas=(eff>0&&price>0)?Math.round(lastDistanceKm/eff*price):0;other=parseFloat(document.getElementById('otherCost').value)||0;total=gas+toll+other;}
+  else{gas=(eff>0&&price>0)?Math.round(lastDistanceKm/eff*price):0;other=parseFloat(document.getElementById('otherCost').value)||0;rental=rentOn?(rentFee||0):0;total=gas+rental+toll+other;}
   const people=ev?ev.people:Math.max(1,parseInt(document.getElementById('splitN').value)||1);
   const pts=points.map(p=>({lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)})); // 再編集用に地点を保存
   const path=(d.fullPath||[]).map(pt=>(typeof pt.lat==='function')?{lat:pt.lat(),lng:pt.lng()}:{lat:pt.lat,lng:pt.lng}); // 再描画用にポリライン座標を保存
@@ -4130,7 +4137,7 @@ function persistState(){
   try{
     const g=id=>{const e=document.getElementById(id);return e?e.value:'';};
     const slim=savedRoutes.map(r=>({id:r.id,label:r.label,name:r.name||r.label,color:r.color,distKm:r.distKm,trafSec:r.trafSec,toll:r.toll,gas:r.gas,rental:r.rental||0,other:r.other,total:r.total,times:!!r.times,timesRank:r.timesRank||null,timesHours:(r.timesHours!=null?r.timesHours:null),timesNight:!!r.timesNight,people:r.people,car:r.car||null,manual:!!r.manual,visible:r.visible!==false,depTime:r.depTime||null,depTimeMode:r.depTimeMode||null,depTimeManual:!!r.depTimeManual,pts:r.pts||null,path:r.path?simplifyPath(r.path,2000):null}));
-    const st={v:1,points:(points||[]).map(p=>({lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)})),depTime:g('depTime'),fuelType,price:g('price'),eff:g('eff'),vehType,otherCost:g('otherCost'),splitN:g('splitN'),applyDisc:!!(document.getElementById('applyDisc')||{}).checked,depTimeManual,timeMode,routePref,restMin,restStay,delRest:(deletedRestTs||[]),stayOv:(restStayOv||{}),timesOn,timesRank,timesHours,timesNight,saved:slim};
+    const st={v:1,points:(points||[]).map(p=>({lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)})),depTime:g('depTime'),fuelType,price:g('price'),eff:g('eff'),vehType,otherCost:g('otherCost'),splitN:g('splitN'),applyDisc:!!(document.getElementById('applyDisc')||{}).checked,depTimeManual,timeMode,routePref,restMin,restStay,delRest:(deletedRestTs||[]),stayOv:(restStayOv||{}),timesOn,timesRank,timesHours,timesNight,rentOn,rentFee,saved:slim};
     localStorage.setItem('tabi_state',JSON.stringify(st));
   }catch(e){}
 }
@@ -4153,6 +4160,8 @@ function restoreState(){
     if(st.timesRank){timesRank=st.timesRank;document.querySelectorAll('#timesRankSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===timesRank));}
     if(st.timesHours!=null){timesHours=st.timesHours;const e=document.getElementById('timesHrs');if(e)e.value=st.timesHours;}
     if(typeof st.timesNight==='boolean'){timesNight=st.timesNight;const e=document.getElementById('timesNightChk');if(e)e.checked=st.timesNight;}
+    if(typeof st.rentOn==='boolean')rentOn=st.rentOn&&!timesOn;
+    if(st.rentFee!=null){rentFee=+st.rentFee||0;const e=document.getElementById('rentFee');if(e)e.value=rentFee||'';}
     updateTimesUI();
     if(st.price){priceManual=true;fuelPrices[fuelType]=parseFloat(st.price)||fuelPrices[fuelType];}
     (st.saved||[]).forEach(r=>{
@@ -5747,7 +5756,7 @@ async function suggestRests(){
   if(!placesSvc||!lastRouteTimeline||!lastRouteTimeline.length){sec.style.display='none';renderItinerary();return;}
   sec.style.display='block';
   // 「休憩なし」：休憩を提案せず、休憩時間も計算（到着時刻・費用）に含めない
-  if(!(restMin>0)){restReqId++;clearArr(restMarkers);lastRests=[];lastRestSkipped=0;box.innerHTML=restHead()+'<div class="rest-note">休憩なし。休憩スポットの提案を行わず、休憩時間も所要時間・到着時刻の計算に含めません。</div>';wireRestCtl();renderItinerary();updateCost();return;}
+  if(!(restMin>0)){restReqId++;clearArr(restMarkers);lastRests=[];lastRestSkipped=0;box.innerHTML=restHead()+'<div class="rest-note">休憩スポットの提案を行いません</div>';wireRestCtl();renderItinerary();updateCost();return;}
   const total=lastDurationSec||0,interval=restMin*60;
   if(total<interval){box.innerHTML=restHead()+`<div class="rest-note">所要 ${fmtDuration(total)}。${isoLabel(restMin)}未満のため休憩提案はありません。</div>`;wireRestCtl();renderItinerary();return;}
   box.innerHTML=restHead()+'<div class="rest-note">ルート沿いの休憩スポット（高速はSA/PAの規模を評価）を検索中…</div>';wireRestCtl();
@@ -6255,7 +6264,7 @@ function calcToll(){
   runs=mergeSapaRuns(runs); // SA/PA立寄り（休憩・経由地/目的地）は本線に留まる扱い＝走行を分割せず長距離逓減/深夜割引を通し計算
   const rsum=runs.reduce((a,r)=>a+r.km,0);
   if(rsum>0&&nk>0&&Math.abs(rsum-nk)>0.05)runs=runs.map(r=>({t0:r.t0,t1:r.t1,km:r.km*nk/rsum,kinkoKm:(r.kinkoKm||0)*nk/rsum})); // 表示中の自動判定距離と整合
-  let nexco=0,longDisc=0,timeDisc=0,nightRuns=0,holRuns=0;
+  let nexco=0,longDisc=0,timeDisc=0,nightRuns=0,holRuns=0,nightDisc=0,holDisc=0;
   runs.forEach(r=>{
     const c0=clockAt(dep,r.t0),c1=clockAt(dep,Math.max(r.t1,r.t0));
     const night=applyD&&hitsNight(c0,c1);
@@ -6265,8 +6274,8 @@ function calcToll(){
     const kAfter=kinkoTollCalc(ck,f,night?0.30:0,ch<=0);             // 近郊：深夜のみ対象（休日割引対象外）
     nexco+=chAfter+kAfter;
     longDisc+=Math.max(nexcoTollFlat(ch,f)-nexcoTollCalc(ch,f,0,ck),0);
-    timeDisc+=Math.max(nexcoTollCalc(ch,f,0,ck)-chAfter,0)+Math.max(kinkoTollCalc(ck,f,0,ch<=0)-kAfter,0);
-    if(night)nightRuns++;else if(hol)holRuns++;
+    const td=Math.max(nexcoTollCalc(ch,f,0,ck)-chAfter,0)+Math.max(kinkoTollCalc(ck,f,0,ch<=0)-kAfter,0);timeDisc+=td;
+    if(night){nightRuns++;nightDisc+=td;}else if(hol){holRuns++;holDisc+=td;}
   });
   let discName='';if(nightRuns>0&&holRuns>0)discName='深夜＋休日割引';else if(nightRuns>0)discName='深夜割引';else if(holRuns>0)discName='休日割引';
   // 首都高：深夜割引20%（入口通過が0〜4時。首都高は最初のETCアンテナ通過時刻で判定）
@@ -6283,8 +6292,9 @@ function calcToll(){
   });
   if(shuWant){const rs=lastShuRuns;shuOdLoad().then(d=>{if(d&&rs===lastShuRuns&&lastDistanceKm!=null)updateCost();});}   // 料金距離の表を読み込んだら計算し直す
   const flat=lastFlatYen>0?Math.round(lastFlatYen*f/10)*10:0;
-  return{toll:nexco+shu+flat,nexco,shu,flat,longDisc,timeDisc,shuDisc,shuOd,kinko,discName,nightRuns,holRuns,runCount:runs.length};
+  return{toll:nexco+shu+flat,nexco,shu,flat,longDisc,timeDisc,nightDisc,holDisc,shuDisc,shuOd,kinko,discName,nightRuns,holRuns,runCount:runs.length};
 }
+const NEXCO_RULE_ASOF='2026年12月', SHUTOKO_TABLE_VER='2026年10月改訂版';   // 高速料金の計算がどの時点の制度か（制度が変わったら計算とあわせて直す）
 function fmtDuration(sec){const m=Math.round(sec/60);return m<60?(m+'分'):(Math.floor(m/60)+'時間'+(m%60)+'分');}
 function fuelLabel(f){return{regular:'レギュラー',premium:'ハイオク',diesel:'軽油'}[f];}
 function fmtClock(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
@@ -6301,9 +6311,11 @@ function updateCost(){
   let gas=0,liters=0,rental=0;const gl=document.getElementById('rGasLabel');
   if(timesOn){rental=timesRentalCost();document.getElementById('rGas').textContent='¥'+rental.toLocaleString();if(gl)gl.textContent='レンタカー';
     const th=document.getElementById('timesHint');if(th)th.textContent=`${TIMES_RANK_LBL[timesRank]}・${timesNight?'ナイトパック':(timesHours+'時間')}／${Math.round(lastDistanceKm||0)}km → レンタカー¥${rental.toLocaleString()}（燃料・基本保険込。車両保険¥${TIMES_INSURANCE}別）`;}
-  else{if(gl)gl.textContent='ガソリン代';if(eff>0&&price>0){liters=lastDistanceKm/eff;gas=Math.round(liters*price);document.getElementById('rGas').textContent='¥'+gas.toLocaleString();}else document.getElementById('rGas').textContent='–';}
+  else{if(eff>0&&price>0){liters=lastDistanceKm/eff;gas=Math.round(liters*price);}
+    if(rentOn){rental=rentFee||0;if(gl)gl.textContent='レンタカー＋ガソリン';document.getElementById('rGas').innerHTML='¥'+(rental+gas).toLocaleString()+'<div class="val-sub">レンタル¥'+rental.toLocaleString()+'＋ガソリン¥'+gas.toLocaleString()+'<br>'+liters.toFixed(1)+' L</div>';}
+    else{if(gl)gl.textContent='ガソリン代';document.getElementById('rGas').innerHTML=(eff>0&&price>0)?'¥'+gas.toLocaleString()+'<div class="val-sub">'+liters.toFixed(1)+' L</div>':'–';}}
   const other=timesOn?TIMES_INSURANCE:(parseFloat(document.getElementById('otherCost').value)||0);const t=calcToll();const nk=parseFloat(document.getElementById('tollKm').value)||0;
-  const vehicleTotal=(timesOn?rental:gas)+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
+  const vehicleTotal=(timesOn?rental:gas+(rentOn?rental:0))+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
   const grand=vehicleTotal;                                              // 総予算
   const totalDisc=(t.longDisc||0)+(t.timeDisc||0)+(t.shuDisc||0);const listPrice=t.toll+totalDisc;
   document.getElementById('rToll').innerHTML='¥'+t.toll.toLocaleString()+(totalDisc>0?`<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">定価¥${listPrice.toLocaleString()} <span style="color:#2f9e44">−¥${totalDisc.toLocaleString()}(${Math.round(totalDisc/listPrice*100)}%off)</span></div>`:'');
@@ -6314,19 +6326,25 @@ function updateCost(){
   const peek=document.getElementById('rsPeek');
   if(points.length>=2){const tsec=(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)+totalDwellSec();const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(tsec)}<small>${routeSheet.classList.contains('side')?((IS_TOUCH?'タップで':'クリックで')+(col?'開く':'閉じる')):('タップで'+(col?'詳細を開く':'地図を見る'))}</small></span><span class="pk-cost">¥${grand.toLocaleString()}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
   else peek.classList.remove('show');
+  /* 高速料金の説明は「割引の内訳」と「いつ時点の料金制度か・出典」だけを出す。計算の仕様（画面からは削った説明）：
+     ・高速距離はルートから自動判定。NEXCO＝走行距離×車種の料金（近郊区間は割増29.52円/km・長距離逓減と休日割引の対象外）＋首都高＝入口・出口が分かれば首都高料金表の料金距離、分からなければ走行距離で概算＋均一区間。
+     ・割引は走行（入口→出口）単位で判定。深夜割引＝0〜4時に少しでもかかれば全額30%OFF（毎日・全車種）。
+       休日割引（特別割引）＝土日祝に軽・普通車の地方部30%OFF（3連休・GW・お盆・年末年始の除外日は対象外、深夜割引とは重ならない）。
+       首都高深夜割引＝0〜4時の流入で20%OFF（2026年10月改定の距離別料金・55km以上は上限）。距離割引（長距離逓減 100km超/200km超）は併用。
+     ・料金制度の時点は NEXCO_RULE_ASOF・SHUTOKO_TABLE_VER。制度が変わったらここと計算を直す。 */
   const dParts=[];
-  if(t.longDisc>0)dParts.push(`長距離割引 -¥${t.longDisc.toLocaleString()}`);
-  if(t.timeDisc>0){const n=(t.nightRuns||0)+(t.holRuns||0),m=t.runCount||0;dParts.push(`${t.discName||'時間帯割引'} -¥${t.timeDisc.toLocaleString()}${(m>1)?`（対象 ${n}/${m}走行）`:''}`);}
-  if(t.shuDisc>0)dParts.push(`首都高深夜割引 -¥${t.shuDisc.toLocaleString()}`);
-  const discTxt=dParts.length?`（${dParts.join('／')} 適用済）`:'';
-  const flatTxt=(t.flat>0)?` ＋ 均一区間(${lastFlatNames.join('・')})=¥${t.flat.toLocaleString()}`:'';
-  const kinkoTxt=(t.kinko>0)?` うち近郊${t.kinko.toFixed(1)}kmは割増29.52円/km・逓減/休日割引対象外。`:'';
-  document.getElementById('tollHint').textContent=`高速距離は自動判定。NEXCO ${nk.toFixed(1)}km=¥${t.nexco.toLocaleString()}${discTxt}${lastShutokoKm>0.1?` ＋ 首都高 ${(t.shuOd&&t.shuOd.length)?t.shuOd.map(o=>o.ent.replace(/^※/,'')+'→'+o.ex.replace(/^※/,'')+' 料金距離'+o.km.toFixed(1)+'km').join('・'):lastShutokoKm.toFixed(1)+'km（走行距離で概算）'}=¥${t.shu.toLocaleString()}`:''}${flatTxt}。${kinkoTxt}割引は走行(入口→出口)単位で判定：深夜=0〜4時に少しでもかかれば全額30%OFF(毎日・全車種)／休日=土日祝に軽・普通車の地方部30%OFF(3連休・GW/盆/年末年始は適用除外、深夜と重複なし)／首都高=0〜4時流入で20%OFF(2026年10月改定の距離別料金・55km以上は上限)。長距離逓減(100/200km超)は併用。${(t.shuOd&&t.shuOd.length)?'首都高の料金距離は首都高料金表（2026年10月改訂版）、出入口の位置は © OpenStreetMap contributors。':''}`;
+  if(t.nightDisc>0)dParts.push('深夜割引 −¥'+t.nightDisc.toLocaleString());
+  if(t.holDisc>0)dParts.push('特別割引（休日） −¥'+t.holDisc.toLocaleString());
+  if(t.shuDisc>0)dParts.push('首都高割引 −¥'+t.shuDisc.toLocaleString());
+  if(t.longDisc>0)dParts.push('距離割引 −¥'+t.longDisc.toLocaleString());
+  const src=['NEXCO：'+NEXCO_RULE_ASOF+'時点の料金・割引制度で計算'];
+  if(lastShutokoKm>0.1)src.push('首都高：首都高料金表（'+SHUTOKO_TABLE_VER+'）'+((t.shuOd&&t.shuOd.length)?'・出入口の位置 © OpenStreetMap contributors':''));
+  document.getElementById('tollHint').innerHTML=(dParts.length?'割引の内訳：'+dParts.join('／'):'割引なし')+'<br>'+src.join('<br>');
   const lg=document.getElementById('routeLegend');if(lg)lg.style.display='flex';
-  document.getElementById('rNote').textContent=`ガソリン ${liters.toFixed(1)}L＋高速概算${other>0?('＋その他¥'+other.toLocaleString()):''}。距離・料金は ${lastEngine}（経路）、時間はGoogle渋滞。`;
+  document.getElementById('rNote').textContent='';   // 説明文は出さない（消費量はガソリン代の下に表示）
   // 折りたたみ中でも現在の設定が一目で分かるチップ
   const chip=document.getElementById('cdChip');
-  if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=`（${vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
+  if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=`（${rentOn?'レンタカー・':''}${(rentOn&&vehType==='mid')?'準中型':vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
   if(typeof updateTimeModeUI==='function')updateTimeModeUI(); // 到着モードの逆算出発時刻を更新
   renderItinerary();result.classList.add('show');
   try{if(window.roadWx)roadWx.schedule();}catch(e){}   // 走行注意（凍結・積雪の目安）：出発時刻・滞在の変更にも追従
@@ -6495,6 +6513,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku
 .seg-info{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;} .seg-info b{color:#aeaeb2;font-weight:700;}
 .seg-note{flex:1;min-width:20px;min-height:16px;border-bottom:1px dotted #d1d1d6;outline:none;color:var(--ink);padding:0 3px;border-radius:3px 3px 0 0;}
 .rest{display:flex;align-items:center;gap:9px;padding:7px 12px 7px 12px;margin:3px 0;font-size:11.5px;color:var(--faint);}
+.rest::before{top:-3px;bottom:-3px;}   /* 上下の余白(3px)の分も線を引き、前後の行と途切れないように */
 .rest::after{content:"";position:absolute;left:-24px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.8px #b4b4ba,0 0 0 2px #fff;}
 .r-ic{flex:none;background:#f0f0f2;color:#8e8e93;font-weight:700;border-radius:4px;padding:2px 6px;font-size:10px;}
 .r-t{flex:0 0 auto;color:#8e8e93;font-variant-numeric:tabular-nums;font-size:11px;font-weight:600;line-height:1.3;}
@@ -6512,12 +6531,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku
 .bc .km{color:var(--km);}
 .bc .cost-sub{display:block;font-size:7.5px;line-height:1.35;color:var(--faint);margin-top:2px;}
 .bc .ce{min-width:70px;min-height:18px;outline:none;border-bottom:1px dashed #c7c7cc;border-radius:2px 2px 0 0;}
-.btot{display:flex;align-items:baseline;justify-content:space-between;padding:8px 14px;background:var(--blk);color:#fff;}
-.btot .k{font-size:10.5px;font-weight:600;letter-spacing:.08em;color:var(--gold);}
-.btot .sum{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;}
-.bper{display:flex;align-items:baseline;justify-content:space-between;padding:6px 14px;background:#f5f5f7;}
-.bper .k{font-size:10px;font-weight:600;color:var(--sub);}
-.bper .sum{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;}
+.btot,.bper{display:flex;align-items:baseline;justify-content:space-between;padding:6px 14px;background:#fff;color:var(--ink);border-top:1px solid var(--hair);}
+.btot .k,.bper .k{font-size:10px;font-weight:600;letter-spacing:0;color:var(--ink);}
+.btot .sum,.bper .sum{font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
 @media print{.bc .ce{border-bottom-color:transparent;}}
 /* 右1/3＝メモ欄（方眼。クリックして入力できる。文字の行は方眼の行に合わせる。空けたまま印刷すれば手書き用） */
 .col-right{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;min-width:0;padding-left:11px;border-left:2px dotted #c7c7cc;position:relative;}
@@ -6618,7 +6634,8 @@ function exportSchedule(){
   // 車両以外の費用（食費・宿泊費など）は、入力のタブを廃止したので空欄で出す（行程表の上で直接記入できる）
   const foodUnit=0,foodN=0,foodTot=0,lodge=0,sight=0,reserve=0,transMisc=0;
   const nonVeh=foodTot+lodge+sight+reserve+transMisc;
-  const travelCost=(timesOn?rental:gas)+t.toll+ins+nonVeh;
+  const rentX=(!timesOn&&rentOn)?(rentFee||0):0;
+  const travelCost=(timesOn?rental:gas+rentX)+t.toll+ins+nonVeh;
   const splitN=Math.max(1,parseInt(document.getElementById('splitN').value)||1);
   const endClock=(ptClock[points.length-1]||{}).arr||dep;
   const wd='日月火水木金土',fmtDate=d=>(d.getMonth()+1)+'/'+d.getDate()+'('+wd[d.getDay()]+')';
@@ -6642,11 +6659,12 @@ function exportSchedule(){
     +'<tr><td class="k">1人当たり予算（'+splitN+'人）</td><td class="sum" id="budgetPer">'+yen(Math.ceil(travelCost/splitN))+'/人</td></tr></table>';
   // ドライブ版の予算表：車にかかる費用（燃料またはレンタカー・有料道路・保険）とキロ程だけ。合計は .cst を足す（保険は空欄なら記入できる）
   const bc=(k,v,sub)=>'<div class="bc"><span class="k">'+k+'</span>'+v+(sub?'<span class="cost-sub">'+sub+'</span>':'')+'</div>';
-  const costT=(RAIL&&window.railBudgetHtml)?window.railBudgetHtml(bc,yen,splitN):'<div class="bg-h">BUDGET</div><div class="bgrid">'
+  const costT=(RAIL&&window.railBudgetHtml)?window.railBudgetHtml(bc,yen,splitN):'<div class="bg-h">BUDGET</div><div class="bgrid"'+(rentX>0?' style="grid-template-columns:repeat(5,1fr)"':'')+'>'
     +bc('キロ程','<span class="bv km">'+lastDistanceKm.toFixed(1)+' km</span>')
     +(timesOn?bc('レンタカー予算','<span class="bv cst">'+yen(rental)+'</span>',TIMES_RANK_LBL[timesRank]+'・'+(timesNight?'ナイトパック':(timesHours+'時間')))
              :bc('燃料予算','<span class="bv cst">'+yen(gas)+'</span>',(price||'-')+'円/L・'+(eff||'-')+'km/L（'+liters.toFixed(1)+'L）'))
-    +bc('有料道路（ETC）予算','<span class="bv cst">'+yen(t.toll)+'</span>')
+    +(rentX>0?bc('レンタカー予算','<span class="bv cst">'+yen(rentX)+'</span>','その他レンタカー'):'')
+    +bc('交通費','<span class="bv cst">'+yen(t.toll)+'</span>')
     +bc('保険料金',timesOn?'<span class="bv cst">¥500</span>':'<span class="bv ce cst" contenteditable="true">'+(otherIn>0?yen(otherIn):'')+'</span>')
     +'</div><div class="btot"><span class="k">予算総額</span><span class="sum" id="budgetTotal">'+yen(travelCost)+'</span></div>'
     +'<div class="bper"><span class="k">1人当たり予算（'+splitN+'人）</span><span class="sum" id="budgetPer">'+yen(Math.ceil(travelCost/splitN))+'/人</span></div>';
@@ -6714,7 +6732,7 @@ function exportSchedule(){
     +'while(rest.length){var s=mkSheet(false,false);doc.appendChild(s.sheet);var cw=s.itin.clientWidth;meas.style.width=cw+"px";while(meas.firstChild)meas.removeChild(meas.firstChild);var nn=fitRows(rest,contentH-6,meas);if(nn===0)nn=1;for(var j=0;j<nn;j++)s.itin.appendChild(rest[j]);rest=rest.slice(nn);}'
     +'document.body.removeChild(meas);'
     /* 用紙の大きさを変えてもメモの入力を残す（ページが減ったら最後のページにまとめる）。2枚以上ならページ番号 */
-    +'if(TRAVEL){var mgs=doc.querySelectorAll(".memo-grid");for(var k=0;k<memos.length;k++){if(!memos[k])continue;var tg=mgs[Math.min(k,mgs.length-1)];tg.textContent=(tg.textContent?tg.textContent+"\\n":"")+memos[k];}for(var q=0;q<mgs.length;q++)memoCheck(mgs[q]);var ps=doc.querySelectorAll(".pgno");for(var u=0;u<ps.length;u++)ps[u].textContent=ps.length>1?((u+1)+" / "+ps.length):"";var rw=doc.querySelectorAll(".stop-box,.seg,.rest");for(var w=0;w<rw.length;w++){var el=rw[w],sb=el.classList.contains("stop-box");var tp=el.classList.contains("is-first")?el.offsetTop+el.offsetHeight/2:el.offsetTop-(sb?7:0);el.style.setProperty("--ph",(((tp%8)+8)%8).toFixed(2)+"px");}}}'
+    +'if(TRAVEL){var mgs=doc.querySelectorAll(".memo-grid");for(var k=0;k<memos.length;k++){if(!memos[k])continue;var tg=mgs[Math.min(k,mgs.length-1)];tg.textContent=(tg.textContent?tg.textContent+"\\n":"")+memos[k];}for(var q=0;q<mgs.length;q++)memoCheck(mgs[q]);var ps=doc.querySelectorAll(".pgno");for(var u=0;u<ps.length;u++)ps[u].textContent=ps.length>1?((u+1)+" / "+ps.length):"";var rw=doc.querySelectorAll(".stop-box,.seg,.rest");for(var w=0;w<rw.length;w++){var el=rw[w],sb=el.classList.contains("stop-box");var tp=el.classList.contains("is-first")?el.offsetTop+el.offsetHeight/2:el.offsetTop-(sb?7:el.classList.contains("rest")?3:0);el.style.setProperty("--ph",(((tp%8)+8)%8).toFixed(2)+"px");}}}'
     +'function setSize(s){paper=s;document.getElementById("pg").textContent="@page{size:"+PAPER[s].w+"mm "+PAPER[s].h+"mm;margin:0;}";var bs=document.querySelectorAll(".szbtn");for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-s")===s);paginate();}'
     +'var SPLITN='+splitN+';function yenP(v){return "\\u00a5"+Math.round(v).toLocaleString();}function recompute(){var s=0;document.querySelectorAll(".cst").forEach(function(c){var t=(c.textContent||"").replace(/[^0-9]/g,"");if(t)s+=parseInt(t,10);});var bt=document.getElementById("budgetTotal");if(bt)bt.textContent=yenP(s);var bp=document.getElementById("budgetPer");if(bp)bp.textContent=yenP(Math.ceil(s/SPLITN))+"/\\u4eba";}'
     +'capture();recompute();setSize("A4");document.querySelectorAll(".ce").forEach(function(c){c.addEventListener("input",recompute);});if(document.fonts&&document.fonts.ready){document.fonts.ready.then(paginate);}';
@@ -7445,16 +7463,21 @@ document.getElementById('eff').addEventListener('input',updateCost);
 // タイムズカー料金計算プラグイン
 function updateTimesUI(){
   const on=timesOn;
+  {const rb=document.getElementById('rentBtn');if(rb){rb.classList.toggle('on',rentOn);rb.textContent=rentOn?'その他レンタカー：ON':'その他レンタカー';}
+   const rp=document.getElementById('rentPanel');if(rp)rp.style.display=rentOn?'block':'none';
+   const mb=document.querySelector('#vehSeg button[data-v="mid"]');if(mb)mb.textContent=rentOn?'準中型':'中型';}   /* 準中型の車は高速料金の区分が中型 */
   const tb=document.getElementById('timesBtn');tb.classList.toggle('on',on);tb.textContent=on?'タイムズカー料金計算：ON':'タイムズカー料金計算';
   document.getElementById('timesPanel').style.display=on?'block':'none';
   document.getElementById('fuelSec').style.display=on?'none':'block';           // 油種・ガソリン単価を非表示
-  document.querySelectorAll('#vehSeg button').forEach(b=>{const v=b.dataset.v,allow=(v==='normal'||v==='kei');b.style.display=(on&&!allow)?'none':'';}); // 高速料金は普通/軽のみ
-  if(on&&vehType!=='normal'&&vehType!=='kei'){vehType='normal';document.querySelectorAll('#vehSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='normal'));}
+  document.querySelectorAll('#vehSeg button').forEach(b=>{const v=b.dataset.v,allow=on?(v==='normal'||v==='kei'):rentOn?(v==='normal'||v==='kei'||v==='mid'):true;b.style.display=allow?'':'none';}); // タイムズ＝普通/軽のみ・その他レンタカー＝軽/普通/準中型
+  if((on&&vehType!=='normal'&&vehType!=='kei')||(rentOn&&vehType!=='normal'&&vehType!=='kei'&&vehType!=='mid')){vehType='normal';document.querySelectorAll('#vehSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='normal'));}
   const oc=document.getElementById('otherCost');                               // 車両保険は500固定・操作不可
   if(on){if(oc.dataset.prev===undefined)oc.dataset.prev=oc.value;oc.value='500';oc.disabled=true;oc.style.opacity='0.55';}
   else{oc.disabled=false;oc.style.opacity='';if(oc.dataset.prev!==undefined){oc.value=oc.dataset.prev;delete oc.dataset.prev;}}
 }
-document.getElementById('timesBtn').onclick=()=>{timesOn=!timesOn;updateTimesUI();updateCost();persistState();showStatus(timesOn?'タイムズカー料金計算 ON（油種/単価は非表示・車種は普通/軽・保険¥500固定）':'タイムズカー料金計算 OFF',false);hideStatusLater();};
+document.getElementById('rentBtn').onclick=()=>{rentOn=!rentOn;if(rentOn)timesOn=false;updateTimesUI();updateCost();persistState();showStatus(rentOn?'その他レンタカー ON（レンタル代を入力。ガソリン代・高速料金は別に計算）':'その他レンタカー OFF',false);hideStatusLater();};
+document.getElementById('rentFee').addEventListener('input',()=>{rentFee=Math.max(0,parseFloat(document.getElementById('rentFee').value)||0);updateCost();persistState();});
+document.getElementById('timesBtn').onclick=()=>{timesOn=!timesOn;if(timesOn)rentOn=false;updateTimesUI();updateCost();persistState();showStatus(timesOn?'タイムズカー料金計算 ON（油種/単価は非表示・車種は普通/軽・保険¥500固定）':'タイムズカー料金計算 OFF',false);hideStatusLater();};
 document.getElementById('timesRankSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;timesRank=b.dataset.r;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));updateCost();persistState();});
 document.getElementById('timesHrs').addEventListener('input',()=>{timesHours=parseFloat(document.getElementById('timesHrs').value)||0;updateCost();persistState();});
 document.getElementById('timesNightChk').addEventListener('change',e=>{timesNight=e.target.checked;updateCost();persistState();});
@@ -9549,7 +9572,7 @@ function navStart(){
   navOn=true;navOffHits=0;navRerouteAt=0;
   const card=document.getElementById('navCard');if(card){card.classList.add('open');card.classList.remove('off-route');}
   try{if(taxiCfg.dock==='t'){taxiCfg.dock='b';taxiSave();const t=document.getElementById('taxiMeter');if(t){t.classList.remove('dock-t');t.classList.add('dock-b');taxiOffset();}}}catch(e){}
-  if(liveWatchId==null)startLiveLoc();else{liveFollow=true;liveFabUi();}
+  if(liveWatchId==null){taxiNavHold=true;startLiveLoc();}else{liveFollow=true;liveFabUi();}   // ナビが始める追跡ではタクシーメーターを出さない
   if(map.getZoom()<15)map.setZoom(16);
   navWakeOn();
   navSpeak('案内を開始します。目的地まで約'+navFmtM(navTotalM)+'、'+navFmtSec(lastTrafficSec||lastDurationSec||0)+'です');
@@ -9609,6 +9632,7 @@ const TAXI_AREAS={
 };
 const TAXI_SLOW_KMH=10,TAXI_NIGHT_MUL=1.2,TAXI_MEET_YEN=420,TAXI_FAR_FROM=9000;
 let taxiOn=true;                                  // 追跡開始でメーターを出すか（レンチメニュー）
+let taxiNavHold=false;                            // 走行支援ナビが始めた追跡ではメーターを出さない（追跡を止めると解除）
 let taxiCfg={area:'tokyo23',night:'auto',meet:false,wait:true,far:true,vib:true,dock:'b'};
 let taxiState='idle';                             // idle=空車 / run=賃走 / paid=支払
 let taxiAdv=0,taxiAdvBase=0,taxiDist=0,taxiSlowMs=0,taxiUnits=0,taxiFare=0,taxiFareShown=-1;
@@ -9811,20 +9835,24 @@ function taxiBuildTbl(){
   bind('txmSegVib',v=>{taxiCfg.vib=(v==='1');if(taxiCfg.vib&&navigator.vibrate){try{navigator.vibrate(14);}catch(e){}}});
 }
 // 追跡の開始・停止に連動
-function taxiOnTrackStart(){taxiUserHid=false;if(!taxiOn)return;taxiShow(taxiState==='idle');taxiResume();}
-function taxiOnTrackStop(){taxiPause();taxiHide();}   // 内容はそのまま保持（精算もリセットもしない）
+function taxiOnTrackStart(){taxiUserHid=false;if(!taxiOn||taxiNavHold)return;taxiShow(taxiState==='idle');taxiResume();}
+// 追跡をやめたら、その乗車の記録は消して次は新規の乗車（空車）から。精算前の移動は軌跡としてレイヤーに残す
+function taxiOnTrackStop(){
+  if(taxiState==='run'&&window.trackLog&&trackLog.recording()>1){try{trackLog.settle({dist:taxiDist,ms:taxiElapsed(),fare:taxiFare});}catch(e){}}
+  else if(window.trackLog&&taxiOn){try{trackLog.discard();}catch(e){}}
+  taxiNavHold=false;taxiUserHid=false;taxiHide();taxiReset();}
 // 追跡中なのにメーターが出ていない／追跡していないのに出ている状態を毎回ならす（測位ごとに呼ぶ）
 function taxiSync(){
   const el=document.getElementById('taxiMeter');if(!el)return;
   const open=el.classList.contains('open'),tracking=(liveWatchId!=null);
-  if(tracking&&taxiOn&&!taxiUserHid){if(!open)taxiShow(taxiState==='idle');taxiResume();}
+  if(tracking&&taxiOn&&!taxiUserHid&&!taxiNavHold){if(!open)taxiShow(taxiState==='idle');taxiResume();}
   else if(open&&!tracking){taxiPause();taxiHide();}
 }
 function taxiToggleEnabled(){
   if(FEST)return;
   taxiOn=!taxiOn;taxiSave();renderToolMenu();
-  if(!taxiOn){taxiPause();taxiHide();showStatus('タクシーメーター OFF（運賃は保持。再表示すると続きから）',false);hideStatusLater();return;}
-  taxiUserHid=false;
+  if(!taxiOn){taxiHide();if(taxiState==='run'&&window.trackLog)try{trackLog.discard();}catch(e){}taxiReset();showStatus('タクシーメーター OFF',false);hideStatusLater();return;}
+  taxiUserHid=false;taxiNavHold=false;
   if(liveWatchId==null){startLiveLoc();showStatus('タクシーメーター ON：追跡を開始して運賃を計算します',false);}
   else{taxiShow(taxiState==='idle');taxiResume();showStatus('タクシーメーター ON',false);}
   hideStatusLater();
@@ -9840,8 +9868,10 @@ function taxiToggleEnabled(){
   on('txmPay',()=>{if(taxiState==='run')taxiSettle();else if(taxiState==='paid'){el.classList.toggle('show-rcpt');requestAnimationFrame(taxiOffset);}});
   on('txmTblBtn',()=>{el.classList.toggle('show-tbl');requestAnimationFrame(taxiOffset);});
   on('txmDock',()=>{taxiCfg.dock=(taxiCfg.dock==='t')?'b':'t';taxiSave();el.classList.toggle('dock-t',taxiCfg.dock==='t');el.classList.toggle('dock-b',taxiCfg.dock!=='t');requestAnimationFrame(taxiOffset);});
-  on('txmClose',()=>{taxiUserHid=true;taxiPause();taxiHide();
-    showStatus('タクシーメーターを閉じました（運賃は保持。追跡を入れ直す／レンチ→タクシーメーターで続きから）',false);hideStatusLater();});
+  on('txmClose',()=>{   /* メーターを閉じる＝追跡も終える（ボタンが「追跡中」のまま残らないように）。ナビ中ならナビも終わる */
+    if(taxiState==='run'&&window.trackLog&&trackLog.recording()>1&&!confirm('精算せずに閉じます。ここまでの乗車の記録は消え、移動の軌跡はレイヤーに残ります。よろしいですか？'))return;
+    if(liveWatchId!=null){stopLiveLoc();}else{taxiHide();taxiReset();}
+    showStatus('タクシーメーターを閉じ、追跡を終了しました',false);hideStatusLater();});
   window.addEventListener('resize',()=>requestAnimationFrame(taxiOffset));
 })();
 // 画面の大きさが変わったとき（全画面⇔縮小）：ページのずれを戻し、既定の視点のままなら新しい大きさで合わせ直す
@@ -9863,7 +9893,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=9"><\/script><script src="road-wx.js?v=1"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=9"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=9"><\/script><script src="road-wx.js?v=2"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
