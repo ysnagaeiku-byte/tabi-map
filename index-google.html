@@ -6939,8 +6939,8 @@ function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet
 function toggleRouteSheet(){routeSheet.classList.toggle('collapsed');if(lastDistanceKm!=null)updateCost();}
 let didAutoCollapse=false; // 自動折りたたみは1ルートにつき初回のみ（経由地追加のたびに閉じない）
 function maybeCollapse(){if(didAutoCollapse||routeSheet.classList.contains('side'))return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
-document.getElementById('rsGrab').onclick=toggleRouteSheet;
-document.getElementById('rsPeek').onclick=toggleRouteSheet;
+document.getElementById('rsGrab').onclick=e=>{e.stopPropagation();toggleRouteSheet();};
+document.getElementById('rsPeek').onclick=e=>{e.stopPropagation();toggleRouteSheet();};   /* 畳むと帯を作り直すため、押した▼がページから外れてシート全体の「畳まれていたら開く」に拾われ、開き直していた */
 // 収納中はシートのどこをタップしても開く（グラブ/ピークだけでなく余白も。判定を広く）
 (function(){   // PC：左の縦長パネル（.side）。高速優先と時刻の基準を1行に、保存・行程表・ナビ・Googleマップを2列に
   if(FEST||RAIL)return;const $=id=>document.getElementById(id);
