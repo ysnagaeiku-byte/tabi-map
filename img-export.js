@@ -260,7 +260,7 @@ async function renderBase(){
   const withOki=all||regs.includes('okinawa'),onlyOki=!all&&regs.length===1&&regs[0]==='okinawa',inset=withOki&&!onlyOki;
   const main=all?NATION:onlyOki?RB.okinawa:regs.filter(k=>k!=='okinawa').map(k=>RB[k]).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
   const bw=wx(main[3])-wx(main[1]),bh=wy(main[0])-wy(main[2]);
-  const land=st.orient==='land'||(st.orient==='auto'&&bw>=bh*.98);
+  const land=st.orient==='land'||(st.orient==='auto'&&(all||bw>=bh*.98));   // 全国は横向き（日本列島が斜めに長く、縦だと周りの陸地ばかり広がる）
   const W=land?3508:2480,H=land?2480:3508,unit=Math.min(W,H)/2480,base=st.base;
   let places=null;if(!all){showStatus('地名を読み込んでいます…',true);places=await loadPlaces();}
   showStatus('地図を読み込んでいます…',true);
@@ -297,7 +297,7 @@ const inBox=(la,ln,b)=>la>=b[0]&&la<=b[2]&&ln>=b[1]&&ln<=b[3];
 function prefLabels(L,px,unit,nation,list){
   const mx=14048;
   list.slice().sort((a,b)=>b[3]-a[3]).forEach(([n,la,ln,pop])=>{const [x,y]=px(la,ln);
-    if(nation)L.area(n,x,y,Math.round((25+29*Math.sqrt(pop/mx))*unit),{wt:pop>3000?800:700,ls:.04});
+    if(nation)L.area(n,x,y,Math.round((31+37*Math.sqrt(pop/mx))*unit),{wt:pop>3000?800:700,ls:.04});
     else L.area(n,x,y,Math.round(54*unit),{wt:800,ls:.28,fill:null,lead:false,alpha:true,...prefTone()});});
 }
 function prefTone(){return st.base==='sat'?{fill:'rgba(255,255,255,.62)',halo:'rgba(0,0,0,.35)',hw:.14}:{fill:'rgba(55,60,70,.42)',halo:'rgba(255,255,255,.7)',hw:.14};}
