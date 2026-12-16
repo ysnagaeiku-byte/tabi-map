@@ -5721,7 +5721,8 @@ function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.class
 function renderToolMenu(){
   const set=(id,on,busy)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle('on',!!on);el.classList.toggle('busy',!!busy);};
   set('tmRain',rainOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
-  {const tr=document.getElementById('tmTraffic'),off=!FEST&&baseType==='osm';if(tr){tr.disabled=off;tr.classList.toggle('osm-off',off);tr.title=off?'無料版の地図では使えません':'';}}   // 渋滞の色は Google の地図にしか描かれないset('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);try{set('tmTaxi',taxiOn);}catch(e){}
+  {const tr=document.getElementById('tmTraffic'),off=!FEST&&baseType==='osm';if(tr){tr.disabled=off;tr.classList.toggle('osm-off',off);tr.title=off?'無料版の地図では使えません':'';}}   /* 渋滞の色は Google の地図にしか描かれない */
+  set('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);try{set('tmTaxi',taxiOn);}catch(e){}
   try{if(FEST){set('tmFestCampus',festCampusOn);set('tmFestTerrain',festTerrainOn);set('tmFestFac',festFacOn);set('tmFestOsm',festOsmOn);set('tmFestAwake',awakeOn);}else set('tmAwake',awakeOn);}catch(e){}updateToolBtn();
 }
 function toggleToolMenu(force){const m=document.getElementById('toolMenu');if(!m)return;const open=(force!=null)?force:!m.classList.contains('open');m.classList.toggle('open',open);if(open)renderToolMenu();}
@@ -6949,7 +6950,7 @@ document.getElementById('rsPeek').onclick=toggleRouteSheet;
   const cd=$('costDetails'),ch=cd&&cd.querySelector('.cd-header');
   if(ch){let f='1';try{f=localStorage.getItem('tabi_cd_fold')||'1';}catch(e){}cd.classList.toggle('fold',f==='1');
     ch.addEventListener('click',()=>{if(!routeSheet.classList.contains('side'))return;cd.classList.toggle('fold');try{localStorage.setItem('tabi_cd_fold',cd.classList.contains('fold')?'1':'0');}catch(e){}});}
-  const mq=matchMedia('(min-width:900px) and (pointer:fine), (orientation:landscape) and (max-height:520px) and (pointer:coarse)');   // PC と、横長にしたスマホconst ap=()=>{routeSheet.classList.toggle('side',mq.matches);if(lastDistanceKm!=null)updateCost();};
+  const mq=matchMedia('(min-width:900px) and (pointer:fine), (orientation:landscape) and (max-height:520px) and (pointer:coarse)');   /* PC と、横長にしたスマホ */const ap=()=>{routeSheet.classList.toggle('side',mq.matches);if(lastDistanceKm!=null)updateCost();};
   if(mq.addEventListener)mq.addEventListener('change',ap);ap();
 })();
 routeSheet.addEventListener('click',e=>{if(routeSheet.classList.contains('collapsed')&&!e.target.closest('button,input,a,#rsPeek,#rsGrab')){routeSheet.classList.remove('collapsed');if(lastDistanceKm!=null)updateCost();}});
