@@ -78,6 +78,8 @@
   #lcTime{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-weight:800;font-size:16.5px;letter-spacing:1.2px;color:var(--fg);line-height:1;}
   #lcTime.lc-hour{color:#e6a700;}   /* 10分ごと（ドライブ版）／毎時（他の版）00秒の1秒だけ黄色（白地では濃いめ） */
   :root[data-theme="dark"] #lcTime.lc-hour{color:#ffd43b;}
+  #lcTime.lc-min{color:#d9be6c;}   /* 毎分00秒の1秒だけ、うすい黄色（10分ごとの黄色より控えめ） */
+  :root[data-theme="dark"] #lcTime.lc-min{color:#fff1c2;}
   #lcDate{font-size:9.5px;letter-spacing:.8px;color:var(--muted);font-weight:700;line-height:1;display:flex;align-items:center;}
   #liveClock.sync #lcDate::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#0ca678;margin-left:5px;}
   #speedChip{display:none;margin-top:4px;align-items:baseline;gap:3px;background:var(--accent-btn);color:#fff;border-radius:999px;padding:3px 11px;font-weight:800;}
@@ -482,14 +484,14 @@
   #trackFab.on{background:var(--accent-btn);color:#fff;border-color:var(--accent-btn);} #trackFab.on small{color:rgba(255,255,255,.9);}
   #myLocFab small,#trackFab small,#layerBtn small,#settleBtn small{font-size:8.5px;font-weight:800;color:var(--muted);letter-spacing:.02em;line-height:1;}
   /* ルートシート展開中はFAB・消去ボタン・パネルをシートの上へ退避（隠れ防止） */
-  body:has(#routeSheet.open:not(.collapsed)) #myLocFab{bottom:calc(46dvh + 16px);}
-  body:has(#routeSheet.open:not(.collapsed)) #trackFab{bottom:calc(46dvh + 78px);}
-  body:has(#routeSheet.open:not(.collapsed)) #layerBtn{bottom:calc(46dvh + 140px);}
-  body:has(#routeSheet.open:not(.collapsed)) #settleBtn{bottom:calc(46dvh + 202px);}
-  body:has(#routeSheet.open:not(.collapsed)) #imgBtn{bottom:calc(46dvh + 264px);}
-  body:has(#routeSheet.open:not(.collapsed)) #bufClear{bottom:calc(var(--tmoff) + 46dvh + 16px);}
-  body:has(#routeSheet.open:not(.collapsed)) #isoClearFab{bottom:calc(var(--tmoff) + 46dvh + 64px);}
-  body:has(#routeSheet.open:not(.collapsed)) #layerPanel,body:has(#routeSheet.open:not(.collapsed)) #settlePanel{bottom:calc(46dvh + 20px);max-height:calc(44dvh - 40px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #myLocFab{bottom:calc(46dvh + 16px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #trackFab{bottom:calc(46dvh + 78px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #layerBtn{bottom:calc(46dvh + 140px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #settleBtn{bottom:calc(46dvh + 202px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #imgBtn{bottom:calc(46dvh + 264px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #bufClear{bottom:calc(var(--tmoff) + 46dvh + 16px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #isoClearFab{bottom:calc(var(--tmoff) + 46dvh + 64px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #layerPanel,body:has(#routeSheet.open:not(.collapsed):not(.side)) #settlePanel{bottom:calc(46dvh + 20px);max-height:calc(44dvh - 40px);}
   #isoPanel{display:none;margin:8px 12px 0;padding:10px 14px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);max-height:52vh;overflow:auto;}
   #isoPanel.open{display:block;}
   .iso-lab{font-size:11.5px;font-weight:800;color:var(--muted);margin:8px 0 4px;letter-spacing:.02em;}
@@ -582,7 +584,7 @@
   #festRotBtn.show{display:flex;}
   #festRotBtn small{font-size:9px;font-weight:800;color:var(--muted);line-height:1;}
   #festRotBtn.on{background:#2a5be0;color:#fff;border-color:#2a5be0;}   /* 白い小さな文字が読めるよう少し濃い青 */ #festRotBtn.on small{color:rgba(255,255,255,.92);}
-  body:has(#routeSheet.open:not(.collapsed)) #festRotBtn{bottom:calc(46dvh + 326px);}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 326px);}
   html.fest #imgBtn{display:none !important;}
   /* 本祭支援ツール：地図の切り替え（標準・白地図・航空・3D・実写3D）は右上の丸ボタンの下に細いバーで常に表示 */
   #festBaseBar{display:none;position:fixed;top:calc(56px + env(safe-area-inset-top));right:12px;z-index:1245;}
@@ -605,14 +607,14 @@
   #festFitBtn{display:none;position:fixed;right:17px;bottom:calc(351px + env(safe-area-inset-bottom));z-index:1040;width:44px;height:44px;border-radius:13px;border:1px solid var(--line);background:var(--panel);color:var(--fg);box-shadow:0 4px 14px var(--shadow);cursor:pointer;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font-size:16px;}
   #festFitBtn.show{display:flex;}
   #festFitBtn small{font-size:9px;font-weight:800;color:var(--muted);line-height:1;}
-  html.fest body:has(#routeSheet.open:not(.collapsed)) #festFitBtn{bottom:calc(46dvh + 264px);}
+  html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festFitBtn{bottom:calc(46dvh + 264px);}
   /* 俯瞰する角度のバー（3D・実写3Dのとき、既定のボタンの上） */
   #festTiltBox{display:none;position:fixed;right:17px;bottom:calc(407px + env(safe-area-inset-bottom));z-index:1040;width:44px;height:150px;border-radius:13px;border:1px solid var(--line);background:var(--panel);box-shadow:0 4px 14px var(--shadow);flex-direction:column;align-items:center;justify-content:space-between;padding:6px 0;box-sizing:border-box;touch-action:none;}
   #festTiltBox.show{display:flex;}
   #festTiltBox small{font-size:9px;font-weight:800;color:var(--muted);line-height:1;}
   #festTiltBox .ft-track{position:relative;width:100%;flex:1;}
   #festTiltBox input{position:absolute;left:50%;top:50%;width:100px;height:28px;margin:0;transform:translate(-50%,-50%) rotate(-90deg);accent-color:var(--accent-btn);cursor:pointer;}
-  body:has(#routeSheet.open:not(.collapsed)) #festTiltBox{display:none !important;}
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #festTiltBox{display:none !important;}
   /* 本祭支援ツール：使わない機能・ボタンを出さない（機能を絞って分かりやすく） */
   html.fest #tmLP,html.fest #tmHighway,html.fest #tmSapa,html.fest #tmFestOsm,html.fest #settleBtn,html.fest #advSec,html.fest #verRail{display:none !important;}
   html.fest .ver-switch #verTest{flex:2;}
@@ -621,7 +623,7 @@
   html.rail #baseSeg button[data-b="sat"],html.rail #prefSeg,html.rail #orsHint,html.rail #costDetails,html.rail #routeLegend,html.rail #navStartBtn,
   html.rail #splitRow,html.rail #optBtn,html.rail #segExport,html.rail #saveRouteBtn,html.rail .tm-sec.rail-hide{display:none !important;}
   html.fest #festRotBtn{bottom:calc(289px + env(safe-area-inset-bottom));}
-  html.fest body:has(#routeSheet.open:not(.collapsed)) #festRotBtn{bottom:calc(46dvh + 207px);}
+  html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 207px);}
   #layerPanel,#settlePanel{display:none;position:fixed;right:12px;bottom:calc(214px + env(safe-area-inset-bottom));z-index:1090;width:min(320px,88vw);max-height:56vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);padding:12px 14px;}
   #layerPanel.open,#settlePanel.open{display:block;}
   .stl-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px;}
@@ -694,10 +696,10 @@
     #controls{padding-bottom:calc(var(--tmoff) + 54px + env(safe-area-inset-bottom));}
     .rs-head .clear{min-height:36px;padding:0 10px;margin-right:-10px;}   /* 押しやすく */
     /* ルートのシートを開いている間は時計をシートの上へ（要約や中身に重なっていた）。左の消去ボタンはその上 */
-    body:has(#routeSheet.open.collapsed) #liveClock{bottom:calc(var(--tmoff) + 88px + env(safe-area-inset-bottom));}
-    body:has(#routeSheet.open:not(.collapsed)) #liveClock{bottom:calc(46dvh + 10px);}
-    body:has(#routeSheet.open:not(.collapsed)) #bufClear{bottom:calc(var(--tmoff) + 46dvh + 44px);}
-    body:has(#routeSheet.open:not(.collapsed)) #isoClearFab{bottom:calc(var(--tmoff) + 46dvh + 92px);}
+    body:has(#routeSheet.open.collapsed:not(.side)) #liveClock{bottom:calc(var(--tmoff) + 88px + env(safe-area-inset-bottom));}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #liveClock{bottom:calc(46dvh + 10px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #bufClear{bottom:calc(var(--tmoff) + 46dvh + 44px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #isoClearFab{bottom:calc(var(--tmoff) + 46dvh + 92px);}
     body:not(:has(#controls[style*="none"])) #mapLegend{bottom:calc(var(--tmoff) + 112px + env(safe-area-inset-bottom));}
     /* トップ行：検索バー＋メニュー(☰)だけ。他のボタンはメニュー内へ集約 */
     .toprow{position:relative;gap:7px;padding:8px 10px 0;}
@@ -727,20 +729,20 @@
     #layerBtn{bottom:calc(200px + env(safe-area-inset-bottom));}
     #settleBtn{bottom:calc(254px + env(safe-area-inset-bottom));}
     #imgBtn{bottom:calc(308px + env(safe-area-inset-bottom));}
-    body:has(#routeSheet.open:not(.collapsed)) #myLocFab{bottom:calc(46dvh + 14px);}
-    body:has(#routeSheet.open:not(.collapsed)) #trackFab{bottom:calc(46dvh + 68px);}
-    body:has(#routeSheet.open:not(.collapsed)) #layerBtn{bottom:calc(46dvh + 122px);}
-    body:has(#routeSheet.open:not(.collapsed)) #settleBtn{bottom:calc(46dvh + 176px);}
-    body:has(#routeSheet.open:not(.collapsed)) #imgBtn{bottom:calc(46dvh + 230px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #myLocFab{bottom:calc(46dvh + 14px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #trackFab{bottom:calc(46dvh + 68px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #layerBtn{bottom:calc(46dvh + 122px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #settleBtn{bottom:calc(46dvh + 176px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #imgBtn{bottom:calc(46dvh + 230px);}
     #festRotBtn{width:40px;height:40px;border-radius:50%;right:15px;bottom:calc(362px + env(safe-area-inset-bottom));font-size:14px;}
     #festRotBtn small{font-size:8.5px;}
-    body:has(#routeSheet.open:not(.collapsed)) #festRotBtn{bottom:calc(46dvh + 284px);}
+    body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 284px);}
     html.fest #festRotBtn{bottom:calc(257px + env(safe-area-inset-bottom));}
     #festFitBtn{width:40px;height:40px;border-radius:50%;right:15px;bottom:calc(305px + env(safe-area-inset-bottom));font-size:14px;}
     #festFitBtn small{font-size:8.5px;}
-    html.fest body:has(#routeSheet.open:not(.collapsed)) #festFitBtn{bottom:calc(46dvh + 227px);}
+    html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festFitBtn{bottom:calc(46dvh + 227px);}
     #festTiltBox{width:40px;height:128px;right:15px;bottom:calc(355px + env(safe-area-inset-bottom));} #festTiltBox input{width:84px;}
-    html.fest body:has(#routeSheet.open:not(.collapsed)) #festRotBtn{bottom:calc(46dvh + 179px);}
+    html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 179px);}
     #bufClear,#isoClearFab{font-size:11.5px;padding:8px 12px;}
   }
   /* タクシーメーターの見た目は、ドライブ版の見た目の層（tools/drive-ui.src.css → このファイル末尾の DRIVE-UI）にまとめた。本祭支援ツールでは部品ごと取り除く */
@@ -1425,11 +1427,11 @@
     html:not(.fest) #layerBtn{bottom:calc(210px + env(safe-area-inset-bottom));}
     html:not(.fest) #settleBtn{bottom:calc(266px + env(safe-area-inset-bottom));}
     html:not(.fest) #imgBtn{bottom:calc(322px + env(safe-area-inset-bottom));}
-    html:not(.fest) body:has(#routeSheet.open:not(.collapsed)) #myLocFab{bottom:calc(46dvh + 16px);}
-    html:not(.fest) body:has(#routeSheet.open:not(.collapsed)) #trackFab{bottom:calc(46dvh + 72px);}
-    html:not(.fest) body:has(#routeSheet.open:not(.collapsed)) #layerBtn{bottom:calc(46dvh + 128px);}
-    html:not(.fest) body:has(#routeSheet.open:not(.collapsed)) #settleBtn{bottom:calc(46dvh + 184px);}
-    html:not(.fest) body:has(#routeSheet.open:not(.collapsed)) #imgBtn{bottom:calc(46dvh + 240px);}
+    html:not(.fest) body:has(#routeSheet.open:not(.collapsed):not(.side)) #myLocFab{bottom:calc(46dvh + 16px);}
+    html:not(.fest) body:has(#routeSheet.open:not(.collapsed):not(.side)) #trackFab{bottom:calc(46dvh + 72px);}
+    html:not(.fest) body:has(#routeSheet.open:not(.collapsed):not(.side)) #layerBtn{bottom:calc(46dvh + 128px);}
+    html:not(.fest) body:has(#routeSheet.open:not(.collapsed):not(.side)) #settleBtn{bottom:calc(46dvh + 184px);}
+    html:not(.fest) body:has(#routeSheet.open:not(.collapsed):not(.side)) #imgBtn{bottom:calc(46dvh + 240px);}
   }
 
   /* --- レイヤー・割り勘のパネル --- */
@@ -1594,7 +1596,7 @@
   #taxiMeter.open{display:block;}
   #taxiMeter.dock-b{bottom:calc(26px + env(safe-area-inset-bottom));}
   #taxiMeter.dock-t{top:calc(136px + var(--qk,0px) + env(safe-area-inset-top));}
-  body:has(#routeSheet.open:not(.collapsed)) #taxiMeter.dock-b{bottom:calc(46dvh + 8px);}   /* ルートのシートを開いているときはその上に逃がす */
+  body:has(#routeSheet.open:not(.collapsed):not(.side)) #taxiMeter.dock-b{bottom:calc(46dvh + 8px);}   /* ルートのシートを開いているときはその上に逃がす */
   .txm-grip{height:19px;display:flex;align-items:center;justify-content:center;cursor:pointer;}
   .txm-grip::after{content:"";width:36px;height:5px;border-radius:99px;background:rgba(235,235,245,.3);}
   /* 表示灯（空車・賃走・支払・割増・迎車） */
@@ -1703,6 +1705,70 @@
     .txm-seg button{padding:0 9px;}
   }
   /* DRIVE-UI >>> */
+
+  /* ===== ルート・費用：PC（マウス操作・幅900px以上）では左の縦長パネルにして、ボタンを小さく整理（ドライブ版のみ・.side はJSで付ける） ===== */
+  .rs-opts,.rs-acts{display:contents;}
+  @media (min-width:900px){
+  #routeSheet.side{left:12px;right:auto;top:calc(108px + var(--qk,0px));bottom:auto;width:392px;max-height:calc(100dvh - 120px - var(--qk,0px));border-radius:16px !important;padding:6px 14px 14px;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 12px 40px rgba(0,0,0,.2) !important;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;}
+  #routeSheet.side.collapsed{padding:4px 14px 4px;cursor:default;}
+  #routeSheet.side .rs-grab{display:none;}
+  #routeSheet.side .rs-peek{min-height:0;padding:4px 0;gap:8px;}
+  #routeSheet.side .rs-peek .pk-main{font-size:14px;} #routeSheet.side .rs-peek .pk-main small{font-size:11px;}
+  #routeSheet.side .rs-peek .pk-cost{font-size:15px;} #routeSheet.side .rs-peek .pk-x{padding:3px 9px;font-size:11px;}
+  #routeSheet.side .rs-head{margin:4px 0 8px;} #routeSheet.side .rs-head b{font-size:15px;} #routeSheet.side .rs-head .clear{font-size:12.5px;}
+  #routeSheet.side .rs-search{gap:6px;margin-bottom:6px;}
+  #routeSheet.side .rs-search input{padding:7px 10px;border-radius:9px;font-size:13px;}
+  #routeSheet.side .rs-search button{padding:0 13px;border-radius:9px;font-size:12.5px;}
+  #routeSheet.side .pt-list{gap:4px;margin-bottom:6px;}
+  #routeSheet.side .pt-row{padding:5px 8px;gap:7px;border-radius:9px;}
+  #routeSheet.side .pt-badge{min-width:32px;height:20px;font-size:10.5px;border-radius:6px;}
+  #routeSheet.side .pt-label{font-size:13px;}
+  #routeSheet.side .pt-del,#routeSheet.side .pt-mv{width:24px;height:24px;}
+  #routeSheet.side .pt-stay input{width:48px;padding:2px 5px;font-size:12px;}
+  #routeSheet.side .rs-btns{gap:5px;margin:0 0 2px;justify-content:flex-start;}
+  #routeSheet.side .rs-btns button{flex:0 0 auto;min-height:26px;padding:0 11px;border-radius:8px;font-size:12px;}
+  #routeSheet.side .rs-hint{font-size:11px;margin:3px 0 8px;}
+  #routeSheet.side .seg{display:inline-flex;width:auto;max-width:100%;vertical-align:middle;margin:0 0 8px;border-radius:8px;}
+  #routeSheet.side .seg button{flex:0 0 auto;min-height:26px;padding:0 11px;border-radius:6px;font-size:12px;}
+  #routeSheet.side .rs-opts{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin-bottom:2px;}
+  #routeSheet.side .rs-opts .seg{margin-bottom:6px !important;}
+  #routeSheet.side #rsDetails>.rs-section:has(#orsHint:empty){display:none;}
+  #routeSheet.side .alt-row{gap:5px;} #routeSheet.side .alt-chip{flex:0 1 auto;min-height:28px;padding:4px 10px;border-radius:8px;font-size:12px;}
+  #routeSheet.side .dep-row{margin:2px 0 4px;gap:6px;}
+  #routeSheet.side .dep-lab{font-size:11.5px;}
+  #routeSheet.side .dep-row input{flex:0 1 210px;padding:5px 8px;border-radius:8px;font-size:13px;}
+  #routeSheet.side .dep-now{padding:5px 10px;border-radius:7px;font-size:11.5px;}
+  #routeSheet.side .rs-result{padding-top:10px;margin-top:8px;}
+  #routeSheet.side .rs-result.show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+  #routeSheet.side .rs-result .rs-grid{display:contents;}
+  #routeSheet.side .rs-result .rs-grid[style*="display: none"]{display:none !important;}
+  #routeSheet.side .rs-result .rs-note,#routeSheet.side #routeLegend{grid-column:1/-1;}
+  #routeSheet.side .rs-card{padding:6px 8px 7px;border-radius:10px;}
+  #routeSheet.side .rs-card .k{font-size:10.5px;} #routeSheet.side .rs-card .val{font-size:15.5px;}
+  #routeSheet.side .rs-note{font-size:11px;margin-top:2px;}
+  #routeSheet.side .rs-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px;}
+  #routeSheet.side .rs-acts .nav-row{display:contents;}
+  #routeSheet.side .rs-acts button{width:auto !important;min-height:32px !important;margin:0 !important;border-radius:9px !important;font-size:12.5px !important;padding:0 8px;white-space:nowrap;}
+  #routeSheet.side #segExport{margin:0 0 10px !important;gap:5px !important;}
+  #routeSheet.side #segExport>span:first-child{font-size:11.5px !important;}
+  #routeSheet.side #segExport .seg-sel{padding:4px 6px;font-size:12px;border-radius:7px;max-width:120px;}
+  #routeSheet.side #segBtn{padding:5px 10px !important;font-size:11.5px !important;border-radius:7px !important;}
+  #routeSheet.side #costDetails{border-radius:12px;margin-top:2px;}
+  #routeSheet.side #costDetails>.cd-header{padding:9px 12px 4px;font-size:12.5px;}
+  #routeSheet.side #costDetails .cd-body{padding:0 12px 10px;}
+  #routeSheet.side .rs-section{padding-top:9px;margin-top:7px;}
+  #routeSheet.side .rs-label{font-size:11.5px;margin-bottom:5px;}
+  #routeSheet.side .times-toggle{padding:4px 11px;font-size:11.5px;}
+  #routeSheet.side .rs-inputs{gap:8px;margin-bottom:2px;}
+  #routeSheet.side .rs-inputs label{font-size:11px;}
+  #routeSheet.side .rs-inputs input{margin-top:3px;padding:5px 8px;border-radius:8px;font-size:13px;}
+  #routeSheet.side label.opt{font-size:12px;}
+  #routeSheet.side #restBox label.opt{width:auto !important;justify-content:flex-start !important;gap:8px;}
+  #routeSheet.side #restStayIn{width:52px !important;padding:3px 6px !important;font-size:12.5px !important;border-radius:7px !important;}
+  #routeSheet.side .rest-reset-btn{width:auto;margin-top:6px;padding:4px 11px;border-radius:7px;font-size:11.5px;}
+  #routeSheet.side .sch-row{font-size:12.5px;padding:5px 0;}
+  body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:416px;}
+  }
 </style>
 </head>
 <body>
@@ -3597,7 +3663,7 @@ function applyRoute(d){
   clearRouteLine();
   routeCasing=new google.maps.Polyline({path:d.fullPath,strokeColor:(mapIsDark()?'#000':'#ffffff'),strokeOpacity:.85,strokeWeight:8,map,zIndex:1});
   d.segs.forEach(sg=>{routeSegs.push(new google.maps.Polyline({path:sg.path,strokeColor:sg.color,strokeOpacity:.97,strokeWeight:4.5,map,zIndex:3}));});
-  const b=new google.maps.LatLngBounds();d.fullPath.forEach(p=>b.extend(p));if(!b.isEmpty())map.fitBounds(b,60);
+  const b=new google.maps.LatLngBounds();d.fullPath.forEach(p=>b.extend(p));if(!b.isEmpty())map.fitBounds(b,routeFitPad());
   statusEl.classList.remove('show');
   if(tollKmAuto){document.getElementById('tollKm').value=lastNexcoKm.toFixed(1);document.getElementById('kinkoKm').value=lastNexcoKinkoKm.toFixed(1);}
   if(!priceManual)applyNationalAvg(); // ルート計算時に全国平均燃料代を反映（手動上書き時を除く）
@@ -4221,7 +4287,7 @@ function computeRouteLegacy(fellback){
     // 高精度ジオメトリ：overview_path（簡略）ではなく各ステップの詳細パスを連結
     routeCasing=new google.maps.Polyline({path:fullPath,strokeColor:(mapIsDark()?'#000':'#ffffff'),strokeOpacity:.85,strokeWeight:8,map,zIndex:1});
     segs.forEach(sg=>{routeSegs.push(new google.maps.Polyline({path:sg.path,strokeColor:sg.color,strokeOpacity:.97,strokeWeight:4.5,map,zIndex:3}));});
-    if(r.bounds)map.fitBounds(r.bounds,60);
+    if(r.bounds)map.fitBounds(r.bounds,routeFitPad());
     statusEl.classList.remove('show');
     if(tollKmAuto){document.getElementById('tollKm').value=lastNexcoKm.toFixed(1);document.getElementById('kinkoKm').value=lastNexcoKinkoKm.toFixed(1);}
     updateCost();suggestRests();setTimeout(maybeCollapse,450);
@@ -5762,7 +5828,7 @@ function updateCost(){
   const splitN=Math.max(1,parseInt(document.getElementById('splitN').value)||1);const splitRow=document.getElementById('splitRow');
   if(splitN>1){document.getElementById('rPerPerson').textContent='¥'+Math.ceil(grand/splitN).toLocaleString();document.querySelector('#splitRow .k').textContent='1人あたり（'+splitN+'人で割り勘・総予算）';splitRow.style.display='flex';}else splitRow.style.display='none';
   const peek=document.getElementById('rsPeek');
-  if(points.length>=2){const tsec=(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)+totalDwellSec();const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(tsec)}<small>タップで${col?'詳細を開く':'地図を見る'}</small></span><span class="pk-cost">¥${grand.toLocaleString()}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
+  if(points.length>=2){const tsec=(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)+totalDwellSec();const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(tsec)}<small>${routeSheet.classList.contains('side')?(col?'クリックで開く':'クリックで閉じる'):('タップで'+(col?'詳細を開く':'地図を見る'))}</small></span><span class="pk-cost">¥${grand.toLocaleString()}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
   else peek.classList.remove('show');
   const dParts=[];
   if(t.longDisc>0)dParts.push(`長距離割引 -¥${t.longDisc.toLocaleString()}`);
@@ -5930,11 +5996,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku
 .sb-plain .sb-place{font-size:14px;}
 .sb-stay,.r-stay{flex:0 0 auto;display:flex;align-items:center;gap:4px;margin-left:auto;min-width:64px;justify-content:center;font-size:10.5px;font-weight:600;color:var(--sub);background:#fff;box-shadow:inset 0 0 0 1px var(--line);border-radius:5px;padding:3px 8px 3px 6px;white-space:nowrap;}
 .sb-stay::before,.r-stay::before{content:"";width:10px;height:10px;flex:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5.2l3.2 2'/%3E%3C/svg%3E") center/contain no-repeat;}
-.seg{display:flex;align-items:center;gap:8px;padding:5px 0 5px 12px;color:var(--sub);font-size:11.5px;}
-.seg-ar{flex:none;width:15px;height:15px;font-size:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6b70' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11l1.5-4.2A2 2 0 0 1 8.4 5.5h7.2a2 2 0 0 1 1.9 1.3L19 11'/%3E%3Crect x='3' y='11' width='18' height='6.5' rx='2'/%3E%3Cpath d='M6.2 17.5v1.6M17.8 17.5v1.6M7 14.2h.01M17 14.2h.01'/%3E%3C/svg%3E") center/contain no-repeat;}
-.seg-info{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;} .seg-info b{color:var(--ink);font-weight:700;}
+.seg{display:flex;align-items:center;gap:8px;padding:5px 0 5px 12px;color:#aeaeb2;font-size:11.5px;}
+.seg-ar{flex:none;width:15px;height:15px;font-size:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aeaeb2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11l1.5-4.2A2 2 0 0 1 8.4 5.5h7.2a2 2 0 0 1 1.9 1.3L19 11'/%3E%3Crect x='3' y='11' width='18' height='6.5' rx='2'/%3E%3Cpath d='M6.2 17.5v1.6M17.8 17.5v1.6M7 14.2h.01M17 14.2h.01'/%3E%3C/svg%3E") center/contain no-repeat;}
+.seg-info{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;} .seg-info b{color:#aeaeb2;font-weight:700;}
 .seg-note{flex:1;min-width:20px;min-height:16px;border-bottom:1px dotted #d1d1d6;outline:none;color:var(--ink);padding:0 3px;border-radius:3px 3px 0 0;}
-.rest{display:flex;align-items:center;gap:9px;padding:3px 12px 3px 12px;font-size:11.5px;color:var(--faint);}
+.rest{display:flex;align-items:center;gap:9px;padding:7px 12px 7px 12px;margin:3px 0;font-size:11.5px;color:var(--faint);}
 .rest::after{content:"";position:absolute;left:-24px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.8px #b4b4ba,0 0 0 2px #fff;}
 .r-ic{flex:none;background:#f0f0f2;color:#8e8e93;font-weight:700;border-radius:4px;padding:2px 6px;font-size:10px;}
 .r-t{flex:0 0 auto;color:#8e8e93;font-variant-numeric:tabular-nums;font-size:11px;font-weight:600;line-height:1.3;}
@@ -6030,12 +6096,12 @@ function exportSchedule(){
     const vcls=(isStart||lbl==='帰宅')?'sb-start sb-plain':(isEnd||isDest)?'sb-dest':'sb-via';
     const isMid=(i>0&&!isEnd); // 経由地・最下部でない目的地＝着/発を必ず2行表示（滞在0でも）
     const timeHtml=isStart?('<span class="sb-t1">'+tl('発')+fmtClock(c.dep)+'</span>'):(isMid?(tl('着')+fmtClock(c.arr)+'<br>'+tl('発')+fmtClock(c.dep)):(tl('着')+fmtClock(c.arr)));
-    rows+='<div class="stop-box '+vcls+(isStart?' is-first':'')+(isEnd?' is-last':'')+'"><span class="sb-badge">'+lbl+'</span><span class="sb-times">'+timeHtml+'</span><span class="sb-place">'+escapeHtml(stripDir(placeOf(i)))+'</span>'+(c.stay?'<span class="sb-stay">約'+c.stay+'分</span>':'')+'</div>';
+    rows+='<div class="stop-box '+vcls+(isStart?' is-first':'')+(isEnd?' is-last':'')+'"><span class="sb-badge">'+lbl+'</span><span class="sb-times">'+timeHtml+'</span><span class="sb-place">'+escapeHtml(stripDir(placeOf(i)))+'</span>'+(c.stay&&(!T||RAIL)?'<span class="sb-stay">約'+c.stay+'分</span>':'')+'</div>';
     if(!isEnd){
       const leg=lastLegs[i]||{km:0,sec:0};
       rows+='<div class="seg"><span class="seg-ar">↓</span><span class="seg-info"><b>'+fmtDuration(leg.sec||0)+'</b> ・ '+(leg.km||0).toFixed(1)+' km</span><span class="seg-note" contenteditable="true"></span></div>';
       (lastRests||[]).forEach((r,idx)=>{ if(r.t>=pT[i]&&(i+1>=points.length||r.t<pT[i+1])){const rc=restClock[idx]||{arr:dep,dep:dep,stay:0};
-        rows+='<div class="rest"><span class="r-ic">休</span><span class="r-t">'+tl('着')+fmtClock(rc.arr)+'<br>'+tl('発')+fmtClock(rc.dep)+'</span><span class="r-name">'+escapeHtml(stripDir(r.name))+'</span>'+(rc.stay?'<span class="r-stay">約'+rc.stay+'分</span>':'')+'</div>';
+        rows+='<div class="rest"><span class="r-ic">休</span><span class="r-t">'+tl('着')+fmtClock(rc.arr)+'<br>'+tl('発')+fmtClock(rc.dep)+'</span><span class="r-name">'+escapeHtml(stripDir(r.name))+'</span>'+(rc.stay&&(!T||RAIL)?'<span class="r-stay">約'+rc.stay+'分</span>':'')+'</div>';
       }});
     }
   }
@@ -6534,12 +6600,20 @@ document.getElementById('geoBtn').onclick=doGeocode;
 })();
 if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='追跡（タクシーメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
   f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
+function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet.classList.contains('open')&&!routeSheet.classList.contains('collapsed'))?{top:110,right:90,bottom:50,left:430}:60;}
 function toggleRouteSheet(){routeSheet.classList.toggle('collapsed');if(lastDistanceKm!=null)updateCost();}
 let didAutoCollapse=false; // 自動折りたたみは1ルートにつき初回のみ（経由地追加のたびに閉じない）
-function maybeCollapse(){if(didAutoCollapse)return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
+function maybeCollapse(){if(didAutoCollapse||routeSheet.classList.contains('side'))return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
 document.getElementById('rsGrab').onclick=toggleRouteSheet;
 document.getElementById('rsPeek').onclick=toggleRouteSheet;
 // 収納中はシートのどこをタップしても開く（グラブ/ピークだけでなく余白も。判定を広く）
+(function(){   // PC：左の縦長パネル（.side）。高速優先と時刻の基準を1行に、保存・行程表・ナビ・Googleマップを2列に
+  if(FEST||RAIL)return;const $=id=>document.getElementById(id);
+  const ps=$('prefSeg'),tm=$('timeModeSeg');if(ps&&tm){const w=document.createElement('div');w.className='rs-opts';ps.parentNode.parentNode.insertBefore(w,ps.parentNode);w.append(ps,tm);}
+  const sv=$('saveRouteBtn'),sc=$('schedBtn'),nr=document.querySelector('#rsDetails .nav-row');if(sv&&sc&&nr){const a=document.createElement('div');a.className='rs-acts';sv.parentNode.insertBefore(a,sv);a.append(sv,sc,nr);}
+  const mq=matchMedia('(min-width:900px) and (pointer:fine)');const ap=()=>{routeSheet.classList.toggle('side',mq.matches);if(lastDistanceKm!=null)updateCost();};
+  if(mq.addEventListener)mq.addEventListener('change',ap);ap();
+})();
 routeSheet.addEventListener('click',e=>{if(routeSheet.classList.contains('collapsed')&&!e.target.closest('button,input,a')){routeSheet.classList.remove('collapsed');if(lastDistanceKm!=null)updateCost();}});
 document.getElementById('rsClear').onclick=()=>{if(points.length>=2&&!confirm('ルートの地点と計算結果をクリアします。よろしいですか？'))return;didAutoCollapse=false;points=[];lastDistanceKm=lastDurationSec=null;lastFlatYen=0;lastFlatNames=[];lastLegSteps=[];lastRouteTimeline=[];lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];routeAlts=[];renderAltSelector();tollKmAuto=true;document.getElementById('tollKm').value='';document.getElementById('kinkoKm').value='0';clearArr(routeMarkers);clearArr(restMarkers);clearRouteLine();document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsPeek').classList.remove('show');document.getElementById('rsDetails').style.display='none';routeSheet.classList.remove('collapsed');const lg=document.getElementById('routeLegend');if(lg)lg.style.display='none';renderPoints();};
 // 機能メニュー（レンチ）：雨雲・光害・防災の集約
@@ -6608,7 +6682,7 @@ document.getElementById('clearAllBtn').onclick=clearAllObjects;
 // 現在時刻（NTP同期・日本標準時JST／24時間表記）。Cloudflare trace(ts=epoch・CORS可)でサーバ時刻に同期し端末時計のズレを補正。失敗時は端末時計にフォールバック。
 (function(){const t=document.getElementById('lcTime'),d=document.getElementById('lcDate'),box=document.getElementById('liveClock'),W=['日','月','火','水','木','金','土'];const z=n=>String(n).padStart(2,'0');let offsetMs=0,synced=false;
   async function sync(){try{const txt=await fetch('https://www.cloudflare.com/cdn-cgi/trace',{cache:'no-store'}).then(r=>r.text());const m=txt.match(/ts=([0-9.]+)/);if(m){offsetMs=Math.round(parseFloat(m[1])*1000)-Date.now();synced=true;box.title='NTP同期済み（日本標準時 JST）';}}catch(e){if(!synced)box.title='端末時計（NTP同期に失敗）';}}
-  function tick(){const j=new Date(Date.now()+offsetMs+9*3600000);t.textContent=z(j.getUTCHours())+':'+z(j.getUTCMinutes())+':'+z(j.getUTCSeconds());t.classList.toggle('lc-hour',j.getUTCMinutes()%((FEST||RAIL)?60:10)===0&&j.getUTCSeconds()===0);/* ドライブ版は10分ごと（00・10・20…分の00秒）、他の版は毎時ちょうどの1秒だけ黄色 */d.textContent=`${j.getUTCFullYear()}/${z(j.getUTCMonth()+1)}/${z(j.getUTCDate())}（${W[j.getUTCDay()]}）`;box.classList.toggle('sync',synced);}
+  function tick(){const j=new Date(Date.now()+offsetMs+9*3600000);t.textContent=z(j.getUTCHours())+':'+z(j.getUTCMinutes())+':'+z(j.getUTCSeconds());{const s0=j.getUTCSeconds()===0,h=s0&&j.getUTCMinutes()%((FEST||RAIL)?60:10)===0;t.classList.toggle('lc-hour',h);t.classList.toggle('lc-min',s0&&!h&&!FEST&&!RAIL);}/* ドライブ版は10分ごと（00・10・20…分の00秒）に黄色・それ以外の毎分00秒はうすい黄色。他の版は毎時ちょうどの1秒だけ黄色 */d.textContent=`${j.getUTCFullYear()}/${z(j.getUTCMonth()+1)}/${z(j.getUTCDate())}（${W[j.getUTCDay()]}）`;box.classList.toggle('sync',synced);}
   window.festClockNow=()=>Date.now()+offsetMs;   // 本祭支援ツールの時刻表（EVの可否・その日の開錠・施錠）で使う
   function loop(){tick();setTimeout(loop,1000-((Date.now()+offsetMs)%1000)+8);}   // 秒の変わり目の直後に描く（1秒ずつ取りこぼさない）
   loop();sync();setInterval(sync,600000);})();
@@ -9270,7 +9344,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=3"><\/script><script src="map-edit.js?v=4"><\/script><script src="img-export.js?v=5"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=3"><\/script><script src="map-edit.js?v=4"><\/script><script src="img-export.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
