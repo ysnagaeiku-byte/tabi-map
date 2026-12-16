@@ -6336,7 +6336,7 @@ function makePinLabel(pin){
     const lPx=proj.fromLatLngToDivPixel(new google.maps.LatLng(pin.label.ll.lat,pin.label.ll.lng));
     const design=(pin.label.design||1),dark=mapIsDark(),st=labelStyle(design,dark);
     const box=this._box,conn=this._conn,ring=this._ring;
-    box.textContent=labelText(pin);box.className='pin-label pl-d'+design+(dark?' pl-dark':' pl-light');box.style.setProperty('--pc',pin.color||'#e6197a');{const z0=FEST?Math.round(festCamZoom())+1:13,z=map.getZoom()||z0,up=z>z0?Math.min(1.4,1+(z-z0)*.1):1;box.style.fontSize=(Math.round((design===1?12.5:12)*Math.max(.72,pinZoomF())*up*10)/10)+'px';}   // 引いたときは小さく、寄ったときは少し大きく（ズーム14で1.1倍〜17以上で1.4倍）
+    box.textContent=labelText(pin);box.className='pin-label pl-d'+design+(dark?' pl-dark':' pl-light');box.style.setProperty('--pc',pin.color||'#e6197a');{const z0=FEST?Math.round(festCamZoom())+1:13,z=map.getZoom()||z0,up=z>z0?Math.min(1.8,1+(z-z0)*.18):1;box.style.fontSize=(Math.round((design===1?12.5:12)*Math.max(.72,pinZoomF())*up*10)/10)+'px';}   // 引いたときは小さく、寄ったときは大きく（ズーム14で1.18倍〜18以上で1.8倍）
     box.style.left=lPx.x+'px';box.style.top=lPx.y+'px';
     const dx=lPx.x-pinPx.x,dy=lPx.y-pinPx.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
     conn.style.left=pinPx.x+'px';conn.style.top=pinPx.y+'px';conn.style.width=len+'px';conn.style.transform='rotate('+ang+'deg)';
