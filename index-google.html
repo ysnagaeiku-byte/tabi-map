@@ -76,7 +76,7 @@
   .evac-addroute:active{background:#b02020;}
   .evac-disc{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.55;}
   #lcTime{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;font-weight:800;font-size:16.5px;letter-spacing:1.2px;color:var(--fg);line-height:1;}
-  #lcTime.lc-hour{color:#e6a700;}   /* 毎時00分00秒の1秒だけ黄色（白地では濃いめ） */
+  #lcTime.lc-hour{color:#e6a700;}   /* 10分ごと（ドライブ版）／毎時（他の版）00秒の1秒だけ黄色（白地では濃いめ） */
   :root[data-theme="dark"] #lcTime.lc-hour{color:#ffd43b;}
   #lcDate{font-size:9.5px;letter-spacing:.8px;color:var(--muted);font-weight:700;line-height:1;display:flex;align-items:center;}
   #liveClock.sync #lcDate::after{content:"";display:inline-block;width:5px;height:5px;border-radius:50%;background:#0ca678;margin-left:5px;}
@@ -6608,7 +6608,7 @@ document.getElementById('clearAllBtn').onclick=clearAllObjects;
 // 現在時刻（NTP同期・日本標準時JST／24時間表記）。Cloudflare trace(ts=epoch・CORS可)でサーバ時刻に同期し端末時計のズレを補正。失敗時は端末時計にフォールバック。
 (function(){const t=document.getElementById('lcTime'),d=document.getElementById('lcDate'),box=document.getElementById('liveClock'),W=['日','月','火','水','木','金','土'];const z=n=>String(n).padStart(2,'0');let offsetMs=0,synced=false;
   async function sync(){try{const txt=await fetch('https://www.cloudflare.com/cdn-cgi/trace',{cache:'no-store'}).then(r=>r.text());const m=txt.match(/ts=([0-9.]+)/);if(m){offsetMs=Math.round(parseFloat(m[1])*1000)-Date.now();synced=true;box.title='NTP同期済み（日本標準時 JST）';}}catch(e){if(!synced)box.title='端末時計（NTP同期に失敗）';}}
-  function tick(){const j=new Date(Date.now()+offsetMs+9*3600000);t.textContent=z(j.getUTCHours())+':'+z(j.getUTCMinutes())+':'+z(j.getUTCSeconds());t.classList.toggle('lc-hour',j.getUTCMinutes()===0&&j.getUTCSeconds()===0);/* 毎時ちょうど（00分00秒）の1秒だけ黄色 */d.textContent=`${j.getUTCFullYear()}/${z(j.getUTCMonth()+1)}/${z(j.getUTCDate())}（${W[j.getUTCDay()]}）`;box.classList.toggle('sync',synced);}
+  function tick(){const j=new Date(Date.now()+offsetMs+9*3600000);t.textContent=z(j.getUTCHours())+':'+z(j.getUTCMinutes())+':'+z(j.getUTCSeconds());t.classList.toggle('lc-hour',j.getUTCMinutes()%((FEST||RAIL)?60:10)===0&&j.getUTCSeconds()===0);/* ドライブ版は10分ごと（00・10・20…分の00秒）、他の版は毎時ちょうどの1秒だけ黄色 */d.textContent=`${j.getUTCFullYear()}/${z(j.getUTCMonth()+1)}/${z(j.getUTCDate())}（${W[j.getUTCDay()]}）`;box.classList.toggle('sync',synced);}
   window.festClockNow=()=>Date.now()+offsetMs;   // 本祭支援ツールの時刻表（EVの可否・その日の開錠・施錠）で使う
   function loop(){tick();setTimeout(loop,1000-((Date.now()+offsetMs)%1000)+8);}   // 秒の変わり目の直後に描く（1秒ずつ取りこぼさない）
   loop();sync();setInterval(sync,600000);})();
