@@ -385,7 +385,8 @@ async function renderBase(pv){   // pv＝プレビューの長辺（px）。な�
     ib=all?cs[0]:cs.reduce((a,c)=>cnt(c)<cnt(a)?c:a);   // 地方のときは、市町村の少ない隅に置く（陸地を隠さないように）
     say('南西諸島の地図を読み込んでいます…');
     const B=await shootMap(nb,iw,ih,base,pv?'pvB':'');
-    ctx.save();ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=18*unit;ctx.fillStyle='#fff';ctx.fillRect(ib.x,ib.y,ib.w,ib.h);ctx.restore();
+    if(seaOn()&&base==='map'&&st.sea==='clear')ctx.clearRect(ib.x,ib.y,ib.w,ib.h);   // 海を透明にするときは枠の中も透明（下の地図は消す）
+    else{ctx.save();ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=18*unit;ctx.fillStyle='#fff';ctx.fillRect(ib.x,ib.y,ib.w,ib.h);ctx.restore();}
     ctx.drawImage(B.cv,ib.x,ib.y,ib.w,ib.h);
     if(base==='sat')await drawBorders(ctx,(la,ln)=>{const p=B.px(la,ln);return [ib.x+p[0]*ib.w/B.cv.width,ib.y+p[1]*ib.h/B.cv.height];},unit,ib);
     ctx.lineWidth=3*unit;ctx.strokeStyle=base==='sat'?'#ffffff':'#1d2025';ctx.strokeRect(ib.x,ib.y,ib.w,ib.h);
