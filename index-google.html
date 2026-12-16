@@ -7610,7 +7610,7 @@ document.getElementById('rakSave').onclick=()=>{const v=document.getElementById(
 document.getElementById('orsSave').onclick=()=>{const v=document.getElementById('orsInput').value.trim();v?localStorage.setItem('tabi_ors_id',v):localStorage.removeItem('tabi_ors_id');document.getElementById('orsMsg').textContent=v?'保存しました':'解除しました';updatePrefHint();if(points.length>=2)computeRoute();};
 (function(){const sec=document.getElementById('aiSetSec');if(!sec)return;if(FEST||RAIL){sec.style.display='none';return;}   // AI旅行プランナーのアクセスキー（ドライブ版だけ）
   const inp=document.getElementById('aiKeyMain'),msg=document.getElementById('aiKeyMainMsg');try{inp.value=localStorage.getItem('tabi_ai_key')||'';}catch(e){}
-  document.getElementById('aiKeyMainSave').onclick=()=>{const v=inp.value.trim();if(v&&!/^[A-Za-z0-9_-]{20,100}$/.test(v)){msg.textContent='キーの形が違います';return;}
+  document.getElementById('aiKeyMainSave').onclick=()=>{let v=inp.value.trim();{const m=v.match(/#ai=([A-Za-z0-9_%-]+)/);if(m){try{v=decodeURIComponent(m[1]);}catch(e){}inp.value=v;}}   /* 設定用リンク（…#ai=キー）を丸ごと貼ってもよい */if(v&&!/^[A-Za-z0-9_-]{20,100}$/.test(v)){msg.textContent='キーの形が違います';return;}
     try{v?localStorage.setItem('tabi_ai_key',v):localStorage.removeItem('tabi_ai_key');}catch(e){}
     if(window.aiAdvisor&&aiAdvisor.refreshBtn)aiAdvisor.refreshBtn();msg.textContent=v?'保存しました（検索バーの「AI」から使えます）':'消去しました';};})();
 document.getElementById('mbxSave').onclick=()=>{const v=document.getElementById('mbxInput').value.trim();v?localStorage.setItem('tabi_mapbox_key',v):localStorage.removeItem('tabi_mapbox_key');document.getElementById('mbxMsg').textContent=v?'保存しました':'解除しました';if(v&&activeTab==='iso'&&isoCenter)fetchIsochrone(isoCenter.lat,isoCenter.lng);};
