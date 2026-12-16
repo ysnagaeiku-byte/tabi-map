@@ -231,8 +231,13 @@ async function captureView(){   // 外したものは画面を開いている間
    ④芯から水面づたいに SEA_KM ぶん広げた所までを外海とする（陸のふち近くの海も含めるため）。
    口が狭い湾・湖・瀬戸内海・海峡（幅がおよそ SEA_KM×2 より狭い所）は芯がつながらないので、色がそのまま残る。 */
 const SEA_KEY='#9fcdf4',SEA_RGB=[0x9f,0xcd,0xf4],SEA_KM=11;
+// 幅の判定では外海とつながってしまうが、色を残したい水域（[緯度,経度]の多角形。陸側の頂点はどこでもよい。水上の辺は岬と岬を結ぶ線にする）
+const SEA_KEEP=[
+  [[41.26,140.34],[41.40,140.20],[41.90,140.40],[41.80,141.18],[41.43,141.46],[41.00,141.00]],   // 津軽海峡（竜飛崎〜白神岬／恵山岬〜尻屋崎）
+  [[41.80,141.18],[42.30,140.98],[42.70,140.40],[42.00,140.10]]                                   // 内浦湾（噴火湾。恵山岬〜地球岬）
+];
 const seaOn=()=>st.mode!=='view'&&st.base==='map'&&st.sea!=='keep';
-function clearSea(cv,kmPerPx,mode){
+function clearSea(cv,kmPerPx,mode,px){
   const W=cv.width,H=cv.height,N=W*H,c=cv.getContext('2d'),img=c.getImageData(0,0,W,H),a=img.data;
   const T=Math.max(3,Math.round(SEA_KM/kmPerPx));
   const water=new Uint8Array(N);
@@ -258,6 +263,9 @@ function clearSea(cv,kmPerPx,mode){
   const g=new Uint16Array(N);qh=0;const core=qt;for(let k=0;k<core;k++)g[q[k]]=1;
   let gd=0;const f4=k=>{if(water[k]&&!sea[k]){sea[k]=1;g[k]=gd;q[qt++]=k;}};
   while(qh<qt){const i=q[qh++];gd=g[i]+1;if(gd>T+2)continue;each(i,f4);}   // ④芯から水面づたいに広げる
+  if(px){const mk=document.createElement('canvas');mk.width=W;mk.height=H;const mc=mk.getContext('2d');mc.fillStyle='#000';   // 残す水域は外海から外す
+    SEA_KEEP.forEach(poly=>{mc.beginPath();poly.forEach(([la,ln],k)=>{const [x,y]=px(la,ln);k?mc.lineTo(x,y):mc.moveTo(x,y);});mc.closePath();mc.fill();});
+    const md=mc.getImageData(0,0,W,H).data;for(let i=0;i<N;i++)if(md[i*4+3]>127)sea[i]=0;}
   // 陸のふちの、水と陸が混ざった画素：外海に接していれば水の色を抜いて陸の色に寄せる
   for(let i=0;i<N;i++){
     if(sea[i]){const j=i*4;if(mode==='white'){a[j]=a[j+1]=a[j+2]=255;a[j+3]=255;}else a[j+3]=0;continue;}
@@ -323,8 +331,9 @@ async function shootMap(b,outW,outH,base,reuse){
     const cv=await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
       ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
     const f=256*Math.pow(2,z)*scale;
-    if(seaOn()&&base==='map'){const kmPerPx=40075*Math.cos(lat*Math.PI/180)/f;clearSea(cv,kmPerPx,st.sea);}
-    return {cv,px:(la,ln)=>[(wx(ln)-cx)*f+cv.width/2,(wy(la)-cy)*f+cv.height/2]};
+    const px=(la,ln)=>[(wx(ln)-cx)*f+cv.width/2,(wy(la)-cy)*f+cv.height/2];
+    if(seaOn()&&base==='map'){const kmPerPx=40075*Math.cos(lat*Math.PI/180)/f;clearSea(cv,kmPerPx,st.sea,px);}
+    return {cv,px};
   }finally{if(!reuse)div.remove();}
 }
 // 地名を描く（重なったら位置をずらす・置けなければ省く）
