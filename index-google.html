@@ -6173,7 +6173,7 @@ function updateCost(){
   const splitN=Math.max(1,parseInt(document.getElementById('splitN').value)||1);const splitRow=document.getElementById('splitRow');
   if(splitN>1){document.getElementById('rPerPerson').textContent='¥'+Math.ceil(grand/splitN).toLocaleString();document.querySelector('#splitRow .k').textContent='1人あたり（'+splitN+'人で割り勘・総予算）';splitRow.style.display='flex';}else splitRow.style.display='none';
   const peek=document.getElementById('rsPeek');
-  if(points.length>=2){const tsec=(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)+totalDwellSec();const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(tsec)}<small>${routeSheet.classList.contains('side')?(col?'クリックで開く':'クリックで閉じる'):('タップで'+(col?'詳細を開く':'地図を見る'))}</small></span><span class="pk-cost">¥${grand.toLocaleString()}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
+  if(points.length>=2){const tsec=(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)+totalDwellSec();const col=routeSheet.classList.contains('collapsed');peek.innerHTML=`<span class="pk-main">${lastDistanceKm.toFixed(0)}km・${fmtDuration(tsec)}<small>${routeSheet.classList.contains('side')?((IS_TOUCH?'タップで':'クリックで')+(col?'開く':'閉じる')):('タップで'+(col?'詳細を開く':'地図を見る'))}</small></span><span class="pk-cost">¥${grand.toLocaleString()}</span><span class="pk-x">${col?'▲':'▼'}</span>`;peek.classList.add('show');}
   else peek.classList.remove('show');
   const dParts=[];
   if(t.longDisc>0)dParts.push(`長距離割引 -¥${t.longDisc.toLocaleString()}`);
