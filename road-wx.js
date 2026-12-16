@@ -7,7 +7,7 @@
   'use strict';
   const KEY='tabi_roadwx', STEP_KM=10, MAX_PTS=90, TTL=60*60*1000;
   let on=(function(){try{return localStorage.getItem(KEY)!=='0';}catch(e){return true;}})();
-  let shapes=[], cache=null, busy=false, timer=null, lastSig='', sections=[], status='';   // status: ''|'loading'|'error'|'range'
+  let shapes=[], cache=null, busy=false, timer=null, lastSig='', sections=[], status='', gen=0, pending=false;   // gen：古い取得結果を捨てる番号   // status: ''|'loading'|'error'|'range'
 
   const C={snow:{c:'#9b87f5',fg:'#5b45b5',lab:'降雪・積雪'},ice:{c:'#3fc1e0',fg:'#167a93',lab:'路面凍結に注意'},cold:{c:'#7fb2e6',fg:'#2f5f93',lab:'凍結の恐れ'}};
   const ICON={snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
@@ -124,6 +124,7 @@
     const sg=sigOf();if(sg!==lastSig){lastSig=sg;try{renderItinerary();}catch(e){}}
   }
   async function update(){
+    const my=++gen;
     if(!on||typeof FEST!=='undefined'&&(FEST||RAIL)){clear();sections=[];render();return;}
     if(typeof lastDistanceKm==='undefined'||lastDistanceKm==null||points.length<2){clear();sections=[];cache=null;render();return;}
     const pt=pathWithTime();if(!pt){clear();return;}
@@ -133,17 +134,20 @@
     if(days>16){cache={rid,pt,idx:[],wx:[],at:now,days};sections=[];status='range';after();return;}
     const fresh=cache&&cache.rid===rid&&now-cache.at<TTL&&cache.days>=days;
     if(fresh){evaluate();after();return;}
-    if(busy)return;busy=true;status='loading';render();
+    if(busy){pending=true;return;}   // 取得中：終わってから今のルートでやり直す
+    busy=true;clear();sections=[];status='loading';render();   // 前のルートの帯・印はすぐ消す
     try{
       const idx=samples(pt),wx=[];
       for(let a=0;a<idx.length;a+=45){wx.push(...await fetchWx(idx.slice(a,a+45).map(i=>pt[i]),Math.max(2,Math.min(16,days))));}
-      cache={rid,pt,idx,wx,at:Date.now(),days:Math.max(2,Math.min(16,days))};status='';evaluate();
-    }catch(e){status='error';sections=[];}
-    busy=false;after();
+      if(my===gen){cache={rid,pt,idx,wx,at:Date.now(),days:Math.max(2,Math.min(16,days))};status='';evaluate();}
+    }catch(e){if(my===gen){status='error';sections=[];}}
+    busy=false;
+    if(my!==gen||pending){pending=false;update();return;}   // 取得中にルートが変わった・消えた：古い結果は描かない
+    after();
   }
   function schedule(){clearTimeout(timer);timer=setTimeout(update,700);}
   function setOn(v){on=!!v;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){}if(!on){clear();sections=[];}lastSig='';update();}
   // 行程の行に付ける印（走行秒 t がどの注意区間に入るか）
   function tagAt(t){if(!on)return '';for(const s of sections){if(t>=s.t0-1&&t<=s.t1+1)return `<span class="rwx-tag ${s.kind}">${s.kind==='snow'?'雪':s.kind==='ice'?'凍結注意':'凍結の恐れ'}</span>`;}return '';}
-  window.roadWx={schedule,update,clear:()=>{clear();sections=[];cache=null;render();},tagAt,setOn,get sections(){return sections;}};
+  window.roadWx={schedule,update,clear:()=>{gen++;clearTimeout(timer);clear();sections=[];cache=null;render();},hide:()=>{gen++;clear();schedule();},tagAt,setOn,get sections(){return sections;}};
 })();

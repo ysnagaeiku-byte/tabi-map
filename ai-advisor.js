@@ -153,30 +153,33 @@ const SUGGEST=['近くで雨の日も楽しめる場所','片道1時間以内の
    必須：日帰り【お手軽たび】＝午前0時までに帰宅（最終目的地に到着）／日帰り【長距離たび】＝出発翌日の午前5時までに帰宅（同）／
          宿泊旅＝泊数を選び、各泊を施設宿泊か車中泊から選ぶ。
    任意：重視したいもの（複数選択）。選んだ内容は依頼ごとに <context> の trip_concept として AI に渡す。 */
-const C_TYPES=[['easy','日帰り【お手軽たび】','午前0時までに帰宅（最終目的地に到着）'],['long','日帰り【長距離たび】','出発翌日の午前5時までに帰宅（最終目的地に到着）'],['stay','宿泊旅','泊数と、各泊の泊まり方を選びます']];
+const C_TYPES=[['easy','日帰り【お手軽たび】','当日中の帰宅が目安'],['long','日帰り【長距離たび】','翌朝までの帰宅が目安'],['stay','宿泊旅','泊数と、各泊の泊まり方を選びます'],['other','その他','旅のかたちを自由に書きます']];   // 注釈は画面用。AI に渡す定義は cContext
 const C_LIKES=['温泉','夜景','レジャー','体験','グルメ','景勝地','ウィンタースポーツ','旅館','ホテル','ドライブ','お酒','その他'];
 const C_MAXN=7;
 let cDraft=null;   // 選んでいる途中の内容（決定すると S.concept に入る）
-function cNew(){const c=S.concept;return c?JSON.parse(JSON.stringify(c)):{type:null,nights:1,stays:['inn'],likes:[],other:''};}
+function cNew(){const c=S.concept;return c?JSON.parse(JSON.stringify(c)):{type:null,nights:1,stays:['inn'],likes:[],other:'',typeText:''};}
+const cReady=c=>!!c.type&&(c.type!=='other'||!!(c.typeText||'').trim());
 function cSummary(c){if(!c)return '';
-  let s=c.type==='stay'?('宿泊旅 '+c.nights+'泊（'+c.stays.map((x,i)=>(i+1)+'泊目'+(x==='car'?'車中泊':'施設宿泊')).join('・')+'）'):(C_TYPES.find(x=>x[0]===c.type)||[0,''])[1];
+  let s=c.type==='stay'?('宿泊旅 '+c.nights+'泊（'+c.stays.map((x,i)=>(i+1)+'泊目'+(x==='car'?'車中泊':'施設宿泊')).join('・')+'）'):c.type==='other'?'その他（'+(c.typeText||'')+'）':(C_TYPES.find(x=>x[0]===c.type)||[0,''])[1];
   const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
   return s+(lk.length?' ／ 重視：'+lk.join('・'):'');}
 function cContext(){const c=S.concept;if(!c||!c.type)return '';
   let d=c.type==='easy'?'日帰り【お手軽たび】：出発当日の午前0時までに帰宅（最終目的地に到着）できる行程にする'
     :c.type==='long'?'日帰り【長距離たび】：出発翌日の午前5時までに帰宅（最終目的地に到着）できる行程にする'
+    :c.type==='other'?'その他（ユーザーの記述）：'+(c.typeText||'')
     :'宿泊旅 '+c.nights+'泊：'+c.stays.map((x,i)=>(i+1)+'泊目＝'+(x==='car'?'車中泊（道の駅・RVパーク等）':'施設に宿泊')).join('、');
   const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
   return 'trip_concept: '+d+(lk.length?'／重視したいもの：'+lk.join('、'):'')+'\n';}
 function cFormHtml(){const c=cDraft;
   let h='<div class="ai-cp"><div class="ai-a">はじめに旅のコンセプトを選んでください。条件に合わせてご提案します。</div>';
   h+='<div><div class="ai-cp-q">旅のかたち<small>必須</small></div><div class="ai-cp-opts">'+C_TYPES.map(x=>`<button type="button" class="ai-cp-opt${c.type===x[0]?' on':''}" data-ct="${x[0]}">${esc(x[1])}<span>${esc(x[2])}</span></button>`).join('')+'</div>';
+  if(c.type==='other')h+=`<input class="ai-cp-other" id="aiCpType" maxlength="60" placeholder="旅のかたち（例：1泊2日で家族とキャンプ、朝発で夕方まで）" value="${esc(c.typeText||'')}">`;
   if(c.type==='stay'){
     h+='<div class="ai-cp-sub" style="margin-top:6px;"><div class="ai-cp-row"><b>泊数</b><span class="ai-cp-seg">'+Array.from({length:C_MAXN},(_,i)=>`<button type="button" data-cn="${i+1}"${c.nights===i+1?' class="on"':''}>${i+1}泊</button>`).join('')+'</span></div>';
     h+=c.stays.map((s,i)=>`<div class="ai-cp-row"><b>${i+1}泊目</b><span class="ai-cp-seg"><button type="button" data-cs="${i}" data-v="inn"${s!=='car'?' class="on"':''}>施設宿泊</button><button type="button" data-cs="${i}" data-v="car"${s==='car'?' class="on"':''}>車中泊</button></span></div>`).join('')+'</div>';}
   h+='</div><div><div class="ai-cp-q">重視したいもの<small>任意・複数選択可</small></div><div class="ai-cp-chips">'+C_LIKES.map(x=>`<button type="button" data-cl="${esc(x)}"${c.likes.includes(x)?' class="on"':''}>${esc(x)}</button>`).join('')+'</div>';
   if(c.likes.includes('その他'))h+=`<input class="ai-cp-other" id="aiCpOther" maxlength="40" placeholder="その他の希望（例：美術館、子ども連れ）" value="${esc(c.other||'')}">`;
-  h+=`</div><button type="button" class="ai-cp-go" id="aiCpGo"${c.type?'':' disabled'}>${S.concept?'この内容に変更':'この内容で相談をはじめる'}</button>${S.concept?'<button type="button" class="ai-cp-opt" id="aiCpCancel" style="text-align:center;">変更しない</button>':''}</div>`;
+  h+=`</div><button type="button" class="ai-cp-go" id="aiCpGo"${cReady(c)?'':' disabled'}>${S.concept?'この内容に変更':'この内容で相談をはじめる'}</button>${S.concept?'<button type="button" class="ai-cp-opt" id="aiCpCancel" style="text-align:center;">変更しない</button>':''}</div>`;
   return h;}
 function cBind(log){
   log.querySelectorAll('[data-ct]').forEach(b=>b.onclick=()=>{cDraft.type=b.dataset.ct;render();});
@@ -184,7 +187,8 @@ function cBind(log){
   log.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{cDraft.stays[+b.dataset.cs]=b.dataset.v;render();});
   log.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{const v=b.dataset.cl,i=cDraft.likes.indexOf(v);if(i<0)cDraft.likes.push(v);else cDraft.likes.splice(i,1);render();});
   const o=$('aiCpOther');if(o)o.oninput=()=>{cDraft.other=o.value.trim();};
-  const g=$('aiCpGo');if(g)g.onclick=()=>{if(!cDraft.type)return;if(cDraft.type!=='stay'){cDraft.nights=0;cDraft.stays=[];}if(!cDraft.likes.includes('その他'))cDraft.other='';
+  const ty=$('aiCpType');if(ty)ty.oninput=()=>{cDraft.typeText=ty.value.trim();const g=$('aiCpGo');if(g)g.disabled=!cReady(cDraft);};
+  const g=$('aiCpGo');if(g)g.onclick=()=>{if(!cReady(cDraft))return;if(cDraft.type!=='stay'){cDraft.nights=0;cDraft.stays=[];}if(cDraft.type!=='other')cDraft.typeText='';if(!cDraft.likes.includes('その他'))cDraft.other='';
     const changed=!!S.concept;S.concept=cDraft;cDraft=null;if(changed&&S.view.length)S.view.push({k:'note',t:'旅のコンセプトを変更しました：'+cSummary(S.concept)});save();render();};
   const x=$('aiCpCancel');if(x)x.onclick=()=>{cDraft=null;render();};}
 function render(){

@@ -756,6 +756,7 @@
     html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 179px);}
     #bufClear,#isoClearFab{font-size:11.5px;padding:8px 12px;}
   }
+  html.guest .owner-only{display:none !important;} html:not(.guest) .guest-only{display:none !important;}   /* 管理者だけの設定（OWNER） */
   /* タクシーメーターの見た目は、ドライブ版の見た目の層（tools/drive-ui.src.css → このファイル末尾の DRIVE-UI）にまとめた。本祭支援ツールでは部品ごと取り除く */
   /* ===== 試験用：建物の詳細・一覧 ===== */
   /* 試験用の詳細カード：吹き出しの白地でも、ナイトモード（暗い吹き出し）でも十分なコントラストになる専用配色 */
@@ -1938,7 +1939,6 @@
   <div class="tm-sec">天気</div>
   <button class="tm-item" id="tmWeather"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><circle cx="8" cy="9" r="3.2"/><path d="M8 2.5v1.4M8 14.1v1.4M2.5 9h1.4M12.1 9h1.4M4.3 5.3l1 1M10.7 11.7l1 1M11.7 5.3l-1 1M5.3 11.7l-1 1"/><path d="M13 18a3 3 0 0 1 .3-6 4 4 0 0 1 7.5 1.3A2.8 2.8 0 0 1 20 18z"/></svg></span><span class="tm-lab">天気予報<small>都道府県をタップ→代表地点の週間・1時間毎</small></span><span class="tm-sw"></span></button>
   <div class="tm-sec">ドライブの演出</div>
-  <button class="tm-item" id="tmTaxi"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="11.5" rx="2"/><path d="M8 5h8M9.6 5v3M14.4 5v3"/><path d="M6.6 12.4h7M6.6 15.6h4"/></svg></span><span class="tm-lab">タクシーメーター<small>追跡中の走行距離・待ち時間を東京の運賃体系で表示（パロディ）</small></span><span class="tm-sw"></span></button>
   <div id="festSec" style="display:none;">
     <div class="tm-sec">本祭支援ツール</div>
     <div class="seg seg5" id="festBaseSeg" style="margin-bottom:7px;"><button data-b="map" class="on">標準</button><button data-b="white">白地図</button><button data-b="sat">航空</button><button data-b="3d" title="平らな3D（高低差なし）">3D</button><button data-b="3dt" title="高低差のある3D（大学周辺の地形を立体化）">3D+</button><button data-b="p3d">実写3D</button></div>
@@ -2111,14 +2111,14 @@
 
 <div class="overlay" id="overlay"><div class="modal">
   <div class="modal-h"><b>設定</b><button id="setClose">✕</button></div>
-  <div class="set-sec"><div class="set-label">バージョン切替</div><div class="ver-switch"><a href="index-google.html" id="verGoogle" class="on">Google版</a><a href="index-senshu.html" id="verTest">本祭支援ツール</a><a href="index-rail.html" id="verRail">鉄道マップ</a></div></div>
-  <div class="set-sec" id="advSec"><div class="set-label">高度な検索</div><button class="adv-toggle" id="advSearchBtn">高度な検索を有効化</button><div class="set-help">オンにすると、ピンをタップした時に<b>営業時間・電話・ウェブサイト・写真</b>などの詳細情報を自動取得します（Google Placesの課金項目 Atmosphere/Contact Data が増えます）。<b>オフ（既定）</b>では基本情報のみ表示し、必要な時だけポップアップの<b>「＋詳細を取得」</b>ボタンで取得します。</div></div>
-  <div class="set-sec"><div class="set-label">Google Maps APIキー</div><input id="gmapInput" placeholder="Google Maps APIキー" autocomplete="off" /><div class="set-help">この版は地図表示・渋滞ETAにGoogleを使用（課金あり）。「Maps JavaScript API」＋「Directions API」＋<b>「Routes API」</b>（区間ごとの実渋滞表示に必須）を有効化し<b>HTTPリファラー制限</b>を設定。キーは端末内のみ保存。</div><button class="set-save" id="gmapSave">保存して再読込</button><div class="set-msg" id="gmapMsg"></div></div>
+  <div class="set-sec owner-only"><div class="set-label">バージョン切替</div><div class="ver-switch"><a href="index-google.html" id="verGoogle" class="on">Google版</a><a href="index-senshu.html" id="verTest">本祭支援ツール</a><a href="index-rail.html" id="verRail">鉄道マップ</a></div></div>
+  <div class="set-sec owner-only" id="advSec"><div class="set-label">高度な検索</div><button class="adv-toggle" id="advSearchBtn">高度な検索を有効化</button><div class="set-help">オンにすると、ピンをタップした時に<b>営業時間・電話・ウェブサイト・写真</b>などの詳細情報を自動取得します（Google Placesの課金項目 Atmosphere/Contact Data が増えます）。<b>オフ（既定）</b>では基本情報のみ表示し、必要な時だけポップアップの<b>「＋詳細を取得」</b>ボタンで取得します。</div></div>
+  <div class="set-sec owner-only"><div class="set-label">Google Maps APIキー</div><input id="gmapInput" placeholder="Google Maps APIキー" autocomplete="off" /><div class="set-help">この版は地図表示・渋滞ETAにGoogleを使用（課金あり）。「Maps JavaScript API」＋「Directions API」＋<b>「Routes API」</b>（区間ごとの実渋滞表示に必須）を有効化し<b>HTTPリファラー制限</b>を設定。キーは端末内のみ保存。</div><button class="set-save" id="gmapSave">保存して再読込</button><div class="set-msg" id="gmapMsg"></div></div>
   <div class="set-sec" id="festSetSec" style="display:none;"><div class="set-label">本祭支援ツール：3D</div><input id="festMapIdInput" placeholder="Map ID（Google Cloud の地図管理で作成）" autocomplete="off" /><button class="set-save" id="festMapIdSave">保存して再読込</button><div class="set-msg" id="festMapIdMsg"></div><div class="set-help">Google Cloud の<b>地図管理</b>で「JavaScript・<b>ベクター</b>」のMap IDを作成し（<b>傾斜</b>と<b>回転</b>を有効化）ここに貼ると、3Dで建物が立体表示されます。Map IDは秘密情報ではありません。<b>ベクター地図では配色がCloud側のスタイルに従う</b>ため、当方の建物・道路強調スタイルは <a href="fest-map-style.json" target="_blank" rel="noopener">ライト用</a>／<a href="fest-map-style-dark.json" target="_blank" rel="noopener">ダーク用</a> のJSON（Cloud用の新形式）を、スタイル作成画面の「JSON」タブの中身と丸ごと置き換えて保存し、Map IDに紐付けると再現できます（テーマ切替で自動的に使い分け）。</div></div>
-  <div class="set-sec"><div class="set-label">到達圏マップ</div><input id="mbxInput" placeholder="Mapbox public token (pk.xxx)" autocomplete="off" /><div class="set-help">「到達圏」で、任意地点から ○分で行ける範囲（アイソクロン）を描画します。<b>URL（リファラー）制限</b>の設定を推奨。トークンは端末内のみ保存。</div><button class="set-save ghost" id="mbxSave">保存</button><div class="set-msg" id="mbxMsg"></div></div>
-  <div class="set-sec" id="aiSetSec"><div class="set-label">AI旅行プランナー</div><input id="aiKeyMain" type="password" placeholder="アクセスキー（管理者から受け取ったもの）" autocomplete="off" spellcheck="false" /><button class="set-save ghost" id="aiKeyMainSave">保存</button><div class="set-help">キーを保存すると、検索バーに「AI」ボタンが出ます。キーはこの端末にだけ保存します。</div><div class="set-msg" id="aiKeyMainMsg"></div></div>
-  <div class="set-sec"><div class="set-label">楽天トラベル連携</div><input id="rakInput" placeholder="楽天 applicationId" autocomplete="off" /><button class="set-save ghost" id="rakSave">保存</button><div class="set-msg" id="rakMsg"></div></div>
-  <div class="set-sec"><div class="set-label">高速・有料の回避</div><input id="orsInput" placeholder="ORS APIキー" autocomplete="off" /><button class="set-save ghost" id="orsSave">保存</button><div class="set-msg" id="orsMsg"></div></div>
+  <div class="set-sec owner-only"><div class="set-label">到達圏マップ</div><input id="mbxInput" placeholder="Mapbox public token (pk.xxx)" autocomplete="off" /><div class="set-help">「到達圏」で、任意地点から ○分で行ける範囲（アイソクロン）を描画します。<b>URL（リファラー）制限</b>の設定を推奨。トークンは端末内のみ保存。</div><button class="set-save ghost" id="mbxSave">保存</button><div class="set-msg" id="mbxMsg"></div></div>
+  <div class="set-sec owner-only" id="aiSetSec"><div class="set-label">AI旅行プランナー</div><input id="aiKeyMain" type="password" placeholder="アクセスキー（管理者から受け取ったもの）" autocomplete="off" spellcheck="false" /><button class="set-save ghost" id="aiKeyMainSave">保存</button><div class="set-help">キーを保存すると、検索バーに「AI」ボタンが出ます。キーはこの端末にだけ保存します。</div><div class="set-msg" id="aiKeyMainMsg"></div></div>
+  <div class="set-sec owner-only"><div class="set-label">楽天トラベル連携</div><input id="rakInput" placeholder="楽天 applicationId" autocomplete="off" /><button class="set-save ghost" id="rakSave">保存</button><div class="set-msg" id="rakMsg"></div></div>
+  <div class="set-sec owner-only"><div class="set-label">高速・有料の回避</div><input id="orsInput" placeholder="ORS APIキー" autocomplete="off" /><button class="set-save ghost" id="orsSave">保存</button><div class="set-msg" id="orsMsg"></div></div>
   <div class="set-sec"><div class="set-label">保存したレイヤー</div><button class="set-save ghost" id="lsOpenBtn">保存したレイヤーを参照 / 読み込む</button><div class="set-help">現在のレイヤー（ルート・ピン・距離円）を<b>一括で名前を付けて保存</b>し、あとから呼び出せます（最大300件）。保存は<b>レイヤーパネル右上の「保存」</b>から行います。</div></div>
   <div class="set-sec" style="margin-bottom:0;"><div class="set-label">端末間で共有</div>
     <button class="set-save share-pub" id="sharePublish">この端末の内容を共有（コード発行）</button>
@@ -2182,7 +2182,7 @@
   <div id="wxBody"></div>
 </div></div>
 
-<div id="nokey"><div class="box"><h2>たびマップ（ドライブサポートツール）</h2><p>この版は <b>Google Maps APIキー</b> が必要です。<br>右上のメニューから「設定」を開きキーを入力してください。</p><button class="set-save" style="max-width:200px;margin:14px auto 0;" onclick="document.getElementById('overlay').classList.add('open')">キーを入力</button></div></div>
+<div id="nokey"><div class="box"><h2>たびマップ（ドライブサポートツール）</h2><p class="owner-only">この版は <b>Google Maps APIキー</b> が必要です。<br>右上のメニューから「設定」を開きキーを入力してください。</p><p class="guest-only">地図を読み込めませんでした。時間をおいて開き直してください。続く場合は、このリンクを送った人にお知らせください。</p><button class="set-save owner-only" style="max-width:200px;margin:14px auto 0;" onclick="document.getElementById('overlay').classList.add('open')">キーを入力</button></div></div>
 
 <script>
 /* たびマップ Google Maps版 — 地図はGoogle、データ/料金/行程/渋滞ロジックは共通 */
@@ -2219,6 +2219,12 @@ if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴�
   const vg=document.getElementById('verGoogle'),vr=document.getElementById('verRail');
   if(vg)vg.classList.remove('on');if(vr)vr.classList.add('on');
 }
+// 管理者の表示：APIキー・版の切替・高度な検索の設定は、管理者の端末だけに出す（URL の #owner で記憶、#guest で解除）。
+// リンクを送った友人などの端末では隠す（見た目の制限。キーそのものは配信時に埋め込んだ共有キーで動く）。本祭支援ツールは対象外（従来どおり）。
+const OWNER=(function(){try{const h=location.hash,ls=window.localStorage;
+  if(h==='#owner'||h==='#guest'){if(h==='#owner')ls.setItem('tabimap_owner','1');else ls.removeItem('tabimap_owner');history.replaceState(null,'',location.pathname+location.search);}
+  return FEST||ls.getItem('tabimap_owner')==='1';}catch(e){return FEST;}})();
+if(!OWNER)document.documentElement.classList.add('guest');
 // dev: ローカル検証用のキー引継ぎ（localhost限定）。#k={g,m} をlocalStorageへ取り込みURLから即除去。本番ドメインでは動作しない
 if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.hash.indexOf('#k=')===0){
   try{const _o=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(_o.g)localStorage.setItem('tabi_gmap_key',_o.g);if(_o.m)localStorage.setItem('tabi_mapbox_key',_o.m);}catch(e){}
@@ -4009,7 +4015,7 @@ function openRoutePointPopup(i,m){
   openInfo(m,html);
 }
 window.delRoutePoint=function(i){infoWindow.close();points.splice(i,1);if(i===0&&points.length===1)points[0].role='dest';renderPoints();if(points.length>=2)computeRoute();else{clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');document.getElementById('rsPeek').classList.remove('show');}};
-function clearRouteLine(){if(routeLine){routeLine.setMap(null);routeLine=null;}if(routeCasing){routeCasing.setMap(null);routeCasing=null;}clearArr(routeSegs);}
+function clearRouteLine(){if(routeLine){routeLine.setMap(null);routeLine=null;}if(routeCasing){routeCasing.setMap(null);routeCasing=null;}clearArr(routeSegs);try{if(window.roadWx)roadWx.hide();}catch(e){}}   // 走行注意の帯・印も一緒に消す（新しいルートでは描き直す）
 function stepClass(s){const n=s.name||'',r=s.ref||'';if(/首都高/.test(n)||/\bC[12]\b/.test(r))return 'shutoko';if(/(高速道路|自動車道|有料道路|スカイライン)/.test(n)||/\bE\d/.test(r)||/\bC\d/.test(r))return 'nexco';return null;}
 async function routeOSRM(pts){const path=pts.map(p=>`${p.lng},${p.lat}`).join(';');const d=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&steps=true`)).json();if(d.code!=='Ok')throw new Error(d.message||'OSRM');const r=d.routes[0];let nexco=0,shu=0;const legs=[];(r.legs||[]).forEach(lg=>{let ln=0,ls=0;(lg.steps||[]).forEach(s=>{const c=stepClass(s);if(c==='nexco')ln+=s.distance;else if(c==='shutoko')ls+=s.distance;});nexco+=ln;shu+=ls;legs.push({km:lg.distance/1000,sec:lg.duration,nexcoKm:ln/1000,shutokoKm:ls/1000});});return{km:r.distance/1000,sec:r.duration,line:r.geometry.coordinates.map(c=>({lat:c[1],lng:c[0]})),nexcoKm:nexco/1000,shutokoKm:shu/1000,legs};}
 async function routeORS(pts,avoid,key){const body={coordinates:pts.map(p=>[p.lng,p.lat]),extra_info:['waycategory']};if(avoid.length)body.options={avoid_features:avoid};const res=await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson',{method:'POST',headers:{'Authorization':key,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await res.json();if(!d.features||!d.features.length)throw new Error((d.error&&(d.error.message||d.error))||('ORS HTTP '+res.status));const f=d.features[0];let hwKm=0;const ex=f.properties.extras&&f.properties.extras.waycategory;if(ex&&ex.summary){let m=0;ex.summary.forEach(s=>{if((s.value&3)!==0)m+=s.distance;});hwKm=m/1000;}const legs=(f.properties.segments||[]).map(sg=>({km:sg.distance/1000,sec:sg.duration,nexcoKm:0,shutokoKm:0}));return{km:f.properties.summary.distance/1000,sec:f.properties.summary.duration,line:f.geometry.coordinates.map(c=>({lat:c[1],lng:c[0]})),nexcoKm:hwKm,shutokoKm:0,legs};}
@@ -4048,7 +4054,7 @@ function isKinko(lat,lng){return pointInPoly(lng,lat,KINKO_TOKYO)||pointInPoly(l
 function kinkoFrac(sp){if(!sp||!sp.length)return 0;let inN=0;for(const v of sp){if(isKinko(v.lat(),v.lng()))inN++;}return inN/sp.length;} // ポリライン頂点のうち近郊区間に入る割合
 // ===== ルート計算：Routes API(v2) を優先（実渋滞 TRAFFIC_ON_POLYLINE）→失敗時はDirectionsにフォールバック =====
 function computeRoute(opts){
-  if(points.length<2){clearRouteLine();clearArr(restMarkers);routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
+  if(points.length<2){clearRouteLine();clearArr(restMarkers);try{if(window.roadWx)roadWx.clear();}catch(e){}routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
   updatePrefHint();showStatus(opts&&opts.optimize?'経由地を最適順に計算中…':'Googleでルート計算中…',true);
   let localOpt=false;
   if(opts&&opts.optimize&&points.length-2>MAX_INTERMEDIATES){localOpt=localOptimizeOrder();renderPoints();opts=Object.assign({},opts,{optimize:false});}
@@ -5883,12 +5889,22 @@ async function snowLoad(){
     (g.features||[]).forEach(f=>{const p=f.properties||{},v=+p.snowd,c=f.geometry&&f.geometry.coordinates;if(!(v>0)||v>=32767||!c)return;
       const lat=+c[1],lng=+c[0],col=snowCol(v),dark=(col==='#a0d2ff'||col==='#faf500');
       const m=new google.maps.Marker({position:{lat,lng},map:null,icon:{path:google.maps.SymbolPath.CIRCLE,scale:v>=100?11:9.5,fillColor:col,fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5},label:{text:String(v),fontSize:'10px',fontWeight:'800',color:dark?'#1d2a3a':'#fff'},title:(p.nameJP||'')+' 積雪'+v+'cm',zIndex:6});
-      m.__ll={lat,lng};m.__on=false;
+      m.__ll={lat,lng};m.__on=false;m.__v=v;
       m.addListener('click',()=>openInfo(m,`<div class="popup"><h3>${escapeHtml(p.nameJP||'')}（アメダス）</h3><div class="meta">積雪の深さ <b>${v}cm</b>（${escapeHtml(p.obstimeJST||'')} 観測）</div><div class="meta" style="font-size:10.5px;margin-top:4px;">出典: 気象庁</div></div>`));
       snowMarkers.push(m);});
+    snowMarkers.sort((a,b)=>b.__v-a.__v);   // 間引くときは積雪の深い観測点を残す
     snowSync();}catch(e){}}
 }
-function snowSync(){if(!snowOn||!map)return;const z=map.getZoom()||6;massSync(snowMarkers,null,z>=9?0:z>=7?24:32);}
+// アメダスの観測点は北海道などで密集するので、縮尺に応じて「印どうしの間隔」が一定以上になるよう間引く（全国共通。深い積雪を優先）
+function snowGap(z){return z>=11?0:z>=10?30:z>=9?38:z>=8?46:z>=7?54:z>=6?62:70;}
+function snowSync(){if(!snowOn||!map||!snowMarkers.length)return;const b=map.getBounds();if(!b)return;const z=map.getZoom()||6,gap=snowGap(z);
+  const ne=b.getNorthEast(),sw=b.getSouthWest(),pa=(ne.lat()-sw.lat())*.3,pn=Math.abs(ne.lng()-sw.lng())*.3;
+  const la0=sw.lat()-pa,la1=ne.lat()+pa,ln0=sw.lng()-pn,ln1=ne.lng()+pn,grid=new Map(),g2=gap*gap;
+  for(const m of snowMarkers){const p=m.__ll;let on=p.lat>=la0&&p.lat<=la1&&p.lng>=ln0&&p.lng<=ln1;
+    if(on&&gap){const q=llPx(p.lat,p.lng,z),gx=Math.floor(q[0]/gap),gy=Math.floor(q[1]/gap);
+      chk:for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const c=grid.get((gx+dx)+':'+(gy+dy));if(c)for(const o of c){const ex=o[0]-q[0],ey=o[1]-q[1];if(ex*ex+ey*ey<g2){on=false;break chk;}}}
+      if(on){const k=gx+':'+gy;(grid.get(k)||grid.set(k,[]).get(k)).push(q);}}
+    if(m.__on!==on){m.__on=on;m.setMap(on?map:null);}}}
 async function toggleSnow(){
   if(snowOn){snowOn=false;clearInterval(snowTimer);snowTimer=null;removeOverlay(snowLayer);snowLayer=null;clearArr(snowMarkers);renderToolMenu();updateMapOverlayInfo();showStatus('積雪 OFF',false);hideStatusLater();return;}
   showStatus('積雪の情報を取得中…',true);snowOn=true;
@@ -9708,7 +9724,7 @@ function taxiLoad(){
   try{const s=JSON.parse(localStorage.getItem('tabi_taxi')||'{}');
     // v2より前は「✕で閉じる」がON/OFFフラグ自体をOFFにしていたので、その値は引き継がない（押しても出ない原因）
     if(FEST){taxiOn=false;if(s.v>=3&&typeof s.on==='boolean')taxiOn=s.on;}   // 本祭支援ツールは既定OFF
-    else if(s.v>=2&&typeof s.on==='boolean')taxiOn=s.on;else if(s.night!=null||s.area!=null)old=true;
+    else{taxiOn=true;if(s.v<3&&(s.night!=null||s.area!=null||s.on===false))old=true;}   // ドライブ版は常にON（メニューのON/OFFは廃止。以前OFFで保存した端末もONに戻す）
     if(TAXI_AREAS[s.area])taxiCfg.area=s.area;
     if(['auto','on','off'].indexOf(s.night)>=0)taxiCfg.night=s.night;
     ['meet','wait','far','vib'].forEach(k=>{if(typeof s[k]==='boolean')taxiCfg[k]=s[k];});
@@ -9955,7 +9971,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=9"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=15"><\/script><script src="road-wx.js?v=2"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=10"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=16"><\/script><script src="road-wx.js?v=3"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
