@@ -1709,7 +1709,7 @@
   /* ===== ルート・費用：PC（マウス操作・幅900px以上）では左の縦長パネルにして、ボタンを小さく整理（ドライブ版のみ・.side はJSで付ける） ===== */
   .rs-opts,.rs-acts{display:contents;}
   @media (min-width:900px){
-  #routeSheet.side{left:12px;right:auto;top:calc(108px + var(--qk,0px));bottom:auto;width:392px;max-height:calc(100dvh - 120px - var(--qk,0px));border-radius:16px !important;padding:6px 14px 14px;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 12px 40px rgba(0,0,0,.2) !important;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;}
+  #routeSheet.side{left:12px;right:auto;top:calc(108px + var(--qk,0px));bottom:auto;width:408px;max-height:calc(100dvh - 120px - var(--qk,0px));border-radius:16px !important;padding:6px 14px 14px;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 12px 40px rgba(0,0,0,.2) !important;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;}
   #routeSheet.side.collapsed{padding:4px 14px 4px;cursor:default;}
   #routeSheet.side .rs-grab{display:none;}
   #routeSheet.side .rs-peek{min-height:0;padding:4px 0;gap:8px;}
@@ -1729,7 +1729,7 @@
   #routeSheet.side .rs-btns button{flex:0 0 auto;min-height:26px;padding:0 11px;border-radius:8px;font-size:12px;}
   #routeSheet.side .rs-hint{font-size:11px;margin:3px 0 8px;}
   #routeSheet.side .seg{display:inline-flex;width:auto;max-width:100%;vertical-align:middle;margin:0 0 8px;border-radius:8px;}
-  #routeSheet.side .seg button{flex:0 0 auto;min-height:26px;padding:0 11px;border-radius:6px;font-size:12px;}
+  #routeSheet.side .seg button{flex:0 0 auto;min-height:26px;padding:0 10px;border-radius:6px;font-size:12px;}
   #routeSheet.side .rs-opts{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin-bottom:2px;}
   #routeSheet.side .rs-opts .seg{margin-bottom:6px !important;}
   #routeSheet.side #rsDetails>.rs-section:has(#orsHint:empty){display:none;}
@@ -1767,7 +1767,14 @@
   #routeSheet.side #restStayIn{width:52px !important;padding:3px 6px !important;font-size:12.5px !important;border-radius:7px !important;}
   #routeSheet.side .rest-reset-btn{width:auto;margin-top:6px;padding:4px 11px;border-radius:7px;font-size:11.5px;}
   #routeSheet.side .sch-row{font-size:12.5px;padding:5px 0;}
-  body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:416px;}
+  body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:432px;}
+  #routeSheet.side #costDetails>.cd-header{cursor:pointer;user-select:none;padding-bottom:6px;}
+  #routeSheet.side #costDetails>.cd-header::after{content:"";flex:none;margin-left:auto;width:7px;height:7px;border-right:1.7px solid var(--muted);border-bottom:1.7px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .15s;}
+  #routeSheet.side #costDetails.fold>.cd-header{padding-bottom:9px;}
+  #routeSheet.side #costDetails.fold>.cd-header::after{transform:rotate(-45deg);}
+  #routeSheet.side #costDetails.fold .cd-body{display:none;}
+  #routeSheet.side #cdChip{font-size:11px;font-weight:600;color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #routeSheet.side #tollHint{font-size:10.5px;line-height:1.5;}
   }
 </style>
 </head>
@@ -6611,6 +6618,10 @@ document.getElementById('rsPeek').onclick=toggleRouteSheet;
   if(FEST||RAIL)return;const $=id=>document.getElementById(id);
   const ps=$('prefSeg'),tm=$('timeModeSeg');if(ps&&tm){const w=document.createElement('div');w.className='rs-opts';ps.parentNode.parentNode.insertBefore(w,ps.parentNode);w.append(ps,tm);}
   const sv=$('saveRouteBtn'),sc=$('schedBtn'),nr=document.querySelector('#rsDetails .nav-row');if(sv&&sc&&nr){const a=document.createElement('div');a.className='rs-acts';sv.parentNode.insertBefore(a,sv);a.append(sv,sc,nr);}
+  // 費用の詳細設定：PCでは見出しのクリックで開閉（初めは閉じておき、開閉はこの端末に記憶）
+  const cd=$('costDetails'),ch=cd&&cd.querySelector('.cd-header');
+  if(ch){let f='1';try{f=localStorage.getItem('tabi_cd_fold')||'1';}catch(e){}cd.classList.toggle('fold',f==='1');
+    ch.addEventListener('click',()=>{if(!routeSheet.classList.contains('side'))return;cd.classList.toggle('fold');try{localStorage.setItem('tabi_cd_fold',cd.classList.contains('fold')?'1':'0');}catch(e){}});}
   const mq=matchMedia('(min-width:900px) and (pointer:fine)');const ap=()=>{routeSheet.classList.toggle('side',mq.matches);if(lastDistanceKm!=null)updateCost();};
   if(mq.addEventListener)mq.addEventListener('change',ap);ap();
 })();
