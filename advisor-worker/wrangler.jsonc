@@ -19,7 +19,7 @@
     // 呼び出しを許すページの Origin（scheme + host・カンマ区切り）。ローカル開発用は .dev.vars で上書き
     "ALLOWED_ORIGINS": "https://ysnagaeiku-byte.github.io",
     // key＝アクセスキーを持つ端末だけ ／ open＝誰でも（接続元ごとに DAILY_REQUESTS_PER_IP 回まで）
-    "ACCESS_MODE": "key",
+    "ACCESS_MODE": "open",
     // 1回の相談はツールの往復で3〜6回の呼び出しになる
     "DAILY_REQUESTS_PER_KEY": "300",
     "DAILY_REQUESTS_PER_IP": "40",
