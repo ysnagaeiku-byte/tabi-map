@@ -2222,10 +2222,19 @@ if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴�
 // 管理者の表示：APIキー・版の切替・高度な検索の設定は、管理者の端末だけに出す。
 // 管理者＝この端末で Google のキーを自分で入力した端末、または URL に #owner を付けて開いた端末（#guest で友人と同じ表示に）。
 // リンクを送った友人などの端末では隠す（見た目の制限。キーそのものは配信時に埋め込んだ共有キーで動く）。本祭支援ツールは対象外（従来どおり）。
+// iPhone のホーム画面のアプリは Safari と保存場所が別で、#owner も引き継がない。そのため ①管理者の URL には ?owner=1 を残す
+// ②管理者の画面ではアプリ情報を manifest-owner.json（開始ページが ?owner=1 付き）に差し替える ③設定の見出しを5回タップでも切り替えられる。
+function ownerUrl(on){const u=new URL(location.href);u.hash='';if(on)u.searchParams.set('owner','1');else u.searchParams.delete('owner');return u.pathname+u.search;}
 const OWNER=(function(){try{const h=location.hash,ls=window.localStorage;
-  if(h==='#owner'||h==='#guest'){ls.setItem('tabimap_owner',h==='#owner'?'1':'0');history.replaceState(null,'',location.pathname+location.search);}
+  if(h==='#owner'||h==='#guest'){ls.setItem('tabimap_owner',h==='#owner'?'1':'0');history.replaceState(null,'',ownerUrl(h==='#owner'));}
+  else if(/[?&]owner=1(?:&|$)/.test(location.search))ls.setItem('tabimap_owner','1');
   const f=ls.getItem('tabimap_owner');return FEST||f==='1'||(f!=='0'&&!!ls.getItem('tabi_gmap_key'));}catch(e){return FEST;}})();
 if(!OWNER)document.documentElement.classList.add('guest');
+else if(!FEST&&!RAIL){try{const l=document.querySelector('link[rel="manifest"]');if(l)l.href='manifest-owner.json';}catch(e){}}
+(function(){let n=0,tm=null;const h=document.querySelector('#overlay .modal-h b');if(!h||FEST)return;   // 設定の見出しを5回続けてタップ＝管理者表示の切り替え
+  h.addEventListener('click',()=>{n++;clearTimeout(tm);tm=setTimeout(()=>{n=0;},1500);if(n<5)return;n=0;
+    const to=!OWNER;if(!confirm(to?'この端末を管理者の表示（APIキー・バージョン切替などの設定を表示）に切り替えますか？':'この端末を友人と同じ表示（APIキーなどの設定を隠す）に切り替えますか？'))return;
+    try{localStorage.setItem('tabimap_owner',to?'1':'0');}catch(e){}location.replace(ownerUrl(to));});})();
 // dev: ローカル検証用のキー引継ぎ（localhost限定）。#k={g,m} をlocalStorageへ取り込みURLから即除去。本番ドメインでは動作しない
 if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.hash.indexOf('#k=')===0){
   try{const _o=JSON.parse(decodeURIComponent(location.hash.slice(3)));if(_o.g)localStorage.setItem('tabi_gmap_key',_o.g);if(_o.m)localStorage.setItem('tabi_mapbox_key',_o.m);}catch(e){}
