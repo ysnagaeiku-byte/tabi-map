@@ -348,7 +348,8 @@ const css=document.createElement('style');css.textContent=`
 #editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:50px;}}
 `;document.head.appendChild(css);
 
-window.mapEdit={open,close,layerHtml,layerBind,pack,load,count:()=>items.length,
+function clearAll(){endText();items=[];sel=null;rebuild();commit();}   // 「すべて消去」ボタン：置いたものを全部消す
+window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>items.length,
   exportList:()=>items.filter(i=>i.vis&&els.get(i.id)).map(i=>({name:nameOf(i),hide:()=>{const e=els.get(i.id);if(!e)return()=>{};const d=e.style.display;e.style.display='none';return()=>{e.style.display=d;};}}))};   // 画像出力で、写すものを個別に選ぶ
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){

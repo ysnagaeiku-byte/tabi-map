@@ -144,7 +144,8 @@ function recover(){   // 精算の前に閉じられた記録を軌跡にする�
   try{localStorage.removeItem(K_REC);}catch(e){}
   if(makeTrack(r,{suffix:'（精算前に終了）'}))setTimeout(()=>say('前回、精算の前に閉じた移動の記録を、軌跡としてレイヤーに保存しました'),3000);   // 起動時の案内に上書きされないように少し待つ
 }
-window.trackLog={onFix,begin,settle,discard,onStop,layerHtml,layerBind,load,recording:()=>rec?rec.pts.length:0,exportList:()=>tracks.filter(t=>t.visible!==false&&obj.get(t.id)).map(t=>{const o=obj.get(t.id);return {name:t.name,objs:[...o.lines,...o.ends,...o.dots]};}),count:()=>tracks.length,serialize:()=>tracks.map(plain)};
+function clearAll(){tracks.forEach(t=>undraw(t.id));tracks=[];saveTracks();}   // 「すべて消去」ボタン：保存した軌跡を全部消す（記録中のものは続ける）
+window.trackLog={clearAll,onFix,begin,settle,discard,onStop,layerHtml,layerBind,load,recording:()=>rec?rec.pts.length:0,exportList:()=>tracks.filter(t=>t.visible!==false&&obj.get(t.id)).map(t=>{const o=obj.get(t.id);return {name:t.name,objs:[...o.lines,...o.ends,...o.dots]};}),count:()=>tracks.length,serialize:()=>tracks.map(plain)};
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.Marker&&map.getZoom()!=null){
     if(!hooked){hooked=true;map.addListener('zoom_changed',dotsSync);}
