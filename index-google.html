@@ -2219,11 +2219,12 @@ if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴�
   const vg=document.getElementById('verGoogle'),vr=document.getElementById('verRail');
   if(vg)vg.classList.remove('on');if(vr)vr.classList.add('on');
 }
-// 管理者の表示：APIキー・版の切替・高度な検索の設定は、管理者の端末だけに出す（URL の #owner で記憶、#guest で解除）。
+// 管理者の表示：APIキー・版の切替・高度な検索の設定は、管理者の端末だけに出す。
+// 管理者＝この端末で Google のキーを自分で入力した端末、または URL に #owner を付けて開いた端末（#guest で友人と同じ表示に）。
 // リンクを送った友人などの端末では隠す（見た目の制限。キーそのものは配信時に埋め込んだ共有キーで動く）。本祭支援ツールは対象外（従来どおり）。
 const OWNER=(function(){try{const h=location.hash,ls=window.localStorage;
-  if(h==='#owner'||h==='#guest'){if(h==='#owner')ls.setItem('tabimap_owner','1');else ls.removeItem('tabimap_owner');history.replaceState(null,'',location.pathname+location.search);}
-  return FEST||ls.getItem('tabimap_owner')==='1';}catch(e){return FEST;}})();
+  if(h==='#owner'||h==='#guest'){ls.setItem('tabimap_owner',h==='#owner'?'1':'0');history.replaceState(null,'',location.pathname+location.search);}
+  const f=ls.getItem('tabimap_owner');return FEST||f==='1'||(f!=='0'&&!!ls.getItem('tabi_gmap_key'));}catch(e){return FEST;}})();
 if(!OWNER)document.documentElement.classList.add('guest');
 // dev: ローカル検証用のキー引継ぎ（localhost限定）。#k={g,m} をlocalStorageへ取り込みURLから即除去。本番ドメインでは動作しない
 if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&location.hash.indexOf('#k=')===0){
