@@ -1740,13 +1740,13 @@
   html:not(.fest):not(.rail) #saveRouteBtn{background:var(--bt-save-bg) !important;color:var(--bt-save-fg) !important;}
   html:not(.fest):not(.rail) #schedBtn{color:var(--fg) !important;opacity:.85;}
   html:not(.fest):not(.rail) #navStartBtn{background:var(--bt-nav-bg) !important;color:var(--bt-nav-fg) !important;box-shadow:none !important;}
-  html:not(.fest):not(.rail) #gmapsBtn{background:var(--bt-gm-bg) !important;color:var(--bt-gm-fg) !important;}
+  html:not(.fest):not(.rail) #gmapsBtn,html:not(.fest):not(.rail) #segBtn{background:var(--bt-gm-bg) !important;color:var(--bt-gm-fg) !important;}
 
   /* 無料版（OpenStreetMap）の地図：出典の表示と、使えない機能の薄灰色 */
   .osm-attr{margin:0 6px 4px 0;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font-size:10.5px;line-height:1.5;}
   .osm-attr a{color:#245fbf;text-decoration:none;}
   html.rail #baseSeg button[data-b="osm"]{display:none !important;}
-  .chk.osm-off{opacity:.38;filter:grayscale(1);cursor:not-allowed;pointer-events:none;}
+  .chk.osm-off,.tm-item.osm-off{opacity:.38;filter:grayscale(1);cursor:not-allowed;pointer-events:none;}
   .rs-opts,.rs-acts{display:contents;}
   @media (min-width:900px){
   #routeSheet.side{left:12px;right:auto;top:calc(108px + var(--qk,0px));bottom:auto;width:408px;max-height:calc(100dvh - 120px - var(--qk,0px));border-radius:16px !important;padding:6px 14px 14px;box-shadow:0 0 0 .5px rgba(0,0,0,.1),0 12px 40px rgba(0,0,0,.2) !important;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain;}
@@ -2414,7 +2414,8 @@ function setBase(b,quiet){
   if(baseType==='osm')osmEnsure();
   map.setMapTypeId(baseType==='sat'?'hybrid':baseType==='osm'?'osm':'roadmap');
   osmAttr(baseType==='osm');
-  if(baseType==='osm'){['highway','rail'].forEach(k=>{if(lineLayers[k])toggleLineLayer(k);});}   // Googleの地図の色分けを使う強調は無料版では使えない
+  if(baseType==='osm'){['highway','rail'].forEach(k=>{if(lineLayers[k])toggleLineLayer(k);});if(trafficOn)toggleTraffic();}
+  try{renderToolMenu();}catch(e){}   // Googleの地図の色分けを使う強調は無料版では使えない
   if(activeTab==='custom')try{buildCustomPanel();}catch(e){}
   applyMapStyles();mapToneSync();updateMapOverlayInfo();
   if(!quiet){showStatus(BASE_NAMES[baseType]+'に切り替えました',false);hideStatusLater();}
@@ -5451,7 +5452,8 @@ function makeOverzoomMapType(cfg){
 function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.classList.toggle('on',rainOn||lpOn||trafficOn||(FEST&&wxOn));}   // 既定でONのもの（地震情報・津波情報、ドライブ版の天気予報）は数えない
 function renderToolMenu(){
   const set=(id,on,busy)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle('on',!!on);el.classList.toggle('busy',!!busy);};
-  set('tmRain',rainOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);set('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);try{set('tmTaxi',taxiOn);}catch(e){}
+  set('tmRain',rainOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
+  {const tr=document.getElementById('tmTraffic'),off=!FEST&&baseType==='osm';if(tr){tr.disabled=off;tr.classList.toggle('osm-off',off);tr.title=off?'無料版の地図では使えません':'';}}   // 渋滞の色は Google の地図にしか描かれないset('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);try{set('tmTaxi',taxiOn);}catch(e){}
   try{if(FEST){set('tmFestCampus',festCampusOn);set('tmFestTerrain',festTerrainOn);set('tmFestFac',festFacOn);set('tmFestOsm',festOsmOn);set('tmFestAwake',awakeOn);}else set('tmAwake',awakeOn);}catch(e){}updateToolBtn();
 }
 function toggleToolMenu(force){const m=document.getElementById('toolMenu');if(!m)return;const open=(force!=null)?force:!m.classList.contains('open');m.classList.toggle('open',open);if(open)renderToolMenu();}
@@ -5519,6 +5521,7 @@ function toggleTraffic(){
   if(!map){showStatus('地図の準備ができていません',false);hideStatusLater();return;}
   const ft=FEST&&festTerrainOn&&festBase==='3d';   // 本祭支援ツールの3D+：渋滞の表示中は高低差なしで描く
   if(trafficOn){if(trafficLayer)trafficLayer.setMap(null);trafficOn=false;renderToolMenu();if(ft)festTerrainChanged();showStatus('リアルタイム渋滞 OFF',false);hideStatusLater();return;}
+  if(!FEST&&baseType==='osm')return;   // 無料版の地図では使えない
   if(!trafficLayer)trafficLayer=new google.maps.TrafficLayer({autoRefresh:true});
   trafficLayer.setMap(map);trafficOn=true;renderToolMenu();if(ft)festTerrainChanged();
   showStatus(ft?'リアルタイム渋滞 ON：表示中は高低差なし':'リアルタイム渋滞 ON',false);hideStatusLater();
