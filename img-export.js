@@ -75,7 +75,8 @@ function ensureUi(){
 .ix-chips button.on{background:var(--accent,#0a84ff);color:#fff;}
 .ix-chips .ix-all{min-width:72px;}
 .ix-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;border-top:.5px solid var(--sep,var(--line));}
-.ix-foot button{flex:1;height:46px;border:none;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;}
+.ix-foot button{flex:1;height:46px;border:none;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap;padding:0 8px;}
+@media(max-width:420px){.ix-foot button{font-size:14px;}.ix-foot .ix-go{flex:1.3;}}
 .ix-go{background:var(--accent,#0a84ff);color:#fff;}.ix-go:disabled{opacity:.55;cursor:default;}
 .ix-sub{background:var(--fill,rgba(118,118,128,.12));color:var(--fg);}
 .ix-prev{display:block;width:100%;max-height:46dvh;object-fit:contain;border-radius:10px;background:var(--fill,#eee);margin:4px 0 8px;}
