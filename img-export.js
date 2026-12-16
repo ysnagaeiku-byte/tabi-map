@@ -33,7 +33,7 @@ function buildCatalog(){
   add('pin','live','現在地',safe(()=>liveMarker?[{name:'現在地',objs:[liveMarker,liveCircle]}]:[]));
   // ルート
   add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
-  add('route','saved','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
+  add('route','routes','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
   if(window.trackLog&&trackLog.exportList)add('route','trk','移動の軌跡',safe(()=>trackLog.exportList()));
   // その他
   add('other','iso','到達圏',safe(()=>isoShapes.length?[{name:'到達圏',objs:isoShapes}]:[]));
@@ -272,7 +272,10 @@ async function renderBase(){
   // 南西諸島（右下の枠）
   let ib=null;
   if(inset){const nb=all?NANSEI:RB.okinawa,r=(wx(nb[3])-wx(nb[1]))/(wy(nb[0])-wy(nb[2]));
-    const iw=Math.round((land?.3:.42)*W),ih=Math.round(iw/r),m=Math.round(40*unit);ib={x:W-iw-m,y:H-ih-Math.round(110*unit),w:iw,h:ih};
+    const iw=Math.round((land?.3:.42)*W),ih=Math.round(iw/r),m=Math.round(40*unit),yb=H-ih-Math.round(110*unit);
+    const cs=[{x:W-iw-m,y:yb},{x:m,y:yb},{x:W-iw-m,y:m},{x:m,y:m}].map(c=>Object.assign(c,{w:iw,h:ih}));
+    const cnt=c=>(places||[]).reduce((s,p)=>{if(p[1]<28.7&&p[2]<131.5)return s;const [x,y]=A.px(p[1],p[2]);return s+(x>c.x&&x<c.x+c.w&&y>c.y&&y<c.y+c.h?1:0);},0);
+    ib=all?cs[0]:cs.reduce((a,c)=>cnt(c)<cnt(a)?c:a);   // 地方のときは、市町村の少ない隅に置く（陸地を隠さないように）
     showStatus('南西諸島の地図を読み込んでいます…',true);
     const B=await shootMap(nb,iw,ih,base);
     ctx.save();ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=18*unit;ctx.fillStyle='#fff';ctx.fillRect(ib.x,ib.y,ib.w,ib.h);ctx.restore();
