@@ -756,7 +756,7 @@
     html.fest body:has(#routeSheet.open:not(.collapsed):not(.side)) #festRotBtn{bottom:calc(46dvh + 179px);}
     #bufClear,#isoClearFab{font-size:11.5px;padding:8px 12px;}
   }
-  html.guest .owner-only{display:none !important;} html:not(.guest) .guest-only{display:none !important;}   /* 管理者だけの設定（OWNER） */
+  html.guest .owner-only,html.guest #aiSetBtn{display:none !important;} html:not(.guest) .guest-only{display:none !important;}   /* 管理者だけの設定（OWNER） */
   /* タクシーメーターの見た目は、ドライブ版の見た目の層（tools/drive-ui.src.css → このファイル末尾の DRIVE-UI）にまとめた。本祭支援ツールでは部品ごと取り除く */
   /* ===== 試験用：建物の詳細・一覧 ===== */
   /* 試験用の詳細カード：吹き出しの白地でも、ナイトモード（暗い吹き出し）でも十分なコントラストになる専用配色 */
@@ -9981,7 +9981,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=10"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=17"><\/script><script src="road-wx.js?v=3"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=11"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=17"><\/script><script src="road-wx.js?v=3"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

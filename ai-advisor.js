@@ -8,7 +8,7 @@ if((typeof FEST!=='undefined'&&FEST)||(typeof RAIL!=='undefined'&&RAIL))return;
 
 const API_DEFAULT='https://tabimap-advisor.festival-vehicle-tracking.workers.dev';   // 中継の URL（公開してよい値。アクセスキーは端末ごとに入れる）
 // 誰でも使えるようにするとき（Worker の ACCESS_MODE を open にしたとき）は true にする。false の間は、アクセスキーを入れた端末にだけ「AI」を出す
-const OPEN_TO_ALL=false;
+const OPEN_TO_ALL=true;
 const LS_KEY='tabi_ai_key',LS_API='tabi_ai_api',LS_CONV='tabi_ai_conv';
 const MAX_LOOP=10,MAX_CONV_BYTES=400*1024;
 const $=id=>document.getElementById(id);
