@@ -156,12 +156,12 @@
   .pin-label.pl-d1.pl-light::before{background:#fff;border:2px solid #16181d;}
   /* D2: 薄い背景の箱（夜=薄灰／昼=濃紺） */
   /* D2: 四角い札（左にピンの色の細い帯）。暗い地図＝白い札／明るい地図＝墨色の札 */
-  .pin-label.pl-d2{padding:6px 11px 6px 13px;border-radius:0;font-size:12px;letter-spacing:.07em;box-shadow:0 1px 1.5px rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.2);}
-  .pin-label.pl-d2::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--pc,#e6197a);}
+  .pin-label.pl-d2{padding:.2em .62em .2em .78em;line-height:1.25;border-radius:0;font-size:12px;letter-spacing:.07em;box-shadow:0 1px 1.5px rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.2);}
+  .pin-label.pl-d2::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--pc,#e6197a);}
   .pin-label.pl-d2.pl-dark{background:rgba(255,255,255,.97);color:#121417;font-weight:600;}
   .pin-label.pl-d2.pl-light{background:rgba(22,24,28,.94);color:#fff;font-weight:600;}
   /* D3: 黒い箱＋回転する破線円（夜=赤系／昼=黒） */
-  .pin-label.pl-d3{padding:6px 12px;border-radius:0;background:#0b0b0c;color:#fff;font-size:12px;letter-spacing:.1em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.4);}
+  .pin-label.pl-d3{padding:.2em .66em;line-height:1.25;border-radius:0;background:#0b0b0c;color:#fff;font-size:12px;letter-spacing:.1em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 6px 18px rgba(0,0,0,.4);}
   .pin-label.pl-d3.pl-dark,.pin-label.pl-d3.pl-light{font-weight:700;}
   .top-results{display:none;flex-direction:column;margin:8px 12px 0;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);overflow:hidden;max-height:52vh;overflow-y:auto;}
   .top-results.show{display:flex;}
@@ -6336,7 +6336,7 @@ function makePinLabel(pin){
     const lPx=proj.fromLatLngToDivPixel(new google.maps.LatLng(pin.label.ll.lat,pin.label.ll.lng));
     const design=(pin.label.design||1),dark=mapIsDark(),st=labelStyle(design,dark);
     const box=this._box,conn=this._conn,ring=this._ring;
-    box.textContent=labelText(pin);box.className='pin-label pl-d'+design+(dark?' pl-dark':' pl-light');box.style.setProperty('--pc',pin.color||'#e6197a');
+    box.textContent=labelText(pin);box.className='pin-label pl-d'+design+(dark?' pl-dark':' pl-light');box.style.setProperty('--pc',pin.color||'#e6197a');box.style.fontSize=(Math.round((design===1?12.5:12)*Math.max(.72,pinZoomF())*10)/10)+'px';   // 引いたときは文字も小さく
     box.style.left=lPx.x+'px';box.style.top=lPx.y+'px';
     const dx=lPx.x-pinPx.x,dy=lPx.y-pinPx.y,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx)*180/Math.PI;
     conn.style.left=pinPx.x+'px';conn.style.top=pinPx.y+'px';conn.style.width=len+'px';conn.style.transform='rotate('+ang+'deg)';
@@ -9270,7 +9270,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=3"><\/script><script src="map-edit.js?v=4"><\/script><script src="img-export.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=3"><\/script><script src="map-edit.js?v=4"><\/script><script src="img-export.js?v=5"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

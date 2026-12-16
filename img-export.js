@@ -2,7 +2,7 @@
    ボタンを押すと、何を写すかを選ぶ画面を開く。
    ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・到達圏・距離円を、
      まとめて／1つずつ、写す・写さないを選べる。選ばなかったものは写す間だけ隠して、終わったら元に戻す。
-   ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。A4（300dpi相当）いっぱいに、地名を描き入れて出力する。
+   ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（300dpi相当、A3は約280dpi）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
      全国＝都道府県名（人口に応じた大きさ）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
    ・スマホは作った画像を共有シートに渡す（「画像を保存」で写真に入る）。パソコンはそのまま保存する。 */
 (function(){
@@ -12,10 +12,10 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;'
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 const K='tabi_imgx';
-let st={mode:'view',base:'map',regs:['all'],orient:'auto'};
+let st={mode:'view',base:'map',regs:['all'],orient:'auto',paper:'A4',color:'color'};
 try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'));}catch(e){}
-const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient}));}catch(e){}};
-let cat=[],offSet=new Set(),openG=new Set(),busy=false,result=null;
+const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient,paper:st.paper,color:st.color}));}catch(e){}};
+let cat=[],offSet=new Set(),openG=new Set(),busy=false,result=null,live=[],pvTok=0,pvTimer=null;
 
 /* ---------- 地図の上にあるものの一覧 ---------- */
 const onMap=o=>!!(o&&o.getMap&&o.getMap()===map&&(!o.getVisible||o.getVisible()!==false));
@@ -46,6 +46,9 @@ function hideItem(it){
   let lab=[];if(it.pin){const ov=pinLabels[it.pin.id];if(ov)lab=[ov._box,ov._conn,ov._ring].filter(Boolean).map(e=>[e,e.style.visibility]);lab.forEach(([e])=>e.style.visibility='hidden');}
   return ()=>{prev.forEach(([o,v])=>o.setVisible(v));lab.forEach(([e,v])=>e.style.visibility=v);};
 }
+
+function restoreLive(){live.reverse().forEach(f=>{try{f();}catch(e){}});live=[];}
+function applyLive(){restoreLive();cat.forEach(g=>g.items.forEach((it,i)=>{if(!itemOn(g,i))live.push(hideItem(it));}));}
 
 /* ---------- 画面 ---------- */
 const SECT={edit:'マップの編集（図形・文字・写真）',pin:'ピン',route:'ルート',other:'その他'};
@@ -79,27 +82,33 @@ function ensureUi(){
 @media(max-width:420px){.ix-foot button{font-size:14px;}.ix-foot .ix-go{flex:1.3;}}
 .ix-go{background:var(--accent,#0a84ff);color:#fff;}.ix-go:disabled{opacity:.55;cursor:default;}
 .ix-sub{background:var(--fill,rgba(118,118,128,.12));color:var(--fg);}
+.ix-pv{position:relative;margin:0 18px 10px;height:168px;border-radius:12px;background:var(--fill,rgba(118,118,128,.12));display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;}
+.ix-pv img{max-width:calc(100% - 16px);max-height:calc(100% - 16px);display:block;box-shadow:0 1px 2px rgba(0,0,0,.2),0 4px 14px rgba(0,0,0,.16);background:#fff;}
+.ix-pv.vw img{max-width:100%;max-height:100%;box-shadow:none;}
+.ix-pv span{position:absolute;right:8px;bottom:7px;font-size:11px;font-weight:600;color:#fff;background:rgba(0,0,0,.5);padding:2px 7px;border-radius:6px;opacity:0;transition:opacity .2s;}
+.ix-pv.ld span{opacity:1;}
+@media(max-width:420px){.ix-pv{height:132px;}}
 .ix-prev{display:block;width:100%;max-height:46dvh;object-fit:contain;border-radius:10px;background:var(--fill,#eee);margin:4px 0 8px;}
 `;document.head.appendChild(css);
   const ov=document.createElement('div');ov.className='overlay';ov.id='ixOverlay';
-  ov.innerHTML='<div class="modal" role="dialog" aria-label="画像出力"><div class="modal-h"><b>画像出力</b><button id="ixClose" aria-label="閉じる">✕</button></div><div class="ix-seg" id="ixSeg"><button data-m="view">表示中の地図</button><button data-m="base">地図だけ</button></div><div id="ixBody"></div><div class="ix-foot" id="ixFoot"></div></div>';
+  ov.innerHTML='<div class="modal" role="dialog" aria-label="画像出力"><div class="modal-h"><b>画像出力</b><button id="ixClose" aria-label="閉じる">✕</button></div><div class="ix-seg" id="ixSeg"><button data-m="view">表示中の地図</button><button data-m="base">地図だけ</button></div><div class="ix-pv" id="ixPv" aria-label="プレビュー"><span>更新中</span></div><div id="ixBody"></div><div class="ix-foot" id="ixFoot"></div></div>';
   document.body.appendChild(ov);
   ov.addEventListener('click',e=>{if(e.target===ov&&!busy)close();});
   $('ixClose').onclick=()=>{if(!busy)close();};
-  $('ixSeg').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;st.mode=b.dataset.m;saveSt();result=null;render();};
+  $('ixSeg').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;st.mode=b.dataset.m;saveSt();result=null;render();pv();};
   $('ixBody').addEventListener('click',onBody);$('ixBody').addEventListener('change',onBody);
 }
-function open(){ensureUi();cat=buildCatalog();offSet=new Set();openG=new Set();result=null;$('ixOverlay').classList.add('open');render();}
-function close(){$('ixOverlay').classList.remove('open');result=null;}
+function open(){ensureUi();cat=buildCatalog();offSet=new Set();openG=new Set();result=null;live=[];$('ixPv').innerHTML='<span>更新中</span>';$('ixOverlay').classList.add('open');render();pv();}
+function close(){$('ixOverlay').classList.remove('open');result=null;pvTok++;clearTimeout(pvTimer);restoreLive();}
 const itemOn=(g,i)=>!offSet.has(g.key+'#'+i);
 function render(){
-  $('ixSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));$('ixSeg').style.display=result?'none':'';
+  $('ixSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.m===st.mode));$('ixSeg').style.display=result?'none':'';$('ixPv').style.display=result?'none':'';
   const body=$('ixBody'),foot=$('ixFoot');let h='';
   if(result){
     h=`<img class="ix-prev" src="${result.url}" alt="出力した画像">`+(result.share?'<div class="ix-note">「写真に保存」を押し、表示された一覧の「画像を保存」を選ぶと写真に入ります。</div>':'');
     body.innerHTML=h;
     foot.innerHTML=(result.share?'<button class="ix-go" id="ixShare">写真に保存</button>':'')+'<button class="ix-sub" id="ixDl">'+(result.share?'ファイルに保存':'もう一度保存')+'</button><button class="ix-sub" id="ixBack">戻る</button>';
-    if(result.share)$('ixShare').onclick=shareResult;$('ixDl').onclick=()=>download(result.blob,result.name);$('ixBack').onclick=()=>{result=null;render();};
+    if(result.share)$('ixShare').onclick=shareResult;$('ixDl').onclick=()=>download(result.blob,result.name);$('ixBack').onclick=()=>{result=null;render();pv();};
     return;
   }
   if(st.mode==='view'){
@@ -115,7 +124,9 @@ function render(){
     const seg=(k,arr)=>'<div class="ix-chips">'+arr.map(([v,l])=>`<button type="button" data-${k}="${v}" class="${st[k]===v?'on':''}">${l}</button>`).join('')+'</div>';
     h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['white','白地図'],['sat','航空写真']]);
     h+='<div class="ix-sh">範囲（地方は複数選べます）</div><div class="ix-chips"><button type="button" class="ix-all'+(st.regs.includes('all')?' on':'')+'" data-reg="all">全国</button>'+REG.map(([k,l])=>`<button type="button" data-reg="${k}" class="${st.regs.includes(k)?'on':''}">${l}</button>`).join('')+'</div>';
-    h+='<div class="ix-sh">用紙の向き（A4）</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
+    h+='<div class="ix-sh">用紙</div>'+seg('paper',[['B5','B5'],['A4','A4'],['A3','A3']]);
+    h+='<div class="ix-sh">向き</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
+    h+='<div class="ix-sh">色</div>'+seg('color',[['color','カラー'],['mono','白黒']]);
     h+='<div class="ix-note">'+(st.regs.includes('all')?'都道府県名を人口に応じた大きさで入れます。南西諸島は右下の枠に入ります。':'都道府県名と市町村名を入れます。人口の多い順に、文字が重ならない範囲で入れます。')+'</div>';
   }
   body.innerHTML=h;
@@ -130,16 +141,34 @@ function onBody(e){
     const b=t.closest('button');if(!b)return;
     if(b.dataset.base){st.base=b.dataset.base;}
     else if(b.dataset.orient){st.orient=b.dataset.orient;}
+    else if(b.dataset.paper){st.paper=b.dataset.paper;}
+    else if(b.dataset.color){st.color=b.dataset.color;}
     else if(b.dataset.reg){const k=b.dataset.reg;
       if(k==='all')st.regs=['all'];
       else{let a=st.regs.filter(x=>x!=='all');a=a.includes(k)?a.filter(x=>x!==k):a.concat(k);st.regs=a.length?a:['all'];}}
     else return;
-    saveSt();render();return;
+    saveSt();render();pv();return;
   }
   if(t.matches('input[data-g]')){const g=cat.find(x=>x.key===t.dataset.g);if(!g)return;
     if(t.dataset.i!=null){const k=g.key+'#'+t.dataset.i;t.checked?offSet.delete(k):offSet.add(k);}
     else g.items.forEach((_,i)=>{const k=g.key+'#'+i;t.checked?offSet.delete(k):offSet.add(k);});
-    render();}
+    applyLive();render();pv();}
+}
+
+/* ---------- プレビュー（選ぶたびに小さく描き直す） ---------- */
+function pv(){clearTimeout(pvTimer);const tok=++pvTok;const box=$('ixPv');if(box)box.classList.add('ld');pvTimer=setTimeout(()=>pvRun(tok),st.mode==='view'?350:500);}
+async function pvRun(tok){
+  const box=$('ixPv');if(!box||busy||result)return;
+  try{
+    await h2cLoad();let cv;
+    if(st.mode==='view'){const el=$('map');if(live.length)await sleep(250);const sc=Math.min(1,560/Math.max(1,el.clientWidth));
+      cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});}
+    else cv=await renderBase(520);
+    if(tok!==pvTok||result)return;
+    const im=new Image();im.alt='プレビュー';im.src=cv.toDataURL('image/jpeg',.85);await im.decode().catch(()=>{});
+    if(tok!==pvTok)return;box.classList.toggle('vw',st.mode==='view');box.innerHTML='<span>更新中</span>';box.insertBefore(im,box.firstChild);
+  }catch(e){console.warn('imgx pv',e);}
+  if(tok===pvTok)box.classList.remove('ld');
 }
 
 /* ---------- 保存・共有 ---------- */
@@ -160,10 +189,10 @@ async function deliver(blob,name){
 
 /* ---------- 実行 ---------- */
 async function run(){
-  if(busy)return;busy=true;render();showStatus('画像を作っています…',true);
+  if(busy)return;busy=true;pvTok++;clearTimeout(pvTimer);render();showStatus('画像を作っています…',true);
   try{
     await h2cLoad();
-    const blob=st.mode==='view'?await captureView():await renderBase();
+    let blob;if(st.mode==='view')blob=await captureView();else{const cv=await renderBase();blob=await (st.base==='sat'?canvasBlob(cv,'image/jpeg',.9):canvasBlob(cv));}
     showStatus('画像ができました',false);hideStatusLater();
     busy=false;await deliver(blob,'tabimap_'+(st.mode==='view'?'':'map_')+stamp()+(blob.type==='image/jpeg'?'.jpg':'.png'));
   }catch(e){console.warn('imgx',e);busy=false;showStatus('画像を作れませんでした（通信を確かめて、もう一度お試しください）',false);hideStatusLater();render();}
@@ -174,17 +203,16 @@ async function waitImgs(el,ms){for(let k=0;k<ms/100&&![...el.querySelectorAll('i
 const ignore=e=>e.tagName==='IFRAME'||IMG_SKIP.test(typeof e.className==='string'?e.className:'')||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||''));
 
 // 表示中の地図：選ばなかったものを隠して写す
-async function captureView(){
-  const el=$('map'),restore=[];
-  try{
-    cat.forEach(g=>g.items.forEach((it,i)=>{if(!itemOn(g,i))restore.push(hideItem(it));}));
-    if(restore.length)await sleep(450);
+async function captureView(){   // 外したものは画面を開いている間すでに隠してある（閉じると元に戻る）
+  const el=$('map');
+  {
+    if(live.length)await sleep(450);
     if(imgMoving)await new Promise(r=>{google.maps.event.addListenerOnce(map,'idle',r);setTimeout(r,4000);});
     await waitImgs(el,4000);
     const sc=Math.min(window.devicePixelRatio||1,2);
     const cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});
     return await canvasBlob(cv);
-  }finally{restore.reverse().forEach(f=>{try{f();}catch(e){}});}
+  }
 }
 
 /* ---------- 地図だけ ---------- */
@@ -210,25 +238,31 @@ function styleFor(base){
   return off.concat(pref);
 }
 // 範囲を指定の大きさの画像に、地図（文字なし）を写す。戻り値：{cv, px(lat,lng)→[x,y]}
-async function shootMap(b,outW,outH,base){
+const pvMaps={};
+async function shootMap(b,outW,outH,base,reuse){
   const [s,w,n,e]=b,TW=outW/2,TH=outH/2,bw=(wx(e)-wx(w))*256,bh=(wy(s)-wy(n))*256;
   const zf=Math.log2(Math.min(TW/bw,TH/bh)),z=Math.min(17,Math.ceil(zf-0.15)),k=Math.pow(2,z-zf);
   const W=Math.round(TW*k),H=Math.round(TH*k),scale=outW/W;
   const cx=(wx(w)+wx(e))/2,cy=(wy(n)+wy(s))/2;
   const lat=Math.atan(Math.sinh(Math.PI*(1-2*cy)))*180/Math.PI,lng=cx*360-180;
-  const div=document.createElement('div');div.id='ixMap'+Math.random().toString(36).slice(2,7);
-  div.style.cssText=`position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:-10;pointer-events:none;`;
-  document.body.appendChild(div);
+  const P=reuse&&pvMaps[reuse];let div;
+  const opt={center:{lat,lng},zoom:z,mapTypeId:base==='sat'?'satellite':'roadmap',styles:base==='sat'?[]:styleFor(base)};
+  if(P){div=P.div;div.style.width=W+'px';div.style.height=H+'px';}
+  else{div=document.createElement('div');div.id='ixMap'+Math.random().toString(36).slice(2,7);
+    div.style.cssText=`position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:-10;pointer-events:none;`;document.body.appendChild(div);}
   try{
-    const m=new google.maps.Map(div,{center:{lat,lng},zoom:z,disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',
-      mapTypeId:base==='sat'?'satellite':'roadmap',styles:base==='sat'?[]:styleFor(base),backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':'#aadaff'});
-    await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,20000);});
-    await sleep(400);await waitImgs(div,8000);
+    let m;
+    if(P){m=P.m;const idle=new Promise(r=>{google.maps.event.addListenerOnce(m,'idle',r);setTimeout(r,2500);});m.setOptions(opt);await idle;await sleep(250);}   // プレビュー：同じ地図を動かして使う（毎回地図を作らない）
+    else{m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':'#aadaff'}));
+      if(reuse)pvMaps[reuse]={div,m};
+      await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,reuse?4000:20000);});
+      await sleep(reuse?150:400);}
+    await waitImgs(div,reuse?2500:8000);
     const cv=await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
       ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
     const f=256*Math.pow(2,z)*scale;
     return {cv,px:(la,ln)=>[(wx(ln)-cx)*f+cv.width/2,(wy(la)-cy)*f+cv.height/2]};
-  }finally{div.remove();}
+  }finally{if(!reuse)div.remove();}
 }
 // 地名を描く（重なったら位置をずらす・置けなければ省く）
 function labeler(ctx,W,H,base,unit){
@@ -256,17 +290,25 @@ function labeler(ctx,W,H,base,unit){
         draw(str,tx,ty,fs,Object.assign({},o,{align:al}));return true;}
       return false;}};
 }
-async function renderBase(){
+const PAPER={B5:[182,257],A4:[210,297],A3:[297,420]};   // mm（B5はJIS）
+function gray(cv){const c=cv.getContext('2d'),d=c.getImageData(0,0,cv.width,cv.height),a=d.data;
+  for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y;}c.putImageData(d,0,0);}
+async function renderBase(pv){   // pv＝プレビューの長辺（px）。なければ本番の大きさ
   const regs=st.regs.includes('all')?['all']:st.regs.slice(),all=regs[0]==='all';
   const withOki=all||regs.includes('okinawa'),onlyOki=!all&&regs.length===1&&regs[0]==='okinawa',inset=withOki&&!onlyOki;
   const main=all?NATION:onlyOki?RB.okinawa:regs.filter(k=>k!=='okinawa').map(k=>RB[k]).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
   const bw=wx(main[3])-wx(main[1]),bh=wy(main[0])-wy(main[2]);
   const land=st.orient==='land'||(st.orient==='auto'&&(all||bw>=bh*.98));   // 全国は横向き（日本列島が斜めに長く、縦だと周りの陸地ばかり広がる）
-  const W=land?3508:2480,H=land?2480:3508,unit=Math.min(W,H)/2480,base=st.base;
-  let places=null;if(!all){showStatus('地名を読み込んでいます…',true);places=await loadPlaces();}
-  showStatus('地図を読み込んでいます…',true);
+  const mm=PAPER[st.paper]||PAPER.A4;let dpi=300;const px0=mm.map(v=>v/25.4*dpi);
+  if(px0[0]*px0[1]>15.5e6)dpi*=Math.sqrt(15.5e6/(px0[0]*px0[1]));   // スマホのブラウザが扱える画像の大きさに収める（A3は約280dpi）
+  let W=Math.round((land?mm[1]:mm[0])/25.4*dpi),H=Math.round((land?mm[0]:mm[1])/25.4*dpi);
+  const ps=pv?pv/Math.max(W,H):1;W=Math.round(W*ps);H=Math.round(H*ps);
+  const unit=dpi/300*ps,nk=Math.pow(mm[0]/210,.7),base=st.base;   // 文字は紙の上で同じ大きさ（都道府県名だけ紙に合わせて少し大きく）
+  const say=t=>{if(!pv)showStatus(t,true);};
+  let places=null;if(!all){say('地名を読み込んでいます…');places=await loadPlaces();}
+  say('地図を読み込んでいます…');
   const pad=.03,mb=[main[0]-(main[2]-main[0])*pad,main[1]-(main[3]-main[1])*pad,main[2]+(main[2]-main[0])*pad,main[3]+(main[3]-main[1])*pad];
-  const A=await shootMap(mb,W,H,base);
+  const A=await shootMap(mb,W,H,base,pv?'pvA':'');
   const out=document.createElement('canvas');out.width=W;out.height=H;const ctx=out.getContext('2d');ctx.drawImage(A.cv,0,0,W,H);
   if(base==='sat')await drawBorders(ctx,A.px,unit);
   const L=labeler(ctx,W,H,base,unit);
@@ -277,8 +319,8 @@ async function renderBase(){
     const cs=[{x:W-iw-m,y:yb},{x:m,y:yb},{x:W-iw-m,y:m},{x:m,y:m}].map(c=>Object.assign(c,{w:iw,h:ih}));
     const cnt=c=>(places||[]).reduce((s,p)=>{if(p[1]<28.7&&p[2]<131.5)return s;const [x,y]=A.px(p[1],p[2]);return s+(x>c.x&&x<c.x+c.w&&y>c.y&&y<c.y+c.h?1:0);},0);
     ib=all?cs[0]:cs.reduce((a,c)=>cnt(c)<cnt(a)?c:a);   // 地方のときは、市町村の少ない隅に置く（陸地を隠さないように）
-    showStatus('南西諸島の地図を読み込んでいます…',true);
-    const B=await shootMap(nb,iw,ih,base);
+    say('南西諸島の地図を読み込んでいます…');
+    const B=await shootMap(nb,iw,ih,base,pv?'pvB':'');
     ctx.save();ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=18*unit;ctx.fillStyle='#fff';ctx.fillRect(ib.x,ib.y,ib.w,ib.h);ctx.restore();
     ctx.drawImage(B.cv,ib.x,ib.y,ib.w,ib.h);
     if(base==='sat')await drawBorders(ctx,(la,ln)=>{const p=B.px(la,ln);return [ib.x+p[0]*ib.w/B.cv.width,ib.y+p[1]*ib.h/B.cv.height];},unit,ib);
@@ -288,14 +330,15 @@ async function renderBase(){
     IL.boxes.push(...[[0,0,ib.x,H],[ib.x+ib.w,0,W,H],[0,0,W,ib.y],[0,ib.y+ib.h,W,H]].map(([a,b,c,d])=>({x:a,y:b,w:c-a,h:d-b})));   // 枠の外にはみ出さない
     const tag=all?'南西諸島':'沖縄';ctx.save();ctx.font=`700 ${Math.round(26*unit)}px ${FONT}`;const tw=ctx.measureText(tag).width+24*unit;ctx.fillStyle=base==='sat'?'#ffffff':'#1d2025';ctx.fillRect(ib.x,ib.y,tw,40*unit);ctx.fillStyle=base==='sat'?'#1d2025':'#ffffff';ctx.textBaseline='middle';ctx.fillText(tag,ib.x+12*unit,ib.y+20*unit);ctx.restore();
     IL.boxes.push({x:ib.x,y:ib.y,w:tw,h:40*unit});
-    if(all)prefLabels(IL,ipx,unit,true,[['沖縄県',26.45,127.9,1467],['鹿児島県（奄美）',28.3,129.5,104]]);
+    if(all)prefLabels(IL,ipx,unit*nk,true,[['沖縄県',26.45,127.9,1467],['鹿児島県（奄美）',28.3,129.5,104]]);
     else townLabels(IL,ipx,unit,places,nb);
   }
-  if(all)prefLabels(L,A.px,unit,true,PREF.filter(p=>p[0]!=='沖縄県'||!inset));
+  if(all)prefLabels(L,A.px,unit*nk,true,PREF.filter(p=>p[0]!=='沖縄県'||!inset));
   else{prefLabels(L,A.px,unit,false,PREF.filter(p=>inBox(p[1],p[2],mb)));townLabels(L,A.px,unit,places,mb);}
   // 出典（地名を描いたとき）
   if(!all){ctx.save();const fs=Math.round(20*unit);ctx.font=`500 ${fs}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';const s='地名 © OpenStreetMap contributors';ctx.lineWidth=fs*.3;ctx.strokeStyle=base==='sat'?'rgba(0,0,0,.7)':'rgba(255,255,255,.9)';ctx.lineJoin='round';ctx.strokeText(s,24*unit,H-Math.round(72*unit));ctx.fillStyle=base==='sat'?'#fff':'#3a3f47';ctx.fillText(s,24*unit,H-Math.round(72*unit));ctx.restore();}
-  return base==='sat'?canvasBlob(out,'image/jpeg',.9):canvasBlob(out);
+  if(st.color==='mono')gray(out);
+  return out;
 }
 const inBox=(la,ln,b)=>la>=b[0]&&la<=b[2]&&ln>=b[1]&&ln<=b[3];
 function prefLabels(L,px,unit,nation,list){
