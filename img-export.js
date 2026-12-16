@@ -230,7 +230,7 @@ async function captureView(){   // 外したものは画面を開いている間
    ①水面の画素を見分ける ②陸からの距離を測る ③陸から SEA_KM 以上離れていて画像の端につながる水面＝外海の芯
    ④芯から水面づたいに SEA_KM ぶん広げた所までを外海とする（陸のふち近くの海も含めるため）。
    口が狭い湾・湖・瀬戸内海・海峡（幅がおよそ SEA_KM×2 より狭い所）は芯がつながらないので、色がそのまま残る。 */
-const SEA_KEY='#9fcdf4',SEA_RGB=[0x9f,0xcd,0xf4],SEA_KM=9;
+const SEA_KEY='#9fcdf4',SEA_RGB=[0x9f,0xcd,0xf4],SEA_KM=11;
 const seaOn=()=>st.mode!=='view'&&st.base==='map'&&st.sea!=='keep';
 function clearSea(cv,kmPerPx,mode){
   const W=cv.width,H=cv.height,N=W*H,c=cv.getContext('2d'),img=c.getImageData(0,0,W,H),a=img.data;
