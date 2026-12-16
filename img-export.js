@@ -3,7 +3,7 @@
    ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・到達圏・距離円を、
      まとめて／1つずつ、写す・写さないを選べる。選ばなかったものは写す間だけ隠して、終わったら元に戻す。
    ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（300dpi相当、A3は約280dpi）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
-     全国＝都道府県名（人口に応じた大きさ）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
+     全国＝政令指定都市・東京と地方の大都市（人口順の大きさ）＋都道府県名（極小）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
    ・スマホは作った画像を共有シートに渡す（「画像を保存」で写真に入る）。パソコンはそのまま保存する。 */
 (function(){
 'use strict';
@@ -127,7 +127,7 @@ function render(){
     h+='<div class="ix-sh">用紙</div>'+seg('paper',[['B5','B5'],['A4','A4'],['A3','A3']]);
     h+='<div class="ix-sh">向き</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
     h+='<div class="ix-sh">色</div>'+seg('color',[['color','カラー'],['mono','白黒']]);
-    h+='<div class="ix-note">'+(st.regs.includes('all')?'都道府県名を人口に応じた大きさで入れます。南西諸島は右下の枠に入ります。':'都道府県名と市町村名を入れます。人口の多い順に、文字が重ならない範囲で入れます。')+'</div>';
+    h+='<div class="ix-note">'+(st.regs.includes('all')?'政令指定都市と大きな都市の名前を入れ、都道府県名は小さく添えます。南西諸島は右下の枠に入ります。':'都道府県名と市町村名を入れます。人口の多い順に、文字が重ならない範囲で入れます。')+'</div>';
   }
   body.innerHTML=h;
   body.querySelectorAll('input[data-mix]').forEach(i=>i.indeterminate=true);
@@ -228,6 +228,14 @@ const PREF=[['北海道',43.384,142.572,5225],['青森県',40.784,140.829,1238],
   ['鳥取県',35.363,133.849,553],['島根県',35.015,132.525,671],['岡山県',34.906,133.812,1888],['広島県',34.627,132.787,2800],['山口県',34.211,131.552,1342],['徳島県',33.92,134.238,720],['香川県',34.215,133.973,950],['愛媛県',33.606,132.851,1335],['高知県',33.426,133.367,692],
   ['福岡県',33.525,130.665,5135],['佐賀県',33.287,130.116,811],['長崎県',32.947,129.924,1312],['熊本県',32.647,130.831,1738],['大分県',33.203,131.429,1124],['宮崎県',32.195,131.298,1070],['鹿児島県',31.637,130.63,1588],['沖縄県',26.495,127.959,1467]];
 let placesP=null;
+// 全国図に載せる都市：政令指定都市＋東京（23区）と、三大都市圏の外の人口40万人以上の市（人口は千人）
+const CITY1=[['東京',35.6812,139.7671,9733],['横浜',35.4503,139.6344,3777],['大阪',34.6938,135.5015,2691],['名古屋',35.1851,136.8998,2236],['札幌',43.0619,141.3543,1973],['福岡',33.5899,130.4018,1612],['川崎',35.5307,139.7038,1538],['神戸',34.6932,135.1944,1537],['京都',35.0116,135.7681,1475],['広島',34.3917,132.4518,1201],['さいたま',35.8616,139.6456,1182],['仙台',38.2678,140.8691,1094],['千葉',35.6071,140.1063,975],['北九州',33.883,130.8749,939],['堺',34.5737,135.4829,839],['新潟',37.9164,139.0365,812],['浜松',34.711,137.7259,797],['熊本',32.8034,130.7083,739],['相模原',35.5715,139.3731,725],['岡山',34.6554,133.9195,719],['静岡',34.9752,138.3832,706]];
+const CITY2=[['鹿児島',31.5968,130.5572,593],['姫路',34.8154,134.6855,536],['宇都宮',36.555,139.8829,519],['松山',33.8395,132.7654,511],['倉敷',34.5851,133.772,477],['大分',33.2394,131.6097,476],['金沢',36.5616,136.6569,466],['福山',34.4857,133.3623,461],['高松',34.3426,134.0465,427],['富山',36.6958,137.2136,421],['長崎',32.7502,129.8781,409],['岐阜',35.4231,136.7628,404],['宮崎',31.9076,131.4204,401]];
+function cityLabels(L,px,unit,list,big){   // 点＋都市名（大きい順に置き、重なるものは省く）
+  list.slice().sort((a,b)=>b[3]-a[3]).forEach(([n,la,ln,pop])=>{const [x,y]=px(la,ln);
+    const fs=Math.round((big?(30+15*Math.sqrt(pop/9733)):25)*unit),r=(big?(pop>=2000?8:6.5):5)*unit;
+    L.point(n,x,y,fs,r,big?0:1,{wt:big?(pop>=1000?800:700):600,ls:.03});});
+}
 const loadPlaces=()=>placesP||(placesP=fetch('jp-places.json?v=1').then(r=>{if(!r.ok)throw new Error('places');return r.json();}).catch(e=>{placesP=null;throw e;}));
 const wx=lng=>(lng+180)/360,wy=lat=>{const s=Math.sin(lat*Math.PI/180);return .5-Math.log((1+s)/(1-s))/(4*Math.PI);};
 const FONT='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif';
@@ -330,10 +338,10 @@ async function renderBase(pv){   // pv＝プレビューの長辺（px）。な�
     IL.boxes.push(...[[0,0,ib.x,H],[ib.x+ib.w,0,W,H],[0,0,W,ib.y],[0,ib.y+ib.h,W,H]].map(([a,b,c,d])=>({x:a,y:b,w:c-a,h:d-b})));   // 枠の外にはみ出さない
     const tag=all?'南西諸島':'沖縄';ctx.save();ctx.font=`700 ${Math.round(26*unit)}px ${FONT}`;const tw=ctx.measureText(tag).width+24*unit;ctx.fillStyle=base==='sat'?'#ffffff':'#1d2025';ctx.fillRect(ib.x,ib.y,tw,40*unit);ctx.fillStyle=base==='sat'?'#1d2025':'#ffffff';ctx.textBaseline='middle';ctx.fillText(tag,ib.x+12*unit,ib.y+20*unit);ctx.restore();
     IL.boxes.push({x:ib.x,y:ib.y,w:tw,h:40*unit});
-    if(all)prefLabels(IL,ipx,unit*nk,true,[['沖縄県',26.45,127.9,1467],['鹿児島県（奄美）',28.3,129.5,104]]);
+    if(all){cityLabels(IL,ipx,unit*nk,[['那覇',26.2124,127.6792,317]],false);prefLabels(IL,ipx,unit*nk,true,[['沖縄県',26.6,127.95,1467],['鹿児島県（奄美）',28.3,129.5,104]]);}
     else townLabels(IL,ipx,unit,places,nb);
   }
-  if(all)prefLabels(L,A.px,unit*nk,true,PREF.filter(p=>p[0]!=='沖縄県'||!inset));
+  if(all){cityLabels(L,A.px,unit*nk,CITY1,true);cityLabels(L,A.px,unit*nk,CITY2,false);prefLabels(L,A.px,unit*nk,true,PREF.filter(p=>p[0]!=='沖縄県'||!inset));}
   else{prefLabels(L,A.px,unit,false,PREF.filter(p=>inBox(p[1],p[2],mb)));townLabels(L,A.px,unit,places,mb);}
   // 出典（地名を描いたとき）
   if(!all){ctx.save();const fs=Math.round(20*unit);ctx.font=`500 ${fs}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';const s='地名 © OpenStreetMap contributors';ctx.lineWidth=fs*.3;ctx.strokeStyle=base==='sat'?'rgba(0,0,0,.7)':'rgba(255,255,255,.9)';ctx.lineJoin='round';ctx.strokeText(s,24*unit,H-Math.round(72*unit));ctx.fillStyle=base==='sat'?'#fff':'#3a3f47';ctx.fillText(s,24*unit,H-Math.round(72*unit));ctx.restore();}
@@ -344,10 +352,10 @@ const inBox=(la,ln,b)=>la>=b[0]&&la<=b[2]&&ln>=b[1]&&ln<=b[3];
 function prefLabels(L,px,unit,nation,list){
   const mx=14048;
   list.slice().sort((a,b)=>b[3]-a[3]).forEach(([n,la,ln,pop])=>{const [x,y]=px(la,ln);
-    if(nation)L.area(n,x,y,Math.round((31+37*Math.sqrt(pop/mx))*unit),{wt:pop>3000?800:700,ls:.04});
+    if(nation)L.area(n,x,y,Math.round(19*unit),{wt:700,ls:.22,lead:false,...prefTone(true)});
     else L.area(n,x,y,Math.round(54*unit),{wt:800,ls:.28,fill:null,lead:false,alpha:true,...prefTone()});});
 }
-function prefTone(){return st.base==='sat'?{fill:'rgba(255,255,255,.62)',halo:'rgba(0,0,0,.35)',hw:.14}:{fill:'rgba(55,60,70,.42)',halo:'rgba(255,255,255,.7)',hw:.14};}
+function prefTone(n){return st.base==='sat'?{fill:n?'rgba(255,255,255,.78)':'rgba(255,255,255,.62)',halo:'rgba(0,0,0,.35)',hw:n?.22:.14}:{fill:n?'rgba(55,60,70,.6)':'rgba(55,60,70,.42)',halo:'rgba(255,255,255,.75)',hw:n?.22:.14};}
 function townLabels(L,px,unit,places,b){
   (places||[]).forEach(([n,la,ln,k,pop])=>{if(!inBox(la,ln,b))return;const [x,y]=px(la,ln);
     const fs=Math.round((pop>=1e6?40:pop>=3e5?34:pop>=1e5?30:pop>=5e4?27:pop>=2e4?25:k===2?22:23)*unit),r=(k===0?(pop>=3e5?7:5.5):k===1?4.5:4)*unit;
