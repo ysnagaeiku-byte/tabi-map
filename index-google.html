@@ -6056,11 +6056,13 @@ function disasterRealtimeTrigger(pollFn){ // 津波予報の発表を受けた�
   pollFn();[10000,25000,50000].forEach(ms=>setTimeout(()=>{ if(tsunamiOn) pollFn(); },ms));
 }
 // NEXCO：長距離逓減制（〜100km×1.0／100〜200km×0.75／200km〜×0.70）＋ターミナルチャージ150円×係数、消費税10%
-function nexcoTollCalc(km,factor,disc,offset){
+function nexcoTollCalc(km,factor,disc,offset,v2){
   if(!(km>0))return 0;
   offset=Math.max(0,offset||0);const lo=offset,hi=offset+km,rate=24.6*factor; // offset=同一走行の近郊区間km（長距離逓減の累積距離に算入）
-  const b1=Math.max(0,Math.min(hi,100)-Math.max(lo,0)),b2=Math.max(0,Math.min(hi,200)-Math.max(lo,100)),b3=Math.max(0,hi-Math.max(lo,200));
-  const base=b1*rate+b2*rate*0.75+b3*rate*0.70;                                 // 〜100km×1.0／100〜200km×0.75／200km〜×0.70
+  const band=(a,b)=>Math.max(0,Math.min(hi,b)-Math.max(lo,a));
+  // 〜100km×1.0／100〜200km×0.75／200km〜×0.70。v2（2027年2月4日〜の新通常料金）は400km超を拡充：400〜600km×0.60／600〜800km×0.55／800km〜×0.50
+  const base=v2?band(0,100)*rate+band(100,200)*rate*0.75+band(200,400)*rate*0.70+band(400,600)*rate*0.60+band(600,800)*rate*0.55+band(800,1e9)*rate*0.50
+               :band(0,100)*rate+band(100,200)*rate*0.75+band(200,1e9)*rate*0.70;
   return Math.round((base+150)*1.1*(1-disc)/10)*10; // ターミナルチャージは全車種共通の定額150円（車種係数で割増しない＝ドラぷら/NEXCO公式準拠）
 }
 // 参考：長距離逓減を適用しない素の料金（割引額の算出に使用）
@@ -6249,11 +6251,51 @@ function mergeSapaRuns(runs){
   }
   return out;
 }
+/* ===== 新しい深夜割引（NEXCO3社・2027年2月4日0時から。2026年12月4日発表） =====
+   出典：NEXCO3社「高速道路の深夜割引の見直しについて」（令和6年7月 別紙）・同 2026年12月4日発表資料
+   ・新旧は入口料金所の「流入日時」で判定。2027/2/4 0:00より前に入れば旧料金（旧通常料金＋旧深夜割引）、以後は新料金。
+   ・割引時間帯 22:00〜翌5:00。その時間帯に走った分だけ30%：割引後料金＝通常料金×(1−時間帯の走行距離÷全走行距離×30%)。10円単位に四捨五入（公式の計算例4件と一致）。
+     時間帯をまたぐ位置は前後のアンテナの平均速度で推定（ここでは走行区間内を一定速度とみなして按分）。
+   ・上限距離（時間帯ごと＝22時〜翌5時ごとに計算）：利用時間（休憩含む）1時間あたり 軽・普通・中型・乗合 105km／大型・特大 90km。
+     利用時間が4時間を超えたら30分ぶんを引く（ただし4時間ぶん＝420km/360kmを下回らない）。
+   ・激変緩和措置（運用開始後5年程度。終了日は未発表のため NIGHT2_TRANS_UNTIL は仮置き）：
+     ①深夜割引の対象車が1,000km以上走ったら、1,000kmを超える分も割引対象に加える（率は22時台流出以外の時間帯を走っていれば30%、なければ20%）。
+     ②22時台に流出した車は、その22時台の走行分の還元率を20%。還元率の上限は30%。
+   ・長距離逓減を拡充（新通常料金）：400〜600km 40%引／600〜800km 45%引／800km超 50%引（nexcoTollCalc の v2）。
+   ・休日割引の条件も満たすときは、安い方（休日割引後をその場で課金し、深夜割引の方が安ければ差額を後日還元）。
+   ・後日還元型：ETCマイレージサービス（事前登録が必要）またはETCコーポレートカード。料金所の表示は割引前の金額。
+   ・一回料金の区間（西湘バイパス等）は料金所通過が22〜5時なら全額30%（激変緩和中の22時台通過は20%）＝本アプリでは均一料金に深夜割引を掛けていないため対象外のまま。
+   ・首都高の深夜割引は別制度（変更なし）。
+   有効化：NIGHT2_ENABLED を true にする（試験は URL に ?night2=1）。 */
+const NIGHT2_FROM=new Date(2027,1,4,0,0,0), NIGHT2_TRANS_UNTIL=new Date(2032,1,4,0,0,0);   // 激変緩和の終了は仮（「5年程度」）
+const NIGHT2_ENABLED=false||/[?&]night2=1\b/.test(location.search);
+function night2Applies(entry){return NIGHT2_ENABLED&&entry>=NIGHT2_FROM;}
+// 1走行の新深夜割引の還元率。pieces=[{a,b,km}]（壁時計の走行片）、stays=[{a,b}]（走行中の休憩）、c0/c1=入口/出口の時刻
+function night2Rate(km,c0,c1,pieces,big){
+  if(!(km>0))return {rate:0,winKm:0};
+  const capH=big?90:105,ov=(a,b,x,y)=>Math.max(0,Math.min(b,y)-Math.max(a,x));
+  let sumA=0,sumB=0,any=false,winKm=0;
+  const d0=new Date(c0.getFullYear(),c0.getMonth(),c0.getDate()-1);
+  for(let d=d0,g=0;d<=c1&&g<16;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1),g++){
+    const w0=new Date(d.getFullYear(),d.getMonth(),d.getDate(),22).getTime(),w1=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1,5).getTime();
+    let dk=0;pieces.forEach(p=>{const L=p.b-p.a;if(L>0)dk+=p.km*ov(p.a,p.b,w0,w1)/L;});
+    if(dk<=0.01)continue;any=true;
+    const useH=ov(c0.getTime(),c1.getTime(),w0,w1)/3600e3;   // 時間帯内の利用時間（休憩含む）
+    const cap=useH<=4?capH*useH:Math.max(capH*4,capH*(useH-0.5));
+    const k=Math.min(dk,cap);winKm+=k;
+    const trans=c0<NIGHT2_TRANS_UNTIL;
+    if(trans&&c1.getHours()===22&&c1.getTime()>=w0&&c1.getTime()<w0+3600e3)sumB+=k;else sumA+=k;   // 22時台に流出した、その22時台の分は20%
+  }
+  if(!any)return {rate:0,winKm:0};
+  let num=sumA*0.30+sumB*0.20;
+  if(c0<NIGHT2_TRANS_UNTIL&&km>1000)num+=(km-1000)*(sumA>0?0.30:0.20);   // 激変緩和①
+  return {rate:Math.min(0.30,num/km),winKm};
+}
 // ETC割引（制度準拠・2026年7月現在の現行制度）。走行単位（入口料金所→出口料金所）ごとに判定：
 //  深夜割引=0〜4時に走行が少しでもかかれば「その走行全額」30%OFF（毎日・全車種・近郊含む。按分しない。例:3:59入場→11:00出場も全区間3割引）
 //  休日割引=対象日にかかる走行の地方部のみ30%OFF（軽/普通のみ・近郊対象外）。深夜と重複せず深夜優先。
 //  首都高=入口通過(流入)が0〜4時の走行を20%OFF。長距離逓減・ターミナルチャージも走行単位で計上（複数回乗り降りに対応）。
-//  ※深夜割引は22〜5時・走行分按分・還元型への見直しが公表済みだが開始時期未定（2026-07現在）。開始後はここを新制度に更新すること。
+//  ※深夜割引の見直しは2027年2月4日0時（流入）から。新制度は上の night2Rate／NIGHT2_ENABLED に実装済み（有効化は NIGHT2_ENABLED=true）。
 function calcToll(){
   const f=VEH[vehType];
   const applyD=document.getElementById('applyDisc').checked&&lastDurationSec!=null;
@@ -6265,9 +6307,27 @@ function calcToll(){
   runs=mergeSapaRuns(runs); // SA/PA立寄り（休憩・経由地/目的地）は本線に留まる扱い＝走行を分割せず長距離逓減/深夜割引を通し計算
   const rsum=runs.reduce((a,r)=>a+r.km,0);
   if(rsum>0&&nk>0&&Math.abs(rsum-nk)>0.05)runs=runs.map(r=>({t0:r.t0,t1:r.t1,km:r.km*nk/rsum,kinkoKm:(r.kinkoKm||0)*nk/rsum})); // 表示中の自動判定距離と整合
-  let nexco=0,longDisc=0,timeDisc=0,nightRuns=0,holRuns=0,nightDisc=0,holDisc=0;
+  let nexco=0,longDisc=0,timeDisc=0,nightRuns=0,holRuns=0,nightDisc=0,holDisc=0,night2Runs=0;
+  const dwl=(applyD&&NIGHT2_ENABLED)?computeDwells(dep).list:null;
+  const clkA=t=>{let s=0;dwl.forEach(e=>{if(e.t<=t)s+=e.eff;});return dep.getTime()+(t+s)*1000;};   // 走行秒t→その時点の休憩を終えた後の時刻
   runs.forEach(r=>{
     const c0=clockAt(dep,r.t0),c1=clockAt(dep,Math.max(r.t1,r.t0));
+    if(applyD&&night2Applies(c0)){   // ===== 新制度（入口の流入が2027/2/4 0:00以降） =====
+      const ck=Math.min(Math.max(r.kinkoKm||0,0),r.km),ch=Math.max(r.km-ck,0);
+      const norm=nexcoTollCalc(ch,f,0,ck,true)+kinkoTollCalc(ck,f,0,ch<=0);
+      longDisc+=Math.max(nexcoTollFlat(ch,f)-nexcoTollCalc(ch,f,0,ck,true),0);
+      const cuts=[r.t0];dwl.forEach(e=>{if(e.t>r.t0&&e.t<r.t1)cuts.push(e.t);});cuts.push(Math.max(r.t1,r.t0));
+      const span=Math.max(1,r.t1-r.t0),pieces=[];
+      for(let i=0;i+1<cuts.length;i++){const a=clkA(cuts[i]),L=(cuts[i+1]-cuts[i])*1000;pieces.push({a,b:a+L,km:r.km*(cuts[i+1]-cuts[i])/span});}
+      const nr=night2Rate(r.km,c0,c1,pieces,vehType==='large'||vehType==='xl');
+      const nightFee=nr.rate>0?r10(norm*(1-nr.rate)):norm;
+      const holOk=(vehType==='kei'||vehType==='normal')&&hitsHoliday(c0,c1);
+      const holFee=holOk?nexcoTollCalc(ch,f,0.30,ck,true)+kinkoTollCalc(ck,f,0,ch<=0):norm;
+      const fee=Math.min(nightFee,holFee);nexco+=fee;
+      const td=Math.max(norm-fee,0);timeDisc+=td;
+      if(nr.rate>0&&nightFee<=holFee){nightRuns++;night2Runs++;nightDisc+=td;}else if(holOk&&holFee<norm){holRuns++;holDisc+=td;}
+      return;
+    }
     const night=applyD&&hitsNight(c0,c1);
     const hol=applyD&&!night&&(vehType==='kei'||vehType==='normal')&&hitsHoliday(c0,c1);
     const ck=Math.min(Math.max(r.kinkoKm||0,0),r.km),ch=Math.max(r.km-ck,0);
@@ -6293,7 +6353,7 @@ function calcToll(){
   });
   if(shuWant){const rs=lastShuRuns;shuOdLoad().then(d=>{if(d&&rs===lastShuRuns&&lastDistanceKm!=null)updateCost();});}   // 料金距離の表を読み込んだら計算し直す
   const flat=lastFlatYen>0?Math.round(lastFlatYen*f/10)*10:0;
-  return{toll:nexco+shu+flat,nexco,shu,flat,longDisc,timeDisc,nightDisc,holDisc,shuDisc,shuOd,kinko,discName,nightRuns,holRuns,runCount:runs.length};
+  return{toll:nexco+shu+flat,nexco,shu,flat,longDisc,timeDisc,nightDisc,holDisc,night2Runs,night2:runs.some(r=>night2Applies(clockAt(dep,r.t0))),shuDisc,shuOd,kinko,discName,nightRuns,holRuns,runCount:runs.length};
 }
 const NEXCO_RULE_ASOF='2026年12月', SHUTOKO_TABLE_VER='2026年10月改訂版';   // 高速料金の計算がどの時点の制度か（制度が変わったら計算とあわせて直す）
 function fmtDuration(sec){const m=Math.round(sec/60);return m<60?(m+'分'):(Math.floor(m/60)+'時間'+(m%60)+'分');}
@@ -6334,11 +6394,11 @@ function updateCost(){
        首都高深夜割引＝0〜4時の流入で20%OFF（2026年10月改定の距離別料金・55km以上は上限）。距離割引（長距離逓減 100km超/200km超）は併用。
      ・料金制度の時点は NEXCO_RULE_ASOF・SHUTOKO_TABLE_VER。制度が変わったらここと計算を直す。 */
   const dParts=[];
-  if(t.nightDisc>0)dParts.push('深夜割引 −¥'+t.nightDisc.toLocaleString());
+  if(t.nightDisc>0)dParts.push((t.night2Runs?'深夜割引（後日還元）':'深夜割引')+' −¥'+t.nightDisc.toLocaleString());
   if(t.holDisc>0)dParts.push('特別割引（休日） −¥'+t.holDisc.toLocaleString());
   if(t.shuDisc>0)dParts.push('首都高割引 −¥'+t.shuDisc.toLocaleString());
   if(t.longDisc>0)dParts.push('距離割引 −¥'+t.longDisc.toLocaleString());
-  const src=['NEXCO：'+NEXCO_RULE_ASOF+'時点の料金・割引制度で計算'];
+  const src=[t.night2?'NEXCO：2027年2月4日からの新しい料金・深夜割引で計算'+(t.night2Runs?'（深夜割引は後日還元・ETCマイレージ登録が必要）':''):'NEXCO：'+NEXCO_RULE_ASOF+'時点の料金・割引制度で計算'];
   if(lastShutokoKm>0.1)src.push('首都高：首都高料金表（'+SHUTOKO_TABLE_VER+'）'+((t.shuOd&&t.shuOd.length)?'・出入口の位置 © OpenStreetMap contributors':''));
   document.getElementById('tollHint').innerHTML=(dParts.length?'割引の内訳：'+dParts.join('／'):'割引なし')+'<br>'+src.join('<br>');
   const lg=document.getElementById('routeLegend');if(lg)lg.style.display='flex';
