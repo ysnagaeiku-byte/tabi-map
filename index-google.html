@@ -6266,10 +6266,11 @@ function mergeSapaRuns(runs){
    ・後日還元型：ETCマイレージサービス（事前登録が必要）またはETCコーポレートカード。料金所の表示は割引前の金額。
    ・一回料金の区間（西湘バイパス等）は料金所通過が22〜5時なら全額30%（激変緩和中の22時台通過は20%）＝本アプリでは均一料金に深夜割引を掛けていないため対象外のまま。
    ・首都高の深夜割引は別制度（変更なし）。
-   有効化：NIGHT2_ENABLED を true にする（試験は URL に ?night2=1）。 */
+   有効化：適用日の前日（2027年2月3日0時・日本時間）から自動で有効（night2On）。試験は URL に ?night2=1。前日以降も新旧は流入日時で決まる（2月3日の流入は旧制度）。 */
 const NIGHT2_FROM=new Date(2027,1,4,0,0,0), NIGHT2_TRANS_UNTIL=new Date(2032,1,4,0,0,0);   // 激変緩和の終了は仮（「5年程度」）
-const NIGHT2_ENABLED=false||/[?&]night2=1\b/.test(location.search);
-function night2Applies(entry){return NIGHT2_ENABLED&&entry>=NIGHT2_FROM;}
+const NIGHT2_SWITCH=Date.UTC(2027,1,2,15,0,0), NIGHT2_TEST=/[?&]night2=1\b/.test(location.search);   // 切替＝2027-02-03 00:00 JST
+function night2On(){return NIGHT2_TEST||Date.now()>=NIGHT2_SWITCH;}
+function night2Applies(entry){return night2On()&&entry>=NIGHT2_FROM;}
 // 1走行の新深夜割引の還元率。pieces=[{a,b,km}]（壁時計の走行片）、stays=[{a,b}]（走行中の休憩）、c0/c1=入口/出口の時刻
 function night2Rate(km,c0,c1,pieces,big){
   if(!(km>0))return {rate:0,winKm:0};
@@ -6295,7 +6296,7 @@ function night2Rate(km,c0,c1,pieces,big){
 //  深夜割引=0〜4時に走行が少しでもかかれば「その走行全額」30%OFF（毎日・全車種・近郊含む。按分しない。例:3:59入場→11:00出場も全区間3割引）
 //  休日割引=対象日にかかる走行の地方部のみ30%OFF（軽/普通のみ・近郊対象外）。深夜と重複せず深夜優先。
 //  首都高=入口通過(流入)が0〜4時の走行を20%OFF。長距離逓減・ターミナルチャージも走行単位で計上（複数回乗り降りに対応）。
-//  ※深夜割引の見直しは2027年2月4日0時（流入）から。新制度は上の night2Rate／NIGHT2_ENABLED に実装済み（有効化は NIGHT2_ENABLED=true）。
+//  ※深夜割引の見直しは2027年2月4日0時（流入）から。新制度は上の night2Rate に実装済み（2027年2月3日から night2On で自動有効）。
 function calcToll(){
   const f=VEH[vehType];
   const applyD=document.getElementById('applyDisc').checked&&lastDurationSec!=null;
@@ -6308,7 +6309,7 @@ function calcToll(){
   const rsum=runs.reduce((a,r)=>a+r.km,0);
   if(rsum>0&&nk>0&&Math.abs(rsum-nk)>0.05)runs=runs.map(r=>({t0:r.t0,t1:r.t1,km:r.km*nk/rsum,kinkoKm:(r.kinkoKm||0)*nk/rsum})); // 表示中の自動判定距離と整合
   let nexco=0,longDisc=0,timeDisc=0,nightRuns=0,holRuns=0,nightDisc=0,holDisc=0,night2Runs=0;
-  const dwl=(applyD&&NIGHT2_ENABLED)?computeDwells(dep).list:null;
+  const dwl=(applyD&&night2On())?computeDwells(dep).list:null;
   const clkA=t=>{let s=0;dwl.forEach(e=>{if(e.t<=t)s+=e.eff;});return dep.getTime()+(t+s)*1000;};   // 走行秒t→その時点の休憩を終えた後の時刻
   runs.forEach(r=>{
     const c0=clockAt(dep,r.t0),c1=clockAt(dep,Math.max(r.t1,r.t0));
