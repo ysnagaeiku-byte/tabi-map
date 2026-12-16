@@ -1839,6 +1839,7 @@
   #routeSheet.side .rs-result.show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
   #routeSheet.side .rs-result .rs-grid{display:contents;}
   #routeSheet.side .rs-result .rs-grid[style*="display: none"]{display:none !important;}
+  #routeSheet.side .rs-result #splitRow[style*="flex"]{display:contents !important;}   /* 1人あたり：JSが付ける display:flex で枠が1段下がり小さくなるのを防ぎ、他の枠と同じ大きさにそろえる */
   #routeSheet.side .rs-result .rs-note,#routeSheet.side #routeLegend{grid-column:1/-1;}
   #routeSheet.side .rs-result:not(:has(#splitRow[style*="flex"])) .rs-card:has(#rGrand){grid-column:span 2;}   /* 総予算：右端をガソリン代の枠にそろえる（割り勘の行が無いとき） */
   #routeSheet.side .rs-card{padding:6px 8px 7px;border-radius:10px;}
@@ -6312,7 +6313,7 @@ function updateCost(){
   if(timesOn){rental=timesRentalCost();document.getElementById('rGas').textContent='¥'+rental.toLocaleString();if(gl)gl.textContent='レンタカー';
     const th=document.getElementById('timesHint');if(th)th.textContent=`${TIMES_RANK_LBL[timesRank]}・${timesNight?'ナイトパック':(timesHours+'時間')}／${Math.round(lastDistanceKm||0)}km → レンタカー¥${rental.toLocaleString()}（燃料・基本保険込。車両保険¥${TIMES_INSURANCE}別）`;}
   else{if(eff>0&&price>0){liters=lastDistanceKm/eff;gas=Math.round(liters*price);}
-    if(rentOn){rental=rentFee||0;if(gl)gl.textContent='レンタカー＋ガソリン';document.getElementById('rGas').innerHTML='¥'+(rental+gas).toLocaleString()+'<div class="val-sub">レンタル¥'+rental.toLocaleString()+'＋ガソリン¥'+gas.toLocaleString()+'<br>'+liters.toFixed(1)+' L</div>';}
+    if(rentOn){rental=rentFee||0;if(gl)gl.textContent='レンタカー＋ガソリン';document.getElementById('rGas').innerHTML='¥'+(rental+gas).toLocaleString()+'<div class="val-sub">うちレンタル¥'+rental.toLocaleString()+'<br>'+liters.toFixed(1)+' L</div>';}
     else{if(gl)gl.textContent='ガソリン代';document.getElementById('rGas').innerHTML=(eff>0&&price>0)?'¥'+gas.toLocaleString()+'<div class="val-sub">'+liters.toFixed(1)+' L</div>':'–';}}
   const other=timesOn?TIMES_INSURANCE:(parseFloat(document.getElementById('otherCost').value)||0);const t=calcToll();const nk=parseFloat(document.getElementById('tollKm').value)||0;
   const vehicleTotal=(timesOn?rental:gas+(rentOn?rental:0))+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
@@ -7180,7 +7181,7 @@ document.getElementById('myLocFab').onclick=()=>{if(!navigator.geolocation){show
 let trackTapAt=0;
 document.getElementById('trackFab').onclick=()=>{
   const now=Date.now();if(now-trackTapAt<600)return;trackTapAt=now;              // 二重タップで即停止するのを防ぐ
-  if(liveWatchId==null){startLiveLoc();}                                        // 追跡開始
+  if(liveWatchId==null){if(!FEST&&!taxiOn){taxiOn=true;taxiSave();try{renderToolMenu();}catch(e){}}taxiNavHold=false;startLiveLoc();}   // 追跡開始（ドライブ版は追跡＝タクシーメーター。以前OFFにして保存された端末でも必ず出す）
   else if(!liveFollow){liveFollow=true;if(liveMarker)map.setCenter(liveMarker.getPosition());liveFabUi();showStatus('追従を再開しました',false);hideStatusLater();} // 追従再開
   else{stopLiveLoc();showStatus('リアルタイム追跡を終了しました（青ドットは残ります）',false);hideStatusLater();}                     // 停止
   try{taxiSync();}catch(e){console.warn('taxi',e);}
