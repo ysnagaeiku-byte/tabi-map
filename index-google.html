@@ -1759,7 +1759,6 @@
   /* スマホ横長：レイヤー・画像出力・割り勘のボタンは隠す（時計は出す）。ルート・費用は左の縦長パネル */
   @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
     html:not(.fest) #layerBtn,html:not(.fest) #imgBtn,html:not(.fest) #settleBtn{display:none !important;}
-    #routeSheet.side{left:calc(8px + env(safe-area-inset-left));top:calc(96px + var(--qk,0px));width:min(380px,46vw);max-height:calc(100dvh - 104px - var(--qk,0px) - env(safe-area-inset-bottom));padding:4px 12px 12px;border-radius:14px !important;}
   }
   .rs-opts,.rs-acts{display:contents;}
   @media (min-width:900px), (orientation:landscape) and (max-height:520px){
@@ -1824,7 +1823,20 @@
   #routeSheet.side .rest-reset-btn{width:auto;margin-top:6px;padding:4px 11px;border-radius:7px;font-size:11.5px;}
   #routeSheet.side .sch-row:not(.rst):not(.mid){padding:5px 0;} #routeSheet.side .sch-row.stop{font-size:13px;} #routeSheet.side .sch-row.rst{font-size:11px;}
   body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:432px;}
-  @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:calc(min(380px,46vw) + 20px);}}
+  /* 横長のスマホ：上の検索欄とタブの行を詰め、ルート・費用は左の縦長パネル（PCより細め・文字は小さめ） */
+  @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){
+    html:not(.fest) .toprow{padding:6px 12px 0;}
+    html:not(.fest) .searchbar{height:34px;}
+    html:not(.fest) #tabs{padding:5px 12px 2px;}
+    html:not(.fest) #tabs .tab{height:28px;padding:3px 11px;font-size:12px;}
+    html:not(.fest) #baseBar{top:calc(44px + var(--qk,0px) + env(safe-area-inset-top));}
+    html:not(.fest) #liveClock{top:calc(80px + var(--qk,0px) + env(safe-area-inset-top));}
+    #routeSheet.side{left:calc(8px + env(safe-area-inset-left));top:calc(82px + var(--qk,0px));width:min(360px,48vw);max-height:calc(100dvh - 88px - var(--qk,0px) - env(safe-area-inset-bottom));padding:2px 10px 10px;border-radius:14px !important;}
+    #routeSheet.side .rs-head{margin:2px 0 6px;} #routeSheet.side .rs-head b{font-size:13.5px;}
+    #routeSheet.side .rs-peek .pk-main{font-size:13px;} #routeSheet.side .rs-peek .pk-cost{font-size:14px;}
+    #routeSheet.side .pt-label{font-size:12px;}
+    body:has(#routeSheet.side.open:not(.collapsed)) #bufClear,body:has(#routeSheet.side.open:not(.collapsed)) #isoClearFab{left:calc(min(360px,48vw) + 20px);}
+  }
   #routeSheet.side #costDetails>.cd-header{cursor:pointer;user-select:none;padding-bottom:6px;}
   #routeSheet.side #costDetails>.cd-header::after{content:"";flex:none;margin-left:auto;width:7px;height:7px;border-right:1.7px solid var(--muted);border-bottom:1.7px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .15s;}
   #routeSheet.side #costDetails.fold>.cd-header{padding-bottom:9px;}
