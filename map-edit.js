@@ -26,7 +26,7 @@ const NOTES=['#ffe27a','#ffc9a3','#ffb8c9','#d9c7ff','#b5dcff','#bff0c9','#fffff
 const isCol=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const isLine=it=>it.t==='shape'&&(it.sh==='line'||it.sh==='arrow');
 
-let items=[],sel=null,on=false,ov=null,box=null,selEl=null,editing=null,pal=null,shMenu=false,expanded=true,nAdd=0;
+let items=[],sel=null,on=false,ov=null,box=null,selEl=null,editing=null,pal=null,shMenu=false,phMenu=false,phFr='w',expanded=true,nAdd=0;
 let hist=[],hp=-1;
 const els=new Map(),urls=new Map();   // 部品のid -> 要素 ／ 写真のid -> 表示用のURL
 const get=id=>items.find(x=>x.id===id)||null;
@@ -51,7 +51,7 @@ function clean(a){   // 保存分の読み込み：おかしな値を落とす
   return (Array.isArray(a)?a:[]).filter(i=>i&&i.id&&['text','note','shape','photo'].includes(i.t)&&isFinite(i.lat)&&isFinite(i.lng)&&(i.t!=='shape'||SH_NAME[i.sh])).map(i=>({
     id:String(i.id),t:i.t,sh:i.sh,img:i.img,lat:+i.lat,lng:+i.lng,z:n(i.z,12,0,23),w:n(i.w,160,4,6000),h:n(i.h,120,2,6000),r:n(i.r,0,-720,720),sm:i.sm==='map'?'map':'auto',
     fill:isCol(i.fill)?i.fill:'none',stroke:isCol(i.stroke)?i.stroke:'none',sw:n(i.sw,3,0,40),op:n(i.op,1,.1,1),col:isCol(i.col)?i.col:'#1c1c1e',fs:n(i.fs,18,6,300),b:!!i.b,al:['left','center','right'].includes(i.al)?i.al:'left',
-    text:String(i.text||'').slice(0,4000),fr:!!i.fr,vis:i.vis!==false}));
+    text:String(i.text||'').slice(0,4000),fr:i.fr===true?'w':(i.fr==='w'||i.fr==='k'?i.fr:''),vis:i.vis!==false}));
 }
 function persist(){try{localStorage.setItem(K,JSON.stringify(items));return true;}catch(e){say('端末の保存容量が足りず、編集した内容を保存できませんでした');return false;}}
 function readText(){const e=editing&&els.get(editing),it=editing&&get(editing);if(e&&it)it.text=e.firstChild.innerText.replace(/\u00a0/g,' ').replace(/\n+$/,'').slice(0,4000);}
@@ -101,7 +101,7 @@ function paint(it){   // 中身を作る・見た目を合わせる（位置と�
   else{const u=urls.get(it.img);let im=c.querySelector('img');
     if(u){if(!im){c.textContent='';im=document.createElement('img');im.alt='';im.draggable=false;c.appendChild(im);}if(im.src!==u)im.src=u;}
     else c.innerHTML='<span class="me-noimg">写真を読み込めません</span>';
-    e.classList.toggle('fr',it.fr);}
+    e.classList.toggle('fr-w',it.fr==='w');e.classList.toggle('fr-k',it.fr==='k');}
 }
 function place(it){
   const e=els.get(it.id);if(!e)return;const s=scaleOf(it),txt=it.t==='text'||it.t==='note',c=e.firstChild;
@@ -127,7 +127,7 @@ function frame(){
   Object.assign(selEl.style,{display:'block',left:p.x-W/2+'px',top:p.y-H/2+'px',width:W+'px',height:H+'px',transform:`rotate(${it.r}deg)`,zIndex:items.length+5});
   selEl.classList.toggle('ln',isLine(it));
 }
-function select(id){if(editing&&editing!==id)endText();if(sel!==id){pal=null;shMenu=false;}sel=id;frame();panel();}
+function select(id){if(editing&&editing!==id)endText();if(sel!==id){pal=null;shMenu=false;phMenu=false;}sel=id;frame();panel();}
 let tapT=0,tapId=null;
 function drag(el,e,move,done){   // 指・マウスを離すまで追う
   const x0=e.clientX,y0=e.clientY,pid=e.pointerId;let moved=false;try{el.setPointerCapture(pid);}catch(_){}
@@ -193,14 +193,14 @@ function centerPx(){   // 置く場所：パネルの下に見えている地図
 }
 function add(o){
   if(!proj()){say('地図の準備ができていません');return null;}endText();
-  const it=Object.assign({id:uid(),z:Math.round((map.getZoom()||12)*100)/100,r:0,sm:'auto',fill:'none',stroke:'none',sw:3,op:1,col:'#1c1c1e',fs:18,b:false,al:'left',text:'',fr:false,vis:true},o);
-  const p=centerPx();setPx(it,p.x,p.y);items.push(it);paint(it);place(it);pal=null;shMenu=false;sel=it.id;frame();return it;
+  const it=Object.assign({id:uid(),z:Math.round((map.getZoom()||12)*100)/100,r:0,sm:'auto',fill:'none',stroke:'none',sw:3,op:1,col:'#1c1c1e',fs:18,b:false,al:'left',text:'',fr:'',vis:true},o);
+  const p=centerPx();setPx(it,p.x,p.y);items.push(it);paint(it);place(it);pal=null;shMenu=false;phMenu=false;sel=it.id;frame();return it;
 }
 function addText(){const it=add({t:'text',w:200,h:30,fs:24,b:true,al:'center',col:mapIsDark()?'#ffffff':'#1c1c1e',text:'テキスト'});if(it)startText(it.id,true);}
 function addNote(){const it=add({t:'note',w:150,h:150,fs:16,fill:NOTES[0]});if(it)startText(it.id,true);}
 function addShape(sh){const ln=sh==='line'||sh==='arrow',sq=sh==='ellipse'||sh==='star';
   const it=add({t:'shape',sh,sm:'map',w:ln?160:sq?130:170,h:ln?24:sq?130:115,stroke:ln?'#ff3b30':'#007aff',sw:ln?5:3,fill:ln?'none':'#007aff',op:ln?1:.45});if(it)commit();}
-function pickPhoto(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';document.body.appendChild(i);   // iPhone で選択後に消えないよう、使い終わるまで置いておく
+function pickPhoto(fr){phFr=fr;const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';document.body.appendChild(i);   // iPhone で選択後に消えないよう、使い終わるまで置いておく
   i.onchange=()=>{const f=[...i.files];i.remove();addPhotos(f);};i.click();}
 async function shrink(file){
   const u=URL.createObjectURL(file);
@@ -214,7 +214,7 @@ async function shrink(file){
 async function addPhotos(files){
   if(!files.length)return;const over=files.length>PHOTO_MAX;files=files.slice(0,PHOTO_MAX);showStatus('写真を読み込んでいます…',true);let ok=0,bad=0,full=false;
   for(const f of files){try{const p=await shrink(f),id=uid();try{await imgPut(id,p.blob);}catch(e){full=true;throw e;}
-      urls.set(id,URL.createObjectURL(p.blob));const k=Math.min(220/p.w,220/p.h);if(!add({t:'photo',img:id,w:p.w*k,h:p.h*k,fr:true}))throw new Error('map');ok++;}catch(e){bad++;}}
+      urls.set(id,URL.createObjectURL(p.blob));const k=Math.min(220/p.w,220/p.h);if(!add({t:'photo',img:id,w:p.w*k,h:p.h*k,fr:phFr}))throw new Error('map');ok++;}catch(e){bad++;}}
   if(ok)commit();
   say(full?'端末の空き容量が足りず、写真を保存できませんでした':bad?bad+'枚は読み込めませんでした（対応していない形式の可能性があります）':over?'一度に追加できるのは'+PHOTO_MAX+'枚までです（'+ok+'枚を追加しました）':'写真を'+ok+'枚追加しました');
 }
@@ -229,23 +229,24 @@ function resizeMode(){mod(it=>{const s=scaleOf(it),z=Math.round((map.getZoom()||
 /* ---------- パネル ---------- */
 function panel(){
   const p=$('editPanel');if(!p||!on)return;const it=sel&&get(sel);
-  const tool=(k,l)=>`<button type="button" class="me-tool${k==='shape'&&shMenu?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
+  const tool=(k,l)=>`<button type="button" class="me-tool${(k==='shape'&&shMenu)||(k==='photo'&&phMenu)?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
   let h=`<div class="me-row me-tools">${tool('text','テキスト')}${tool('note','付箋')}${tool('shape','図形')}${tool('photo','写真')}<span class="me-sp"></span><button type="button" class="me-ib" data-a="undo" aria-label="元に戻す" title="元に戻す"${hp<=0?' disabled':''}>${IC.undo}</button><button type="button" class="me-ib" data-a="redo" aria-label="やり直す" title="やり直す"${hp>=hist.length-1?' disabled':''}>${IC.redo}</button></div>`;
   if(shMenu)h+='<div class="me-row me-shapes">'+SHAPES.map(([k,l])=>{const ln=k==='line'||k==='arrow';return `<button type="button" class="me-shp" data-sh="${k}" title="${l}" aria-label="${l}"><span>${shapeSvg({sh:k,w:24,h:k==='rect'||k==='round'?18:24,stroke:'#8e8e93',sw:ln?2.4:2,fill:'none'})}</span></button>`;}).join('')+'</div>';
+  if(phMenu)h+='<div class="me-row me-phm"><span class="me-lab">写真の枠</span>'+[['w','白い枠'],['k','黒い枠'],['','枠なし']].map(([k,l])=>`<button type="button" class="me-tb me-frb" data-ph="${k}"><i class="fr-${k||'n'}"></i>${l}</button>`).join('')+'</div>';
   if(it){
     const txt=it.t==='text'||it.t==='note',ln=isLine(it),sw=(k,l,c)=>`<button type="button" class="me-sw${pal===k?' on':''}" data-p="${k}"><i style="${c==='none'?'':'background:'+c}" class="${c==='none'?'no':''}"></i>${l}</button>`;
     const num=(k,l,v)=>`<span class="me-num"><button type="button" data-n="${k}" data-d="-1" aria-label="${l}を小さく">−</button><b title="${l}">${l} ${v}</b><button type="button" data-n="${k}" data-d="1" aria-label="${l}を大きく">＋</button></span>`;
     let r='';
     if(txt)r+=`<button type="button" class="me-tb" data-a="edit">${editing===it.id?'入力を終える':IC.pen+'文字を編集'}</button>`+num('fs','文字',Math.round(it.fs))+`<button type="button" class="me-ib me-b${it.b?' on':''}" data-a="bold" aria-label="太字" title="太字">B</button><button type="button" class="me-ib" data-a="align" aria-label="文字の揃え" title="文字の揃え">${IC[it.al]}</button>`+sw('col','文字',it.col)+sw('fill',it.t==='note'?'紙':'背景',it.fill);
     if(it.t==='shape')r+=(ln?'':sw('fill','塗り',it.fill))+sw('stroke','線',it.stroke)+num('sw','太さ',Math.round(it.sw*10)/10);
-    if(it.t==='photo')r+=`<button type="button" class="me-tb${it.fr?' on':''}" data-a="fr">白いふち</button>`;
+    if(it.t==='photo')r+='<span class="me-segp"><b>枠</b>'+[['','なし'],['w','白'],['k','黒']].map(([k,l])=>`<button type="button" class="${it.fr===k?'on':''}" data-fr="${k}">${l}</button>`).join('')+'</span>';
     if(editing!==it.id)r+=`<label class="me-op">透明度<input type="range" min="0" max="90" step="5" value="${Math.round((1-it.op)*100)}" id="meOp" aria-label="透明度"></label>`;
     r+=`<button type="button" class="me-tb${it.sm==='map'?' on':''}" data-a="sm" title="オン：地図を拡大・縮小すると同じ割合で伸び縮みする／オフ：読みやすい大きさを保つ">地図に合わせて拡大</button>`;
     r+=`<button type="button" class="me-ib" data-a="front" aria-label="いちばん前へ" title="いちばん前へ">${IC.front}</button><button type="button" class="me-ib" data-a="back" aria-label="いちばん後ろへ" title="いちばん後ろへ">${IC.back}</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="複製" title="複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="削除" title="削除">${IC.del}</button></span>`;
     h+='<div class="me-row me-props">'+r+'</div>';
     if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
-  }else if(!shMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。'}</div>`;
+  }else if(!shMenu&&!phMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。'}</div>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
   const op=$('meOp');if(op){op.oninput=()=>mod(i=>{i.op=Math.round((1-op.value/100)*100)/100;});op.onchange=()=>commit();}
   const mc=$('meCol');if(mc){mc.oninput=()=>mod(i=>{i[pal]=mc.value;});mc.onchange=()=>commit();}
@@ -253,12 +254,14 @@ function panel(){
 function onPanel(e){
   const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
   if(d.sh){addShape(d.sh);return;}
+  if('ph' in d){phMenu=false;panel();pickPhoto(d.ph);return;}   // 枠を選んだら写真の選択へ
+  if('fr' in d){mod(i=>{i.fr=d.fr;});commit();return;}
   if(d.p){pal=pal===d.p?null:d.p;panel();return;}
   if(d.c){mod(i=>{i[pal]=d.c;if(i.t==='shape'&&i.fill==='none'&&i.stroke==='none')i.stroke='#007aff';});commit();panel();return;}
   if(d.n){mod(i=>{const v=i[d.n],st=d.n==='sw'?1:v>=40?4:2;i[d.n]=d.n==='sw'?clamp(Math.round(v+st*d.d),1,40):clamp(Math.round(v+st*d.d),8,200);});commit();panel();return;}
-  const A={text:addText,note:addNote,shape(){endText();shMenu=!shMenu;if(shMenu){sel=null;frame();}panel();},photo(){endText();pickPhoto();},undo:()=>step(-1),redo:()=>step(1),
+  const A={text:addText,note:addNote,shape(){endText();phMenu=false;shMenu=!shMenu;if(shMenu){sel=null;frame();}panel();},photo(){endText();shMenu=false;phMenu=!phMenu;if(phMenu){sel=null;frame();}panel();},undo:()=>step(-1),redo:()=>step(1),
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
-    fr(){mod(i=>{i.fr=!i.fr;});commit();},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
+    sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
   if(A[d.a])A[d.a]();
 }
 function onKey(e){
@@ -319,6 +322,9 @@ const css=document.createElement('style');css.textContent=`
 #editPanel .me-c{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(127,127,127,.5);position:relative;}#editPanel .me-c.on{outline:2.5px solid var(--c-edit);outline-offset:1.5px;}
 .me-pal{padding:3px 3px 3px;}.me-cus{background:conic-gradient(#ff3b30,#ffcc00,#34c759,#30b0c7,#007aff,#af52de,#ff3b30);overflow:hidden;cursor:pointer;}.me-cus input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 #editPanel .me-shp{width:42px;height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;background:var(--fill);}.me-shp span{width:24px;height:24px;display:flex;align-items:center;}#editPanel .me-shp svg{width:24px;height:auto;stroke:none;stroke-linecap:butt;overflow:visible;}
+.me-lab{font-size:12px;font-weight:700;color:var(--muted);padding:0 4px;}
+#editPanel .me-frb i{width:16px;height:12px;box-sizing:border-box;background:linear-gradient(135deg,#6ec3ff,#2e7d4f);}.me-frb i.fr-w{border:2.5px solid #fff;box-shadow:0 0 0 .5px rgba(0,0,0,.35);}.me-frb i.fr-k{border:2.5px solid #1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.35);}
+.me-segp{display:flex;align-items:center;height:32px;border-radius:10px;background:var(--fill);padding:0 2px 0 10px;font-size:12.5px;gap:1px;}.me-segp b{font-weight:600;margin-right:5px;}#editPanel .me-segp button{height:26px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;}#editPanel .me-segp button.on{background:var(--c-edit);color:#fff;}
 .me-hint{font-size:12px;line-height:1.5;color:var(--muted);padding:6px 4px 1px;}
 .me-layer{position:absolute;left:0;top:0;width:0;height:0;}
 .me-it{position:absolute;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transform-origin:50% 50%;}
@@ -327,7 +333,7 @@ const css=document.createElement('style');css.textContent=`
 .me-tx{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.35em;outline:none;}.me-it.ed .me-tx{user-select:text;-webkit-user-select:text;touch-action:auto;}
 .me-note{box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.2);}
 .me-in{width:100%;height:100%;}.me-in svg{display:block;width:100%;height:100%;overflow:visible;}
-.me-photo{box-shadow:0 2px 10px rgba(0,0,0,.3);background:rgba(142,142,147,.35);border-radius:4px;overflow:hidden;}.me-photo.fr{border:5px solid #fff;}.me-photo img{display:block;width:100%;height:100%;max-width:none;}
+.me-photo{box-shadow:0 2px 10px rgba(0,0,0,.3);background:rgba(142,142,147,.35);overflow:hidden;}.me-photo.fr-w{border:5px solid #fff;}.me-photo.fr-k{border:5px solid #1c1c1e;}.me-photo img{display:block;width:100%;height:100%;max-width:none;}
 .me-noimg{display:flex;height:100%;align-items:center;justify-content:center;font-size:11px;color:#fff;text-align:center;}
 .me-sel{position:absolute;display:none;box-sizing:border-box;pointer-events:none;outline:1.5px solid #0a84ff;outline-offset:1px;transform-origin:50% 50%;}.me-sel.ln{outline:none;}
 .me-h{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:auto;touch-action:none;}
@@ -342,7 +348,8 @@ const css=document.createElement('style');css.textContent=`
 #editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:50px;}}
 `;document.head.appendChild(css);
 
-window.mapEdit={open,close,layerHtml,layerBind,pack,load,count:()=>items.length};
+window.mapEdit={open,close,layerHtml,layerBind,pack,load,count:()=>items.length,
+  exportList:()=>items.filter(i=>i.vis&&els.get(i.id)).map(i=>({name:nameOf(i),hide:()=>{const e=els.get(i.id);if(!e)return()=>{};const d=e.style.display;e.style.display='none';return()=>{e.style.display=d;};}}))};   // 画像出力で、写すものを個別に選ぶ
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){
     const p=$('editPanel');p.addEventListener('click',onPanel);p.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});   // ボタンを押しても文字の入力を続けられるように
