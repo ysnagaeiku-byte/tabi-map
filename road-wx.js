@@ -1,0 +1,149 @@
+/* ===== 走行注意（凍結・積雪の目安）：ドライブ版のルート・費用タブ =====
+   ルートの線に沿っておよそ10kmごとに地点を取り、その地点を通る予定の時刻の天気予報（Open-Meteo：気温・降水量・降雪量・積雪の深さ）から
+   「降雪・積雪」「路面凍結に注意」「凍結の恐れ」を判定して、地図の線の上（区間を太い帯で縁取り＋印）と行程・一覧に出す。
+   判定は気温と降水からの目安で、実際の路面の状態（橋の上・トンネル出口・日陰など）までは分からない。画面にもそう書く。
+   予報はルートが変わったとき・1時間たったときだけ取り直す。出発時刻や滞在を変えたときは、取ってある予報で判定し直すだけ。 */
+(function(){
+  'use strict';
+  const KEY='tabi_roadwx', STEP_KM=10, MAX_PTS=90, TTL=60*60*1000;
+  let on=(function(){try{return localStorage.getItem(KEY)!=='0';}catch(e){return true;}})();
+  let shapes=[], cache=null, busy=false, timer=null, lastSig='', sections=[], status='';   // status: ''|'loading'|'error'|'range'
+
+  const C={snow:{c:'#9b87f5',fg:'#5b45b5',lab:'降雪・積雪'},ice:{c:'#3fc1e0',fg:'#167a93',lab:'路面凍結に注意'},cold:{c:'#7fb2e6',fg:'#2f5f93',lab:'凍結の恐れ'}};
+  const ICON={snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/>',
+              ice:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+              cold:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.2v.1"/>'};
+  function icon(kind){const k=C[kind];
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 26 26"><circle cx="13" cy="13" r="11.5" fill="${k.c}" stroke="#fff" stroke-width="2"/><g transform="translate(3.4 3.4) scale(.8)" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICON[kind]}</g></svg>`;
+    return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(svg),scaledSize:new google.maps.Size(24,24),anchor:new google.maps.Point(12,12)};}
+
+  function km(a,b){const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r,x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+  const z2=n=>String(n).padStart(2,'0');
+  const hm=d=>z2(d.getHours())+':'+z2(d.getMinutes());
+  const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+  // ルートの各頂点に「出発からの走行秒」を付ける（区切りの頂点＝タイムラインの点で合わせ、間は距離で按分）
+  function pathWithTime(){
+    const P=(typeof lastFullPath!=='undefined'&&lastFullPath)||[],TL=(typeof lastRouteTimeline!=='undefined'&&lastRouteTimeline)||[];
+    if(P.length<2)return null;
+    const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+km(P[i-1],P[i]));
+    const tt=new Array(P.length).fill(null);tt[0]=0;let j=0;
+    for(let i=1;i<P.length&&j<TL.length;i++){if(Math.abs(P[i].lat-TL[j].lat)<2e-5&&Math.abs(P[i].lng-TL[j].lng)<2e-5){tt[i]=TL[j].t;j++;}}
+    const total=(typeof lastDurationSec!=='undefined'&&lastDurationSec)||(TL.length?TL[TL.length-1].t:0);
+    if(j<TL.length*0.6||!total){const D=cum[cum.length-1]||1;return P.map((p,i)=>({lat:p.lat,lng:p.lng,d:cum[i],t:total*cum[i]/D}));}   // 合わせられないときは距離に比例
+    if(tt[P.length-1]==null)tt[P.length-1]=TL[TL.length-1].t;
+    let a=0;for(let i=1;i<P.length;i++){if(tt[i]==null)continue;for(let k=a+1;k<i;k++){const f=(cum[i]-cum[a])>0?(cum[k]-cum[a])/(cum[i]-cum[a]):0;tt[k]=tt[a]+(tt[i]-tt[a])*f;}a=i;}
+    return P.map((p,i)=>({lat:p.lat,lng:p.lng,d:cum[i],t:tt[i]}));
+  }
+  function samples(pt){
+    const D=pt[pt.length-1].d,step=Math.max(STEP_KM,D/MAX_PTS),out=[];let next=0;
+    for(let i=0;i<pt.length;i++){if(pt[i].d>=next){out.push(i);next=pt[i].d+step;}}
+    if(out[out.length-1]!==pt.length-1)out.push(pt.length-1);
+    return out;
+  }
+  async function fetchWx(locs,days){
+    const la=locs.map(p=>p.lat.toFixed(3)).join(','),ln=locs.map(p=>p.lng.toFixed(3)).join(',');
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+ln+'&hourly=temperature_2m,precipitation,snowfall,snow_depth,weather_code&timezone=Asia%2FTokyo&past_days=1&forecast_days='+days;
+    const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();return Array.isArray(j)?j:[j];
+  }
+  // 1地点・1時刻の判定（気温℃・6時間の降水mm・3時間の降雪cm・積雪cm）
+  function judge(h,clock){
+    const H=h.hourly,key=clock.getFullYear()+'-'+z2(clock.getMonth()+1)+'-'+z2(clock.getDate())+'T'+z2(clock.getHours())+':00';
+    const i=H.time.indexOf(key);if(i<0)return null;
+    const sum=(arr,a,b)=>{let s=0;for(let k=Math.max(0,a);k<=b&&k<arr.length;k++)s+=(+arr[k]||0);return s;};
+    const T=H.temperature_2m[i],P6=sum(H.precipitation,i-5,i),S3=sum(H.snowfall,i-2,i+1),SD=Math.round((+H.snow_depth[i]||0)*100);
+    if(T==null)return null;
+    const hr=clock.getHours(),night=(hr<8||hr>=19);
+    const v={T,P6,S3,SD,kind:null,why:[]};
+    if(S3>=0.5){v.kind='snow';v.why.push('雪が降る予報（3時間で約'+S3.toFixed(1)+'cm）');}
+    if(SD>=3){v.kind='snow';v.why.push('積雪 約'+SD+'cm');}
+    if(T<=1&&(P6>=0.3||SD>0)){if(!v.kind)v.kind='ice';v.why.push('気温'+T.toFixed(1)+'℃で、'+(SD>0?'雪が残る':'直前に雨や雪'));}
+    else if(T<=-2||(T<=0&&night)||(T<=3&&night&&P6>=0.3)){if(!v.kind)v.kind='cold';v.why.push('気温'+T.toFixed(1)+'℃'+(night?'（夜間・早朝）':''));}
+    return v;
+  }
+  function clear(){shapes.forEach(s=>{try{s.setMap(null);}catch(e){}});shapes=[];}
+  function draw(pt){
+    clear();if(!on||typeof map==='undefined'||!map)return;
+    sections.forEach(s=>{
+      const path=pt.slice(s.i0,s.i1+1).map(p=>({lat:p.lat,lng:p.lng}));if(path.length<2)return;
+      shapes.push(new google.maps.Polyline({path,strokeColor:C[s.kind].c,strokeOpacity:.42,strokeWeight:15,map,zIndex:2,clickable:false}));
+      const mid=pt[Math.round((s.i0+s.i1)/2)];
+      const m=new google.maps.Marker({position:{lat:mid.lat,lng:mid.lng},map,icon:icon(s.kind),title:C[s.kind].lab+'（目安）',zIndex:40});
+      m.addListener('click',()=>{try{openInfo(m,popup(s));}catch(e){}});shapes.push(m);s._m=m;
+    });
+  }
+  function popup(s){
+    const k=C[s.kind];
+    return `<div class="popup"><h3 style="color:${k.fg}">${k.lab}（目安）</h3><div class="meta">通過予定 ${hm(s.c0)}〜${hm(s.c1)}・約${Math.max(1,Math.round(s.d1-s.d0))}km（出発から${Math.round(s.d0)}km）</div>`
+      +`<div class="meta" style="margin-top:4px;">気温 ${s.tMin.toFixed(1)}〜${s.tMax.toFixed(1)}℃`+(s.sd>0?`・積雪 約${s.sd}cm`:'')+(s.sf>0.4?`・降雪 約${s.sf.toFixed(1)}cm/3時間`:'')+(s.p6>=0.3?`・降水 ${s.p6.toFixed(1)}mm/6時間`:'')+`</div>`
+      +`<div class="meta" style="margin-top:4px;">${esc(s.why)}</div>`
+      +`<div class="meta" style="margin-top:6px;font-size:10.5px;">気温と降水の予報から判定した目安です。橋の上・トンネルの出口・日陰は特に凍りやすいので、道路情報もあわせて確認してください。予報: Open-Meteo.com（CC BY 4.0）</div></div>`;
+  }
+  function evaluate(){
+    const pt=cache&&cache.pt;sections=[];if(!pt)return;
+    const dep=getEffDep(),res=cache.idx.map((pi,n)=>{const p=pt[pi],c=clockAt(dep,p.t),h=cache.wx[n];return {pi,c,v:h?judge(h,c):null};});
+    if(res.some(r=>!r.v)&&res.every(r=>!r.v)){status='range';return;}
+    status='';
+    for(let n=0;n<res.length;n++){
+      const r=res[n];if(!r.v||!r.v.kind)continue;
+      const prev=n>0?res[n-1].pi:r.pi,next=n<res.length-1?res[n+1].pi:r.pi;
+      const i0=Math.round((prev+r.pi)/2),i1=Math.round((r.pi+next)/2);
+      const last=sections[sections.length-1];
+      const rank={snow:3,ice:2,cold:1};
+      if(last&&last.n1===n-1&&(last.kind===r.v.kind||Math.abs(rank[last.kind]-rank[r.v.kind])===1&&last.kind!=='snow'&&r.v.kind!=='snow')){
+        if(rank[r.v.kind]>rank[last.kind]){last.kind=r.v.kind;last.why=r.v.why.join('・');}
+        last.i1=i1;last.n1=n;last.d1=pt[i1].d;last.t1=pt[i1].t;last.c1=clockAt(dep,pt[i1].t);
+        last.tMin=Math.min(last.tMin,r.v.T);last.tMax=Math.max(last.tMax,r.v.T);last.sd=Math.max(last.sd,r.v.SD);last.sf=Math.max(last.sf,r.v.S3);last.p6=Math.max(last.p6,r.v.P6);
+      }else sections.push({kind:r.v.kind,why:r.v.why.join('・'),i0,i1,n0:n,n1:n,d0:pt[i0].d,d1:pt[i1].d,t0:pt[i0].t,t1:pt[i1].t,c0:clockAt(dep,pt[i0].t),c1:clockAt(dep,pt[i1].t),tMin:r.v.T,tMax:r.v.T,sd:r.v.SD,sf:r.v.S3,p6:r.v.P6});
+    }
+  }
+  function render(){
+    const sec=document.getElementById('rwxSec'),box=document.getElementById('rwxBox');if(!sec||!box)return;
+    const has=(typeof lastDistanceKm!=='undefined'&&lastDistanceKm!=null&&points.length>=2);
+    sec.style.display=has?'block':'none';if(!has)return;
+    let h=`<div class="rwx-head"><span class="rs-label" style="margin:0;">走行注意（凍結・積雪の目安）</span><label class="rwx-sw"><input type="checkbox" id="rwxOn"${on?' checked':''}><span></span></label></div>`;
+    if(on){
+      if(status==='loading')h+='<div class="rwx-note">ルート沿いの天気予報を取得中…</div>';
+      else if(status==='error')h+='<div class="rwx-note">天気予報を取得できませんでした（通信を確認してください）</div>';
+      else if(status==='range')h+='<div class="rwx-note">出発日時が予報の範囲（約2週間先まで）を外れているため判定できません</div>';
+      else if(!sections.length)h+='<div class="rwx-note">ルート沿いに凍結・積雪の心配がある区間は見当たりません（予報からの目安）</div>';
+      else{
+        h+=sections.map((s,i)=>`<button type="button" class="rwx-item" data-i="${i}"><span class="rwx-ic ${s.kind}"></span><span class="rwx-t">${hm(s.c0)}〜${hm(s.c1)}</span><span class="rwx-l"><b style="color:${C[s.kind].fg}">${C[s.kind].lab}</b><small>${Math.round(s.d0)}〜${Math.round(s.d1)}km・${s.tMin.toFixed(0)}〜${s.tMax.toFixed(0)}℃${s.sd>0?'・積雪'+s.sd+'cm':''}</small></span></button>`).join('');
+        h+='<div class="rwx-note">気温と降水の予報からの目安です。橋の上・トンネル出口・日陰は特に注意。予報: Open-Meteo.com</div>';
+      }
+    }
+    box.innerHTML=h;
+    const cb=document.getElementById('rwxOn');if(cb)cb.onchange=()=>setOn(cb.checked);
+    box.querySelectorAll('.rwx-item').forEach(b=>b.onclick=()=>{const s=sections[+b.dataset.i];if(!s||!cache)return;const pt=cache.pt,bd=new google.maps.LatLngBounds();for(let k=s.i0;k<=s.i1;k++)bd.extend(pt[k]);map.fitBounds(bd,(typeof routeFitPad==='function')?routeFitPad():60);
+      if(s._m)try{openInfo(s._m,popup(s));}catch(e){}});
+  }
+  function sigOf(){return sections.map(s=>s.kind+s.i0+'-'+s.i1).join('|')+status;}
+  function after(){
+    draw(cache&&cache.pt);render();
+    const sg=sigOf();if(sg!==lastSig){lastSig=sg;try{renderItinerary();}catch(e){}}
+  }
+  async function update(){
+    if(!on||typeof FEST!=='undefined'&&(FEST||RAIL)){clear();sections=[];render();return;}
+    if(typeof lastDistanceKm==='undefined'||lastDistanceKm==null||points.length<2){clear();sections=[];cache=null;render();return;}
+    const pt=pathWithTime();if(!pt){clear();return;}
+    const rid=pt.length+':'+pt[0].lat.toFixed(4)+','+pt[0].lng.toFixed(4)+':'+pt[pt.length-1].lat.toFixed(4)+':'+Math.round(pt[pt.length-1].d*10);
+    const dep=getEffDep(),endC=clockAt(dep,pt[pt.length-1].t),now=Date.now();
+    const days=Math.ceil((endC.getTime()-now)/86400000)+2;
+    if(days>16){cache={rid,pt,idx:[],wx:[],at:now,days};sections=[];status='range';after();return;}
+    const fresh=cache&&cache.rid===rid&&now-cache.at<TTL&&cache.days>=days;
+    if(fresh){evaluate();after();return;}
+    if(busy)return;busy=true;status='loading';render();
+    try{
+      const idx=samples(pt),wx=[];
+      for(let a=0;a<idx.length;a+=45){wx.push(...await fetchWx(idx.slice(a,a+45).map(i=>pt[i]),Math.max(2,Math.min(16,days))));}
+      cache={rid,pt,idx,wx,at:Date.now(),days:Math.max(2,Math.min(16,days))};status='';evaluate();
+    }catch(e){status='error';sections=[];}
+    busy=false;after();
+  }
+  function schedule(){clearTimeout(timer);timer=setTimeout(update,700);}
+  function setOn(v){on=!!v;try{localStorage.setItem(KEY,on?'1':'0');}catch(e){}if(!on){clear();sections=[];}lastSig='';update();}
+  // 行程の行に付ける印（走行秒 t がどの注意区間に入るか）
+  function tagAt(t){if(!on)return '';for(const s of sections){if(t>=s.t0-1&&t<=s.t1+1)return `<span class="rwx-tag ${s.kind}">${s.kind==='snow'?'雪':s.kind==='ice'?'凍結注意':'凍結の恐れ'}</span>`;}return '';}
+  window.roadWx={schedule,update,clear:()=>{clear();sections=[];cache=null;render();},tagAt,setOn,get sections(){return sections;}};
+})();

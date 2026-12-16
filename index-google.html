@@ -1769,6 +1769,20 @@
   .naf-ph{position:absolute;top:50%;transform:translateY(-50%);right:8px;pointer-events:none;color:var(--tert,var(--muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .naf-w>input:not(:placeholder-shown)+.naf-ph,.naf-w>input:focus+.naf-ph.naf-hide{display:none;}
 
+  /* 走行注意（凍結・積雪の目安） */
+  .rwx-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+  .rwx-sw{position:relative;flex:none;width:38px;height:22px;cursor:pointer;} .rwx-sw input{position:absolute;opacity:0;width:0;height:0;}
+  .rwx-sw span{position:absolute;inset:0;border-radius:99px;background:var(--fill,#d8d8de);transition:background .15s;} .rwx-sw span::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s;}
+  .rwx-sw input:checked+span{background:#4cb876;} .rwx-sw input:checked+span::after{transform:translateX(16px);}
+  .rwx-note{font-size:11px;color:var(--muted);line-height:1.55;margin-top:4px;}
+  .rwx-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:6px 2px;border:none;border-top:1px solid var(--line);background:none;color:var(--fg);cursor:pointer;}
+  .rwx-ic{flex:none;width:11px;height:11px;border-radius:50%;} .rwx-ic.snow{background:#9b87f5;} .rwx-ic.ice{background:#3fc1e0;} .rwx-ic.cold{background:#7fb2e6;}
+  .rwx-t{flex:none;font-weight:700;font-size:12.5px;font-variant-numeric:tabular-nums;}
+  .rwx-l{flex:1;min-width:0;display:flex;flex-direction:column;} .rwx-l b{font-size:12.5px;} .rwx-l small{font-size:10.5px;color:var(--muted);}
+  .rwx-tag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font-size:9.5px;font-weight:800;line-height:16px;vertical-align:middle;white-space:nowrap;}
+  .rwx-tag.snow{background:#ece7fd;color:#5b45b5;} .rwx-tag.ice{background:#dcf4fa;color:#167a93;} .rwx-tag.cold{background:#e3eefa;color:#2f5f93;}
+  :root[data-theme="dark"] .rwx-tag.snow{background:rgba(155,135,245,.25);color:#cfc4fb;} :root[data-theme="dark"] .rwx-tag.ice{background:rgba(63,193,224,.22);color:#a6e6f4;} :root[data-theme="dark"] .rwx-tag.cold{background:rgba(127,178,230,.22);color:#c0d8f2;}
+
   /* 無料版（OpenStreetMap）の地図：出典の表示と、使えない機能の薄灰色 */
   .osm-attr{margin:0 6px 4px 0;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font-size:10.5px;line-height:1.5;}
   .osm-attr a{color:#245fbf;text-decoration:none;}
@@ -1911,6 +1925,7 @@
   <div class="tm-head"><b>機能</b><button id="toolMenuClose" title="閉じる">✕</button></div>
   <div class="tm-sec">地図に重ねる</div>
   <button class="tm-item" id="tmRain"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><path d="M7 15a5 5 0 0 1-.6-9.97A6 6 0 0 1 18 7.5 4 4 0 0 1 17.5 15H7z"/><path d="M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3"/></svg></span><span class="tm-lab">雨雲レーダー<small>気象庁ナウキャスト</small></span><span class="tm-sw"></span></button>
+  <button class="tm-item" id="tmSnow"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></svg></span><span class="tm-lab">積雪<small>気象庁 積雪の深さ・アメダス</small></span><span class="tm-sw"></span></button>
   <button class="tm-item" id="tmLP"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><path d="M12 3l2.1 4.6L19 8.3l-3.5 3.4.9 4.9L12 14.3 7.6 16.6l.9-4.9L5 8.3l4.9-.7z"/></svg></span><span class="tm-lab">光害マップ<small>夜空の明るさ・星空の目安</small></span><span class="tm-sw"></span></button>
   <div class="tm-sec">道路交通</div>
   <button class="tm-item" id="tmTraffic"><span class="tm-ic"><svg class="svgi" viewBox="0 0 24 24"><path d="M5 20l2.5-16M19 20l-2.5-16M12 5v2.4M12 10.8v2.4M12 16.6v2.4"/></svg></span><span class="tm-lab">リアルタイム渋滞<small>Google交通情報（緑/橙/赤）</small></span><span class="tm-sw"></span></button>
@@ -2079,6 +2094,7 @@
   <div class="rs-section"><div class="rs-label">車両費用・割り勘</div><div class="rs-inputs"><label>車両保険・その他 (円)<input id="otherCost" type="number" inputmode="decimal" placeholder="例: 1日保険 800"></label><label>人数（割り勘）<input id="splitN" type="number" inputmode="numeric" min="1" value="1"></label></div></div>
     </div>
   </div>
+  <div class="rs-section" id="rwxSec" style="display:none;"><div id="rwxBox"></div></div>
   <div class="rs-section" id="restSec" style="display:none;"><div id="restBox"></div></div>
   <div class="rs-section" id="itinSec" style="display:none;"><div id="itinerary"></div></div>
   </div>
@@ -2815,7 +2831,7 @@ nafScan();new MutationObserver(()=>{if(nafScan._q)return;nafScan._q=requestAnima
 addEventListener('resize',()=>document.querySelectorAll('.naf-w>input').forEach(nafFit));
 let points=[], lastDistanceKm=null, lastDurationSec=null, lastEngine='', lastNexcoKm=0, lastShutokoKm=0, lastLegs=[];
 let lastTrafficSec=null, lastLegsTrafficSec=null, lastGBaseSec=null, lastLegSteps=[], lastFlatYen=0, lastFlatNames=[], lastRouteTimeline=[];
-let isoMinutes=FEST?[30,60]:[30,60,120], isoProfile='driving', isoCenter=null, restMin=120, rainLayer=null, rainOn=false, restReqId=0;
+let isoMinutes=FEST?[30,60]:[30,60,120], isoProfile='driving', isoCenter=null, restMin=120, rainLayer=null, rainOn=false, restReqId=0, snowLayer=null, snowOn=false, snowMarkers=[], snowTimer=null, snowAt='';
 let lpLayer=null, lpOn=false; // 光害マップ
 let trafficLayer=null, trafficOn=false; // リアルタイム渋滞（Google TrafficLayer）
 // 防災（津波・地震）状態
@@ -3697,7 +3713,7 @@ function massSync(arr,okFn,cell){if(!map||!arr.length)return;const b=map.getBoun
     if(on)on=p.lat>=la0&&p.lat<=la1&&p.lng>=ln0&&p.lng<=ln1;
     if(on&&occ){const q=llPx(p.lat,p.lng,z),k=Math.floor(q[0]/cell)+':'+Math.floor(q[1]/cell);if(occ.has(k))on=false;else occ.add(k);}
     if(m.__on!==on){m.__on=on;m.setMap(on?map:null);}}}
-function massSyncAll(){try{if(onsenLayerOn)applyOnsenLod();if(skiLayerOn)skiSync();}catch(e){}}
+function massSyncAll(){try{if(onsenLayerOn)applyOnsenLod();if(skiLayerOn)skiSync();if(snowOn)snowSync();}catch(e){}}
 let massIdleOn=false;function massHook(){if(massIdleOn||!map)return;massIdleOn=true;map.addListener('idle',massSyncAll);}
 function renderOnsenGo(){clearArr(onsengoMarkers);massHook();
   [...ONSEN_GO].sort((a,b)=>(b.s||2)-(a.s||2)).forEach(o=>{const sc=onsenScale(o);   /* 大きい温泉から（重なったときに大きい方を残す） */
@@ -4024,7 +4040,7 @@ function isKinko(lat,lng){return pointInPoly(lng,lat,KINKO_TOKYO)||pointInPoly(l
 function kinkoFrac(sp){if(!sp||!sp.length)return 0;let inN=0;for(const v of sp){if(isKinko(v.lat(),v.lng()))inN++;}return inN/sp.length;} // ポリライン頂点のうち近郊区間に入る割合
 // ===== ルート計算：Routes API(v2) を優先（実渋滞 TRAFFIC_ON_POLYLINE）→失敗時はDirectionsにフォールバック =====
 function computeRoute(opts){
-  if(points.length<2){clearRouteLine();clearArr(restMarkers);routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();return;}
+  if(points.length<2){clearRouteLine();clearArr(restMarkers);routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
   updatePrefHint();showStatus(opts&&opts.optimize?'経由地を最適順に計算中…':'Googleでルート計算中…',true);
   let localOpt=false;
   if(opts&&opts.optimize&&points.length-2>MAX_INTERMEDIATES){localOpt=localOptimizeOrder();renderPoints();opts=Object.assign({},opts,{optimize:false});}
@@ -5813,10 +5829,10 @@ function makeOverzoomMapType(cfg){
     releaseTile(){}
   };
 }
-function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.classList.toggle('on',rainOn||lpOn||trafficOn||(FEST&&wxOn));}   // 既定でONのもの（地震情報・津波情報、ドライブ版の天気予報）は数えない
+function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.classList.toggle('on',rainOn||snowOn||lpOn||trafficOn||(FEST&&wxOn));}   // 既定でONのもの（地震情報・津波情報、ドライブ版の天気予報）は数えない
 function renderToolMenu(){
   const set=(id,on,busy)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle('on',!!on);el.classList.toggle('busy',!!busy);};
-  set('tmRain',rainOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
+  set('tmRain',rainOn);set('tmSnow',snowOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
   {const tr=document.getElementById('tmTraffic'),off=!FEST&&baseType==='osm';if(tr){tr.disabled=off;tr.classList.toggle('osm-off',off);tr.title=off?'無料版の地図では使えません':'';}}   /* 渋滞の色は Google の地図にしか描かれない */
   set('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);try{set('tmTaxi',taxiOn);}catch(e){}
   try{if(FEST){set('tmFestCampus',festCampusOn);set('tmFestTerrain',festTerrainOn);set('tmFestFac',festFacOn);set('tmFestOsm',festOsmOn);set('tmFestAwake',awakeOn);}else set('tmAwake',awakeOn);}catch(e){}updateToolBtn();
@@ -5839,6 +5855,38 @@ async function toggleRain(){
   }catch(e){showStatus('雨雲レーダーの取得に失敗（接続/CORS）: '+e.message,false);hideStatusLater();}
 }
 
+// ----- 積雪（気象庁「今後の雪」の解析積雪深タイル snowd ＋ アメダスの積雪の深さ）。表示中は30分ごとに取り直す -----
+const SNOW_BINS=[[5,'#a0d2ff'],[20,'#218cff'],[50,'#0041ff'],[100,'#faf500'],[150,'#ff9900'],[200,'#ff2800'],[1e9,'#b40068']];   // 気象庁の凡例（〜5／〜20／〜50／〜100／〜150／〜200／200cm以上）
+function snowCol(v){for(const [m,c] of SNOW_BINS)if(v<m)return c;return '#b40068';}
+function jmaJst(v){v=String(v);const j=new Date(Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12))+9*3600000);const z=n=>String(n).padStart(2,'0');return (j.getUTCMonth()+1)+'/'+j.getUTCDate()+' '+z(j.getUTCHours())+':'+z(j.getUTCMinutes());}
+async function snowLoad(){
+  const tt=await (await fetch('https://www.jma.go.jp/bosai/jmatile/data/snow/targetTimes.json',{cache:'no-store'})).json();
+  const cur=tt.find(x=>x.basetime===x.validtime&&(x.elements||[]).includes('snowd'))||tt[0];
+  const bt=cur.basetime,vt=cur.validtime;
+  if(!snowOn)return;
+  const nl=makeOverzoomMapType({maxNative:8,minNative:4,step:2,opacity:0.6,name:'snow',urlFn:(z,x,y)=>`https://www.jma.go.jp/bosai/jmatile/data/snow/${bt}/none/${vt}/surf/snowd/${z}/${x}/${y}.png`});
+  if(snowLayer)removeOverlay(snowLayer);snowLayer=nl;map.overlayMapTypes.push(snowLayer);snowAt=jmaJst(vt);
+  const am=tt.find(x=>x.basetime===x.validtime&&(x.elements||[]).includes('amds_snowd'));
+  if(am){try{
+    const g=await (await fetch(`https://www.jma.go.jp/bosai/jmatile/data/snow/${am.basetime}/none/${am.validtime}/surf/amds_snowd/data.geojson`,{cache:'no-store'})).json();
+    if(!snowOn)return;clearArr(snowMarkers);massHook();
+    (g.features||[]).forEach(f=>{const p=f.properties||{},v=+p.snowd,c=f.geometry&&f.geometry.coordinates;if(!(v>0)||v>=32767||!c)return;
+      const lat=+c[1],lng=+c[0],col=snowCol(v),dark=(col==='#a0d2ff'||col==='#faf500');
+      const m=new google.maps.Marker({position:{lat,lng},map:null,icon:{path:google.maps.SymbolPath.CIRCLE,scale:v>=100?11:9.5,fillColor:col,fillOpacity:1,strokeColor:'#fff',strokeWeight:1.5},label:{text:String(v),fontSize:'10px',fontWeight:'800',color:dark?'#1d2a3a':'#fff'},title:(p.nameJP||'')+' 積雪'+v+'cm',zIndex:6});
+      m.__ll={lat,lng};m.__on=false;
+      m.addListener('click',()=>openInfo(m,`<div class="popup"><h3>${escapeHtml(p.nameJP||'')}（アメダス）</h3><div class="meta">積雪の深さ <b>${v}cm</b>（${escapeHtml(p.obstimeJST||'')} 観測）</div><div class="meta" style="font-size:10.5px;margin-top:4px;">出典: 気象庁</div></div>`));
+      snowMarkers.push(m);});
+    snowSync();}catch(e){}}
+}
+function snowSync(){if(!snowOn||!map)return;const z=map.getZoom()||6;massSync(snowMarkers,null,z>=9?0:z>=7?24:32);}
+async function toggleSnow(){
+  if(snowOn){snowOn=false;clearInterval(snowTimer);snowTimer=null;removeOverlay(snowLayer);snowLayer=null;clearArr(snowMarkers);renderToolMenu();updateMapOverlayInfo();showStatus('積雪 OFF',false);hideStatusLater();return;}
+  showStatus('積雪の情報を取得中…',true);snowOn=true;
+  try{await snowLoad();renderToolMenu();updateMapOverlayInfo();showStatus('積雪 ON（'+snowAt+' 時点・数字はアメダスの観測cm）',false);hideStatusLater();
+    clearInterval(snowTimer);snowTimer=setInterval(()=>{if(snowOn)snowLoad().then(updateMapOverlayInfo).catch(()=>{});},30*60*1000);}
+  catch(e){snowOn=false;renderToolMenu();showStatus('積雪の情報を取得できませんでした: '+e.message,false);hideStatusLater();}
+}
+
 // ----- 光害マップ（David J. Lorenz「World Atlas」タイル：Falchi et al. 2016 由来） -----
 // 標準XYZ・tiles2024の実配信はネイティブ2〜6（z7以上は404）。z6超は最深(z6)タイルをオーバーズームで拡大表示。空/404は透過。
 function toggleLP(){
@@ -5857,6 +5905,12 @@ function updateMapOverlayInfo(){
       +'<div class="lg-bar"><span style="background:#A0D2FF"></span><span style="background:#218CFF"></span><span style="background:#0041FF"></span><span style="background:#FAF500"></span><span style="background:#FF9900"></span><span style="background:#FF2800"></span><span style="background:#B40068"></span></div>'
       +'<div class="lg-scale"><span>1</span><span>5</span><span>10</span><span>20</span><span>30</span><span>50+</span></div></div>';
     attr.push('雨雲: 気象庁ナウキャスト');
+  }
+  if(snowOn){
+    html+='<div class="lg-block"><div class="lg-ttl">積雪の深さ（cm）'+(snowAt?'・'+snowAt:'')+'</div>'
+      +'<div class="lg-bar">'+SNOW_BINS.map(b=>'<span style="background:'+b[1]+'"></span>').join('')+'</div>'
+      +'<div class="lg-scale"><span>5</span><span>20</span><span>50</span><span>100</span><span>150</span><span>200+</span></div></div>';
+    attr.push('積雪: 気象庁（解析積雪深・アメダス）');
   }
   if(lpOn){
     html+='<div class="lg-block"><div class="lg-ttl">光害（夜空の明るさ）</div>'
@@ -6275,6 +6329,7 @@ function updateCost(){
   if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=`（${vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
   if(typeof updateTimeModeUI==='function')updateTimeModeUI(); // 到着モードの逆算出発時刻を更新
   renderItinerary();result.classList.add('show');
+  try{if(window.roadWx)roadWx.schedule();}catch(e){}   // 走行注意（凍結・積雪の目安）：出発時刻・滞在の変更にも追従
   persistState();
 }
 function totalRestSec(){const d=computeDwells(getEffDep());let s=0;for(const k in d.rest)s+=d.rest[k].eff;return s;}
@@ -6302,6 +6357,7 @@ function renderItinerary(){
   const segIdxOf=(t)=>{let k=0;for(let j=0;j<segStart.length;j++)if(segT[j]<t)k=j;return k;};
   const multiSeg=segStart.length>1;
   let restAccum=0,curSeg=-1;const pointArr={},restArr={};let html='<div class="rs-label">行程（到着 / 出発）</div>';
+  const wxTag=t=>{try{return (!FEST&&!RAIL&&window.roadWx)?roadWx.tagAt(t):'';}catch(e){return '';}};   // 走行注意（凍結・積雪の目安）の区間に入る行の印
   nodes.forEach(nd=>{
     const sIdx=segIdxOf(nd.t);
     if(sIdx!==curSeg){                              // 区間が変わったら色帯グループを開き直す
@@ -6320,12 +6376,12 @@ function renderItinerary(){
         const arrClock=new Date(dep.getTime()+arrSec*1000);
         const eff=effDwellSec(arrClock,points[nd.i].stay||0,points[nd.i].depOv,points[nd.i].role==='lodge');
         const depSec=arrSec+eff;restAccum+=eff;   // 実効滞在（5分切り上げ or 直接指定）を加算
-        const inner=`<span class="sch-t">着${fmtClockAdd(dep,arrSec)}<small>発<input type="time" class="dep-in" data-i="${nd.i}" value="${fmtClockAdd(dep,depSec)}" title="出発（集合）時刻を編集"></small></span><span class="sch-badge ${roleCls(nd.role)}" style="background:${color}">${nd.role}</span><span class="sch-label">${escapeHtml(nd.label)}</span>`;
+        const inner=`<span class="sch-t">着${fmtClockAdd(dep,arrSec)}<small>発<input type="time" class="dep-in" data-i="${nd.i}" value="${fmtClockAdd(dep,depSec)}" title="出発（集合）時刻を編集"></small></span><span class="sch-badge ${roleCls(nd.role)}" style="background:${color}">${nd.role}</span><span class="sch-label">${escapeHtml(nd.label)}${wxTag(nd.t)}</span>`;
         const mc=(FEST||RAIL)?'rest':'stop mid';   // ドライブ版：経由地は休憩と見分けがつく地点の行に
         html+=fac?`<div class="sch-row ${mc} hasfac"><div class="sch-rest-main">${inner}</div>${fac}</div>`:`<div class="sch-row ${mc}">${inner}</div>`;
       }
       else{
-        const inner=`<span class="sch-t">${fmtClockAdd(dep,arrSec)}</span><span class="sch-badge ${roleCls(nd.role)}" style="background:${color}">${nd.role}</span><span class="sch-label">${escapeHtml(nd.label)}</span>`;
+        const inner=`<span class="sch-t">${fmtClockAdd(dep,arrSec)}</span><span class="sch-badge ${roleCls(nd.role)}" style="background:${color}">${nd.role}</span><span class="sch-label">${escapeHtml(nd.label)}${wxTag(nd.t)}</span>`;
         const ec=(FEST||RAIL)?'':' stop';
         html+=fac?`<div class="sch-row ${(FEST||RAIL)?'rest':'stop'} hasfac"><div class="sch-rest-main">${inner}</div>${fac}</div>`:`<div class="sch-row${ec}">${inner}</div>`;
       }
@@ -6335,13 +6391,13 @@ function renderItinerary(){
       const eff=effDwellSec(arrClock,lastRests[nd.idx].stay||0,lastRests[nd.idx].depOv);
       const depSec=arrSec+eff;restAccum+=eff;
       const fac=sapaItinHtml(nd.data);
-      html+=`<div class="sch-row rest rst${fac?' hasfac':''}"><div class="sch-rest-main"><span class="sch-t">着${fmtClockAdd(dep,arrSec)}<small>発<input type="time" class="restdep-in" data-i="${nd.idx}" value="${fmtClockAdd(dep,depSec)}" title="出発時刻を編集"></small></span><span class="sch-ic">休</span><span class="sch-label">${escapeHtml(nd.label)}<small> ${escapeHtml(nd.sub||'')}</small></span><span class="sch-stay">休憩<input type="number" min="0" max="600" class="stay-in" data-i="${nd.idx}" value="${lastRests[nd.idx].stay||0}">分</span><button class="rest-del" data-i="${nd.idx}" title="この休憩を削除（削除しても以降の休憩間隔は変わりません）">✕</button></div>${fac}</div>`;
+      html+=`<div class="sch-row rest rst${fac?' hasfac':''}"><div class="sch-rest-main"><span class="sch-t">着${fmtClockAdd(dep,arrSec)}<small>発<input type="time" class="restdep-in" data-i="${nd.idx}" value="${fmtClockAdd(dep,depSec)}" title="出発時刻を編集"></small></span><span class="sch-ic">休</span><span class="sch-label">${escapeHtml(nd.label)}<small> ${escapeHtml(nd.sub||'')}</small>${wxTag(nd.t)}</span><span class="sch-stay">休憩<input type="number" min="0" max="600" class="stay-in" data-i="${nd.idx}" value="${lastRests[nd.idx].stay||0}">分</span><button class="rest-del" data-i="${nd.idx}" title="この休憩を削除（削除しても以降の休憩間隔は変わりません）">✕</button></div>${fac}</div>`;
     }else{
       const ic='▸',tag=nd.kind==='in'?'入口/料金所':(nd.kind==='out'?'出口/料金所':nd.kind==='xfer'?'乗換':nd.kind==='pass'?'通過':'JCT');
       const road=nd.label||'',icn=nd.ic||'';
       const cleanRoad=(/(自動車道|高速道路|有料道路|バイパス|スカイライン|道路|高速)$/.test(road)&&road.length<=16&&road!==icn)?road:''; // 冗長な案内文は括弧に入れない
       const evLabel=icn?(cleanRoad?`<b>${escapeHtml(icn)}</b>（${escapeHtml(cleanRoad)}）`:`<b>${escapeHtml(icn)}</b>`):escapeHtml(cleanRoad||road);
-      html+=`<div class="sch-row evt"><span class="sch-t">${fmtClockAdd(dep,arrSec)}</span><span class="sch-ic">${ic}</span><span class="sch-label">${evLabel} <span class="sch-tag">${tag}</span></span></div>`;
+      html+=`<div class="sch-row evt"><span class="sch-t">${fmtClockAdd(dep,arrSec)}</span><span class="sch-ic">${ic}</span><span class="sch-label">${evLabel} <span class="sch-tag">${tag}</span>${wxTag(nd.t)}</span></div>`;
     }
   });
   if(curSeg!==-1)html+='</div></div>';             // 最後の区間グループを閉じる
@@ -7076,6 +7132,7 @@ document.getElementById('rsClear').onclick=()=>{if(points.length>=2&&!confirm('�
   const wire=(id,fn)=>{const el=document.getElementById(id);if(el)el.onclick=fn;};
   wire('toolMenuClose',()=>toggleToolMenu(false));
   wire('tmRain',()=>toggleRain());
+  wire('tmSnow',()=>toggleSnow());
   wire('tmLP',()=>toggleLP());
   wire('tmTraffic',()=>toggleTraffic());
   wire('tmHighway',()=>openHighwayInfo());
@@ -9806,7 +9863,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=9"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=8"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=9"><\/script><script src="road-wx.js?v=1"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
