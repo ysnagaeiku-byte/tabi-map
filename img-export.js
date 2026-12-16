@@ -241,6 +241,7 @@ function clearSea(cv,kmPerPx,mode){
   for(let i=0,j=0;i<N;i++,j+=4){const R=a[j],Gg=a[j+1],B=a[j+2];
     if(a[j+3]<200){water[i]=3;continue;}   // 地図タイルの継ぎ目にできる透明な隙間（陸とみなすと外海の判定がタイルの格子で止まる）
     if(Math.abs(R-SEA_RGB[0])+Math.abs(Gg-SEA_RGB[1])+Math.abs(B-SEA_RGB[2])<30){water[i]=1;continue;}
+    if(B-R>35&&B>=Gg-6){water[i]=2;continue;}   // 青みの強い画素（海上の境界線・タイルの継ぎ目の濃い線・海岸の混ざり）も水面として扱う。陸の色（ベージュ・緑・灰・白・道路の黄）には当たらない
     const u=((R-G[0])*V[0]+(Gg-G[1])*V[1]+(B-G[2])*V[2])/VV;if(u<-0.05||u>1.05)continue;
     const dr=R-G[0]-u*V[0],dg=Gg-G[1]-u*V[1],db=B-G[2]-u*V[2];if(dr*dr+dg*dg+db*db<15*15)water[i]=2;}
   const INF=65535,dist=new Uint16Array(N).fill(INF),q=new Int32Array(N);let qh=0,qt=0;
