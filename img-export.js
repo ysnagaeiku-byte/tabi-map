@@ -270,13 +270,13 @@ function clearSea(cv,mode){
 }
 /* 見本（マスク）で外海を消す（2026-12-18〜）：同じ地図を「陸＝黒・水面＝SEA_KEY」だけで描き直して写し、
    その画素で水面の割合 f（0〜1、海岸の中間色も割合で分かる）を測る。色を推し量る clearSea より海岸線が正確で、陸が削れず海も残らない。
-   外海の決め方：①陸から T 画素より離れた水面（芯）を画像の端から広げる ②芯から、幅 2画素以上の水面を一定の距離まで広げる（細い湾・港・海峡）
-   ③さらに T+2 画素まで水面づたいに広げる。細い川の線は②③で先へ進めないので、川でしかつながらない湖は残る。
+   外海の決め方：画像の端の広い水面（陸から T 画素より離れた所）から水面づたいに広げる。細い水面（陸から T 画素以内）は続けて L＝6T 画素まで
+   しか進めない。海峡は短いので通り抜けて瀬戸内海などにも届き、川は長いので途中で止まる（川でしかつながらない湖は残る）。
    消すとき：海の画素と、その2画素以内の海岸の画素は「元の色＝陸の色×(1−f)＋水の色×f」から陸の色を取り出し、透明度（白なら白との混ぜ具合）を f で決める。 */
 const MASK_STYLE=[{stylers:[{visibility:'off'}]},{featureType:'landscape',elementType:'geometry',stylers:[{visibility:'on'},{color:'#000000'}]},{featureType:'water',elementType:'geometry',stylers:[{visibility:'on'},{color:SEA_KEY}]}];
 function clearSeaMask(cv,mk,mode){
   const W=cv.width,H=cv.height,N=W*H,c=cv.getContext('2d'),img=c.getImageData(0,0,W,H),a=img.data,m=mk.getContext('2d').getImageData(0,0,W,H).data;
-  const T=Math.max(3,Math.round(Math.min(W,H)/600)),D2=T*8;
+  const T=Math.max(3,Math.round(Math.min(W,H)/600));
   const f=new Float32Array(N),water=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4){
     if(m[j+3]<200){f[i]=1;water[i]=3;continue;}   // タイルの継ぎ目の透明な隙間：つながりを切らないよう水面扱い（色は元のまま）
@@ -289,16 +289,16 @@ function clearSeaMask(cv,mk,mode){
   const each=(i,fn)=>{const x=i%W,y=(i-x)/W;for(let n=0;n<8;n++){const nx=x+DX[n],ny=y+DY[n];if(nx>=0&&nx<W&&ny>=0&&ny<H)fn(ny*W+nx);}};
   let cur=0;const fd=k=>{if(dist[k]>cur){dist[k]=cur;q[qt++]=k;}};
   while(qh<qt){const i=q[qh++];cur=dist[i]+1;if(cur>T+1)continue;each(i,fd);}
-  const sea=new Uint8Array(N),g=new Uint16Array(N);qh=qt=0;
-  const seed=i=>{if(water[i]&&dist[i]>T&&!sea[i]){sea[i]=1;q[qt++]=i;}};
+  // 外海：画像の端の広い水面から、水面づたいに広げる。陸から T 画素以内の「細い水面」は続けて L 画素までしか進めない
+  // （海峡は短いので通り抜けて先の広い海＝瀬戸内海などへ届く。川は長いので途中で止まり、川でつながる湖は残る）
+  const L=T*6,bud=new Int16Array(N).fill(-1),sea=new Uint8Array(N);qh=qt=0;
+  const wide=k=>dist[k]>T;
+  const seed=i=>{if(water[i]&&wide(i)&&bud[i]<L){bud[i]=L;q[qt++]=i;}};
   for(let x=0;x<W;x++){seed(x);seed(N-W+x);}for(let y=0;y<H;y++){seed(y*W);seed(y*W+W-1);}
-  while(qh<qt)each(q[qh++],seed);   // ①芯
-  let n0=qt;qh=0;let gd=0;
-  const f2=k=>{if(water[k]&&!sea[k]&&dist[k]>=2){sea[k]=1;g[k]=gd;q[qt++]=k;}};
-  while(qh<qt){const i=q[qh++];gd=g[i]+1;if(gd>D2)continue;each(i,f2);}   // ②幅2画素以上の水面
-  qh=0;for(let k=0;k<qt;k++)g[q[k]]=0;
-  const f3=k=>{if(water[k]&&!sea[k]){sea[k]=1;g[k]=gd;q[qt++]=k;}};
-  while(qh<qt){const i=q[qh++];gd=g[i]+1;if(gd>T+2)continue;each(i,f3);}   // ③海岸まで
+  let h2=0,cnt=qt;   // q をそのまま輪の形の待ち行列に使う（同じ画素が残りの歩数を増やして入り直すことがある）
+  let pb=0;const fb=k=>{if(!water[k])return;const nb=wide(k)?L:pb-1;if(nb>bud[k]&&cnt<N){bud[k]=nb;q[(h2+cnt)%N]=k;cnt++;}};
+  while(cnt>0){const i=q[h2];h2=(h2+1)%N;cnt--;pb=bud[i];if(pb<=0&&!wide(i))continue;each(i,fb);}
+  for(let k=0;k<N;k++)if(bud[k]>=0)sea[k]=1;
   // 海の近く（2画素以内）
   const near=new Uint8Array(N);qh=qt=0;for(let i=0;i<N;i++)if(sea[i]){near[i]=1;q[qt++]=i;}
   const fn=k=>{if(!near[k]){near[k]=near[cur]+1;q[qt++]=k;}};
