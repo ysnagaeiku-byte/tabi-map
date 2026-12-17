@@ -1,6 +1,9 @@
 /* ===== 走行注意（凍結・積雪の目安）：ドライブ版のルート・費用タブ =====
-   ルートの線に沿っておよそ10kmごとに地点を取り、その地点を通る予定の時刻の天気予報（Open-Meteo：気温・降水量・降雪量・積雪の深さ）から
+   ルートの線に沿っておよそ10kmごとに地点を取り、その地点を通る予定の時刻の天気予報（Open-Meteo 経由：気象庁の気温・降水・湿度・日射、欧州中期予報センター＝ECMWFの積雪の深さ）から
    「降雪・積雪」「路面凍結に注意」「凍結の恐れ」を判定して、地図の線の上（区間を太い帯で縁取り＋印）と行程・一覧に出す。
+   積雪の深さは、予報の値をそのまま使わずに見積もる：今の積雪（ECMWFの値）から始めて、1時間ごとに気象庁の気温・降水から
+   雪として降る分（湿度も見て雨・みぞれ・雪を分ける）を足し、気温・雨・日射でとける分と、新しい雪が沈む分を引く。
+   （ECMWFの積雪の予報は格子が粗く、一度積もると何日も残りやすいため。気象庁の予報が無い先の日はECMWFの気温・降水で代用）
    判定は気温と降水からの目安で、実際の路面の状態（橋の上・トンネル出口・日陰など）までは分からない。画面にもそう書く。
    予報はルートが変わったとき・1時間たったときだけ取り直す。出発時刻や滞在を変えたときは、取ってある予報で判定し直すだけ。 */
 (function(){
@@ -41,18 +44,47 @@
     if(out[out.length-1]!==pt.length-1)out.push(pt.length-1);
     return out;
   }
+  const M1='jma_seamless',M2='ecmwf_ifs025';   // 気象庁（主）・ECMWF（今の積雪と、気象庁の予報が無い先の日）
+  const keyOf=d=>d.getFullYear()+'-'+z2(d.getMonth()+1)+'-'+z2(d.getDate())+'T'+z2(d.getHours())+':00';
   async function fetchWx(locs,days){
     const la=locs.map(p=>p.lat.toFixed(3)).join(','),ln=locs.map(p=>p.lng.toFixed(3)).join(',');
-    const u='https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+ln+'&hourly=temperature_2m,precipitation,snowfall,snow_depth,weather_code&timezone=Asia%2FTokyo&past_days=1&forecast_days='+days;
+    const u='https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+ln+'&hourly=temperature_2m,precipitation,relative_humidity_2m,shortwave_radiation,snow_depth&models='+M1+','+M2+'&timezone=Asia%2FTokyo&past_days=1&forecast_days='+days;
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json();return Array.isArray(j)?j:[j];
+    const j=await r.json(),a=Array.isArray(j)?j:[j];a.forEach(prep);return a;
+  }
+  // 湿球温度（気温℃・湿度%から。Stull の近似式）：空気が乾いていると、気温が少し高くても雪になる
+  function wetBulb(T,rh){rh=Math.max(1,Math.min(100,rh));const A=Math.atan;return T*A(0.151977*Math.sqrt(rh+8.313659))+A(T+rh)-A(rh-1.676331)+0.00391838*Math.pow(rh,1.5)*A(0.023101*rh)-4.686035;}
+  // 1地点の毎時の気温・降水・降雪（見積もり）・積雪（見積もり）をそろえる
+  function prep(h){
+    const H=h.hourly||{},tm=H.time||[],n=tm.length,g=(k,m)=>H[k+'_'+m]||[];
+    const T1=g('temperature_2m',M1),T2=g('temperature_2m',M2),P1=g('precipitation',M1),P2=g('precipitation',M2),
+          R1=g('relative_humidity_2m',M1),R2=g('relative_humidity_2m',M2),S1=g('shortwave_radiation',M1),S2=g('shortwave_radiation',M2),D2=g('snow_depth',M2);
+    const T=new Array(n).fill(null),P=new Array(n).fill(0),SF=new Array(n).fill(0),SD=new Array(n).fill(0);
+    let st=tm.indexOf(keyOf(new Date()));if(st<0)st=0;
+    let d=null,fresh=0;
+    for(let i=0;i<n;i++){
+      const j=T1[i]!=null,t=j?T1[i]:T2[i];T[i]=(t==null?null:+t);
+      P[i]=Math.max(0,+(j?P1[i]:P2[i])||0);
+      if(i<st||T[i]==null){SD[i]=(+D2[i]||0)*100;continue;}
+      if(d==null)d=(+D2[i]||0)*100;   // 出発点：今の積雪
+      const rh=j?R1[i]:R2[i],rad=Math.max(0,+(j?S1[i]:S2[i])||0),w=wetBulb(T[i],rh==null?90:+rh);
+      const fr=w<=0?1:w>=1.5?0:1-w/1.5;                       // 雪の割合（湿球0℃以下＝雪、1.5℃以上＝雨、間＝みぞれ）
+      const s=P[i]*fr*(T[i]>=0?0.7:Math.min(1.2,0.7-T[i]*0.1)); // 降水1mm → 湿った雪0.7cm〜乾いた雪1.2cm
+      SF[i]=s;d+=s;fresh+=s;
+      if(d>0){
+        const melt=Math.max(0,T[i])*0.1+P[i]*(1-fr)*0.15+rad*0.0008*(T[i]>0?1:T[i]>-3?0.3:0),sink=fresh*0.015;
+        fresh=Math.max(0,fresh-sink*2-melt);d=Math.max(0,d-melt-sink);if(d<0.2){d=0;fresh=0;}
+      }
+      SD[i]=d;
+    }
+    h._T=T;h._P=P;h._SF=SF;h._SD=SD;
   }
   // 1地点・1時刻の判定（気温℃・6時間の降水mm・3時間の降雪cm・積雪cm）
   function judge(h,clock){
-    const H=h.hourly,key=clock.getFullYear()+'-'+z2(clock.getMonth()+1)+'-'+z2(clock.getDate())+'T'+z2(clock.getHours())+':00';
-    const i=H.time.indexOf(key);if(i<0)return null;
+    const H=h.hourly;if(!H||!H.time)return null;if(!h._SD)prep(h);
+    const i=H.time.indexOf(keyOf(clock));if(i<0)return null;
     const sum=(arr,a,b)=>{let s=0;for(let k=Math.max(0,a);k<=b&&k<arr.length;k++)s+=(+arr[k]||0);return s;};
-    const T=H.temperature_2m[i],P6=sum(H.precipitation,i-5,i),S3=sum(H.snowfall,i-2,i+1),SD=Math.round((+H.snow_depth[i]||0)*100);
+    const T=h._T[i],P6=sum(h._P,i-5,i),S3=sum(h._SF,i-2,i+1),SD=Math.round(h._SD[i]||0);
     if(T==null)return null;
     const hr=clock.getHours(),night=(hr<8||hr>=19);
     const v={T,P6,S3,SD,kind:null,why:[]};
@@ -78,7 +110,7 @@
     return `<div class="popup"><h3 style="color:${k.fg}">${k.lab}（目安）</h3><div class="meta">通過予定 ${hm(s.c0)}〜${hm(s.c1)}・約${Math.max(1,Math.round(s.d1-s.d0))}km（出発から${Math.round(s.d0)}km）</div>`
       +`<div class="meta" style="margin-top:4px;">気温 ${s.tMin.toFixed(1)}〜${s.tMax.toFixed(1)}℃`+(s.sd>0?`・積雪 約${s.sd}cm`:'')+(s.sf>0.4?`・降雪 約${s.sf.toFixed(1)}cm/3時間`:'')+(s.p6>=0.3?`・降水 ${s.p6.toFixed(1)}mm/6時間`:'')+`</div>`
       +`<div class="meta" style="margin-top:4px;">${esc(s.why)}</div>`
-      +`<div class="meta" style="margin-top:6px;font-size:10.5px;">気温と降水の予報から判定した目安です。橋の上・トンネルの出口・日陰は特に凍りやすいので、道路情報もあわせて確認してください。予報: Open-Meteo.com（CC BY 4.0）</div></div>`;
+      +`<div class="meta" style="margin-top:6px;font-size:10.5px;">気温と降水の予報から判定した目安です。積雪は、今の積雪に予報から降る雪を足し、とける分を引いた見積もりです。橋の上・トンネルの出口・日陰は特に凍りやすいので、道路情報もあわせて確認してください。予報: Open-Meteo.com（CC BY 4.0）</div></div>`;
   }
   function evaluate(){
     const pt=cache&&cache.pt;sections=[];if(!pt)return;
