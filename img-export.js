@@ -280,7 +280,9 @@ function clearSeaMask(cv,mk,mode){
   const f=new Float32Array(N),water=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4){
     if(m[j+3]<200){f[i]=1;water[i]=3;continue;}   // タイルの継ぎ目の透明な隙間：つながりを切らないよう水面扱い（色は元のまま）
-    const v=Math.max(0,Math.min(1,(m[j]/SEA_RGB[0]+m[j+1]/SEA_RGB[1]+m[j+2]/SEA_RGB[2])/3));f[i]=v;if(v>=0.5)water[i]=1;}
+    let v=Math.max(0,Math.min(1,(m[j]/SEA_RGB[0]+m[j+1]/SEA_RGB[1]+m[j+2]/SEA_RGB[2])/3));
+    if(v<0.5&&Math.abs(a[j]-SEA_RGB[0])+Math.abs(a[j+1]-SEA_RGB[1])+Math.abs(a[j+2]-SEA_RGB[2])<8)v=1;   // 見本は陸でも元の地図が水の色そのもの＝見本の区画の読み込みずれ。水面とみなす
+    f[i]=v;if(v>=0.5)water[i]=1;}
   const INF=65535,dist=new Uint16Array(N).fill(INF),q=new Int32Array(N);let qh=0,qt=0;
   for(let i=0;i<N;i++)if(!water[i]){dist[i]=0;q[qt++]=i;}
   const DX=[-1,1,0,0,-1,1,-1,1],DY=[0,0,-1,1,-1,-1,1,1];
@@ -311,11 +313,33 @@ function clearSeaMask(cv,mk,mode){
   }
   c.putImageData(img,0,0);
 }
-async function shootMask(m,div,W,H,scale,quick){
+// 見本と元の地図の食い違い：32画素の区画ごとに「見本は水なのに元は陸の色（緑・黄土）」の画素が3割を超える区画があれば、見本の区画がまだ描き変わっていない
+function maskBad(cv,mk){
+  const W=cv.width,H=cv.height,a=cv.getContext('2d').getImageData(0,0,W,H).data,m=mk.getContext('2d').getImageData(0,0,W,H).data,B=32;
+  for(let by=0;by+B<=H;by+=B)for(let bx=0;bx+B<=W;bx+=B){let n=0;
+    for(let y=by;y<by+B;y+=2)for(let x=bx;x<bx+B;x+=2){const j=(y*W+x)*4;if(m[j+3]<200)continue;
+      const mw=(m[j]/SEA_RGB[0]+m[j+1]/SEA_RGB[1]+m[j+2]/SEA_RGB[2])/3>0.9,land=(a[j+1]-a[j+2]>15)||(a[j]-a[j+2]>20);if(mw&&land)n++;}
+    if(n>B*B/4*0.3)return true;}
+  return false;
+}
+function mainBad(cv,mk){   // 見本は陸なのに元の地図が水の色そのもの、の画素が3割を超える32画素の区画がある
+  const W=cv.width,H=cv.height,a=cv.getContext('2d').getImageData(0,0,W,H).data,m=mk.getContext('2d').getImageData(0,0,W,H).data,B=32;
+  for(let by=0;by+B<=H;by+=B)for(let bx=0;bx+B<=W;bx+=B){let n=0;
+    for(let y=by;y<by+B;y+=2)for(let x=bx;x<bx+B;x+=2){const j=(y*W+x)*4;if(m[j+3]<200)continue;
+      if((m[j]/SEA_RGB[0]+m[j+1]/SEA_RGB[1]+m[j+2]/SEA_RGB[2])/3<0.1&&Math.abs(a[j]-SEA_RGB[0])+Math.abs(a[j+1]-SEA_RGB[1])+Math.abs(a[j+2]-SEA_RGB[2])<8)n++;}
+    if(n>B*B/4*0.3)return true;}
+  return false;
+}
+async function shootMask(m,div,W,H,scale,quick,cv){
   const done=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,quick?4000:15000);});
   m.__masked=true;m.setOptions({styles:MASK_STYLE});await done;await sleep(quick?200:500);
-  await waitImgs(div,quick?2500:8000);await settleTiles(div,quick?4000:12000);
-  return await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
+  await waitImgs(div,quick?2500:8000);await settleTiles(div,quick?4000:12000);await sleep(quick?150:600);   // 区画の切り替え（ふわっと出る効果）が終わるのを待つ
+  let mk=await grabMask(div,W,H,scale);
+  for(let t=0;t<(quick?1:3)&&cv&&mk.width===cv.width&&maskBad(cv,mk);t++){await sleep(1200);await settleTiles(div,4000);mk=await grabMask(div,W,H,scale);}   // 食い違えば撮り直す
+  return mk;
+}
+function grabMask(div,W,H,scale){
+  return html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
     ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
 }
 // [北端緯度, 西端経度, 南端緯度, 東端経度] ではなく [南, 西, 北, 東]
@@ -372,12 +396,16 @@ async function shootMap(b,outW,outH,base,reuse){
       await sleep(reuse?150:400);}
     await waitImgs(div,reuse?2500:8000);
     if(!reuse)await settleTiles(div,12000);
-    const cv=await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
-      ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
+    let cv=await grabMask(div,W,H,scale);
     const f=256*Math.pow(2,z)*scale;
     const px=(la,ln)=>[(wx(ln)-cx)*f+cv.width/2,(wy(la)-cy)*f+cv.height/2];
     if(seaOn()&&base==='map'){
-      let mk=null;try{mk=await shootMask(m,div,W,H,scale,!!reuse);}catch(e){mk=null;}
+      let mk=null;try{mk=await shootMask(m,div,W,H,scale,!!reuse,cv);
+        for(let t=0;t<(reuse?0:2)&&mk&&mk.width===cv.width&&mainBad(cv,mk);t++){   // 元の地図に読み込めていない区画（水の色のまま）があれば、元の地図を撮り直す
+          const done=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,15000);});
+          m.__masked=false;m.setOptions({styles:styleFor(base)});await done;await sleep(500);await waitImgs(div,8000);await settleTiles(div,12000);await sleep(1200);
+          cv=await grabMask(div,W,H,scale);}
+      }catch(e){mk=null;}
       if(mk&&mk.width===cv.width&&mk.height===cv.height)clearSeaMask(cv,mk,st.sea);else clearSea(cv,st.sea);   // 見本が撮れなかったときは従来の色で見分ける方法
     }
     return {cv,px};
