@@ -1,8 +1,10 @@
 /* ===== 走行注意（凍結・積雪の目安）：ドライブ版のルート・費用タブ =====
    ルートの線に沿っておよそ10kmごとに地点を取り、その地点を通る予定の時刻の天気予報（Open-Meteo 経由：気象庁の気温・降水・湿度・日射、欧州中期予報センター＝ECMWFの積雪の深さ）から
    「降雪・積雪」「路面凍結に注意」「凍結の恐れ」を判定して、地図の線の上（区間を太い帯で縁取り＋印）と行程・一覧に出す。
-   積雪の深さは、予報の値をそのまま使わずに見積もる：今の積雪（ECMWFの値）から始めて、1時間ごとに気象庁の気温・降水から
+   積雪の深さは、予報の値をそのまま使わずに見積もる：今の積雪から始めて、1時間ごとに気象庁の気温・降水から
    雪として降る分（湿度も見て雨・みぞれ・雪を分ける）を足し、気温・雨・日射でとける分と、新しい雪が沈む分を引く。
+   今の積雪（出発点）は ①近くのアメダスの観測（10km以内・標高差150m以内、距離で重み付け）→ ②気象庁の解析積雪深（約5km四方・凡例の段階）
+   の段階に ECMWF の値が入っていればそれ、外れていれば段階の中ほど → ③ECMWF の値、の順で決める。
    （ECMWFの積雪の予報は格子が粗く、一度積もると何日も残りやすいため。気象庁の予報が無い先の日はECMWFの気温・降水で代用）
    判定は気温と降水からの目安で、実際の路面の状態（橋の上・トンネル出口・日陰など）までは分からない。画面にもそう書く。
    予報はルートが変わったとき・1時間たったときだけ取り直す。出発時刻や滞在を変えたときは、取ってある予報で判定し直すだけ。 */
@@ -50,7 +52,59 @@
     const la=locs.map(p=>p.lat.toFixed(3)).join(','),ln=locs.map(p=>p.lng.toFixed(3)).join(',');
     const u='https://api.open-meteo.com/v1/forecast?latitude='+la+'&longitude='+ln+'&hourly=temperature_2m,precipitation,relative_humidity_2m,shortwave_radiation,snow_depth&models='+M1+','+M2+'&timezone=Asia%2FTokyo&past_days=1&forecast_days='+days;
     const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
-    const j=await r.json(),a=Array.isArray(j)?j:[j];a.forEach(prep);return a;
+    const j=await r.json();return Array.isArray(j)?j:[j];
+  }
+  // ---- 今の積雪（出発点）：アメダスの観測・気象庁の解析積雪深（出典: 気象庁） ----
+  const JMA='https://www.jma.go.jp/bosai/',TZ=8;
+  const SNOW_RGB=[[160,210,255,0,5,'5cm未満'],[33,140,255,5,20,'5〜20cm'],[0,65,255,20,50,'20〜50cm'],[250,245,0,50,100,'50〜100cm'],[255,153,0,100,150,'100〜150cm'],[255,40,0,150,200,'150〜200cm'],[180,0,104,200,300,'200cm以上']];
+  let amtab=null,obs=null;
+  async function snowObs(){
+    if(obs&&Date.now()-obs.at<30*60*1000)return obs;
+    const tt=await (await fetch(JMA+'jmatile/data/snow/targetTimes.json',{cache:'no-store'})).json();
+    const cur=tt.find(x=>x.basetime===x.validtime&&(x.elements||[]).includes('snowd'));if(!cur)throw new Error('no snowd');
+    const o={at:Date.now(),base:JMA+'jmatile/data/snow/'+cur.basetime+'/none/'+cur.validtime+'/surf/',st:[],tiles:new Map(),px:new Map()};
+    try{
+      if(!amtab)amtab=await (await fetch(JMA+'amedas/const/amedastable.json')).json();
+      if((cur.elements||[]).includes('amds_snowd')){
+        const g=await (await fetch(o.base+'amds_snowd/data.geojson',{cache:'no-store'})).json();
+        (g.features||[]).forEach(f=>{const q=f.properties||{},c=f.geometry&&f.geometry.coordinates,a=amtab[q.code],v=+q.snowd;
+          if(!c||!a||q.snowd===''||q.snowd==null||!(v>=0)||v>=32767)return;
+          o.st.push({lat:+c[1],lng:+c[0],alt:+a.alt,v,name:q.nameJP||a.kjName||'',t:q.obstimeJST||''});});
+      }
+    }catch(e){}
+    obs=o;return o;
+  }
+  function tileOf(lat,lng){const n=1<<TZ,x=(lng+180)/360*n,sn=Math.sin(lat*Math.PI/180),y=(0.5-Math.log((1+sn)/(1-sn))/(4*Math.PI))*n;
+    return {k:Math.floor(x)+'/'+Math.floor(y),px:Math.min(255,Math.floor((x%1)*256)),py:Math.min(255,Math.floor((y%1)*256))};}
+  function loadTile(o,k){
+    if(!o.tiles.has(k))o.tiles.set(k,new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';
+      im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(im,0,0);res(cx.getImageData(0,0,256,256).data);}catch(e){res(null);}};
+      im.onerror=()=>res(null);im.src=o.base+'snowd/'+TZ+'/'+k+'.png';}));
+    return o.tiles.get(k);
+  }
+  // 解析積雪深の段階：null＝不明、{lo:0,hi:0}＝積雪なし
+  function binAt(o,p){const t=tileOf(p.lat,p.lng),px=o.px.get(t.k);if(!px)return null;
+    const i=(t.py*256+t.px)*4;if(px[i+3]<128)return {lo:0,hi:0,lab:'積雪なし'};
+    let best=null,bd=1e9;for(const c of SNOW_RGB){const e=Math.abs(px[i]-c[0])+Math.abs(px[i+1]-c[1])+Math.abs(px[i+2]-c[2]);if(e<bd){bd=e;best=c;}}
+    return bd<60?{lo:best[3],hi:best[4],lab:best[5]}:null;}
+  async function initDepths(locs,wx){
+    let o=null;try{o=await snowObs();}catch(e){}
+    if(o){const ks=[...new Set(locs.map(p=>tileOf(p.lat,p.lng).k))];
+      await Promise.all(ks.map(async k=>{const px=await loadTile(o,k);if(px)o.px.set(k,px);}));}
+    wx.forEach((h,n)=>{
+      const p=locs[n],H=h.hourly||{},tm=H.time||[],D2=H['snow_depth_'+M2]||[];
+      let st=tm.indexOf(keyOf(new Date()));if(st<0)st=0;
+      const ecm=(+D2[st]||0)*100,elev=(h.elevation!=null&&isFinite(h.elevation))?+h.elevation:null;
+      let v=ecm,src='ECMWF の予報値';
+      if(o){
+        let sw=0,sv=0,best=null;
+        for(const s of o.st){const d=km(p,s);if(d>10||(elev!=null&&Math.abs(s.alt-elev)>150))continue;const w=1/Math.max(1,d)**2;sw+=w;sv+=w*s.v;if(!best||d<best.d)best={d,s};}
+        const b=binAt(o,p);
+        if(sw){v=sv/sw;src='アメダス「'+best.s.name+'」の観測（約'+Math.max(1,Math.round(best.d))+'km・'+best.s.v+'cm'+(best.s.t?'・'+best.s.t.slice(-5):'')+'）';}
+        else if(b){v=b.hi===0?0:(ecm>=b.lo&&ecm<b.hi?ecm:(b.lo+b.hi)/2);src='気象庁の解析積雪深（'+b.lab+'）';}
+      }
+      h._sd0=v;h._src=src;prep(h);
+    });
   }
   // 湿球温度（気温℃・湿度%から。Stull の近似式）：空気が乾いていると、気温が少し高くても雪になる
   function wetBulb(T,rh){rh=Math.max(1,Math.min(100,rh));const A=Math.atan;return T*A(0.151977*Math.sqrt(rh+8.313659))+A(T+rh)-A(rh-1.676331)+0.00391838*Math.pow(rh,1.5)*A(0.023101*rh)-4.686035;}
@@ -66,7 +120,7 @@
       const j=T1[i]!=null,t=j?T1[i]:T2[i];T[i]=(t==null?null:+t);
       P[i]=Math.max(0,+(j?P1[i]:P2[i])||0);
       if(i<st||T[i]==null){SD[i]=(+D2[i]||0)*100;continue;}
-      if(d==null)d=(+D2[i]||0)*100;   // 出発点：今の積雪
+      if(d==null)d=h._sd0!=null?h._sd0:(+D2[i]||0)*100;   // 出発点：今の積雪
       const rh=j?R1[i]:R2[i],rad=Math.max(0,+(j?S1[i]:S2[i])||0),w=wetBulb(T[i],rh==null?90:+rh);
       const fr=w<=0?1:w>=1.5?0:1-w/1.5;                       // 雪の割合（湿球0℃以下＝雪、1.5℃以上＝雨、間＝みぞれ）
       const s=P[i]*fr*(T[i]>=0?0.7:Math.min(1.2,0.7-T[i]*0.1)); // 降水1mm → 湿った雪0.7cm〜乾いた雪1.2cm
@@ -87,7 +141,7 @@
     const T=h._T[i],P6=sum(h._P,i-5,i),S3=sum(h._SF,i-2,i+1),SD=Math.round(h._SD[i]||0);
     if(T==null)return null;
     const hr=clock.getHours(),night=(hr<8||hr>=19);
-    const v={T,P6,S3,SD,kind:null,why:[]};
+    const v={T,P6,S3,SD,src:h._src||'',kind:null,why:[]};
     if(S3>=0.5){v.kind='snow';v.why.push('雪が降る予報（3時間で約'+S3.toFixed(1)+'cm）');}
     if(SD>=3){v.kind='snow';v.why.push('積雪 約'+SD+'cm');}
     if(T<=1&&(P6>=0.3||SD>0)){if(!v.kind)v.kind='ice';v.why.push('気温'+T.toFixed(1)+'℃で、'+(SD>0?'雪が残る':'直前に雨や雪'));}
@@ -110,7 +164,8 @@
     return `<div class="popup"><h3 style="color:${k.fg}">${k.lab}（目安）</h3><div class="meta">通過予定 ${hm(s.c0)}〜${hm(s.c1)}・約${Math.max(1,Math.round(s.d1-s.d0))}km（出発から${Math.round(s.d0)}km）</div>`
       +`<div class="meta" style="margin-top:4px;">気温 ${s.tMin.toFixed(1)}〜${s.tMax.toFixed(1)}℃`+(s.sd>0?`・積雪 約${s.sd}cm`:'')+(s.sf>0.4?`・降雪 約${s.sf.toFixed(1)}cm/3時間`:'')+(s.p6>=0.3?`・降水 ${s.p6.toFixed(1)}mm/6時間`:'')+`</div>`
       +`<div class="meta" style="margin-top:4px;">${esc(s.why)}</div>`
-      +`<div class="meta" style="margin-top:6px;font-size:10.5px;">気温と降水の予報から判定した目安です。積雪は、今の積雪に予報から降る雪を足し、とける分を引いた見積もりです。橋の上・トンネルの出口・日陰は特に凍りやすいので、道路情報もあわせて確認してください。予報: Open-Meteo.com（CC BY 4.0）</div></div>`;
+      +(s.sd>0&&s.src?`<div class="meta" style="margin-top:4px;font-size:10.5px;">今の積雪の出発点：${esc(s.src)}</div>`:'')
+      +`<div class="meta" style="margin-top:6px;font-size:10.5px;">気温と降水の予報から判定した目安です。積雪は、今の積雪に予報から降る雪を足し、とける分を引いた見積もりです。橋の上・トンネルの出口・日陰は特に凍りやすいので、道路情報もあわせて確認してください。予報: Open-Meteo.com（CC BY 4.0）・積雪の観測: 気象庁</div></div>`;
   }
   function evaluate(){
     const pt=cache&&cache.pt;sections=[];if(!pt)return;
@@ -126,8 +181,8 @@
       if(last&&last.n1===n-1&&(last.kind===r.v.kind||Math.abs(rank[last.kind]-rank[r.v.kind])===1&&last.kind!=='snow'&&r.v.kind!=='snow')){
         if(rank[r.v.kind]>rank[last.kind]){last.kind=r.v.kind;last.why=r.v.why.join('・');}
         last.i1=i1;last.n1=n;last.d1=pt[i1].d;last.t1=pt[i1].t;last.c1=clockAt(dep,pt[i1].t);
-        last.tMin=Math.min(last.tMin,r.v.T);last.tMax=Math.max(last.tMax,r.v.T);last.sd=Math.max(last.sd,r.v.SD);last.sf=Math.max(last.sf,r.v.S3);last.p6=Math.max(last.p6,r.v.P6);
-      }else sections.push({kind:r.v.kind,why:r.v.why.join('・'),i0,i1,n0:n,n1:n,d0:pt[i0].d,d1:pt[i1].d,t0:pt[i0].t,t1:pt[i1].t,c0:clockAt(dep,pt[i0].t),c1:clockAt(dep,pt[i1].t),tMin:r.v.T,tMax:r.v.T,sd:r.v.SD,sf:r.v.S3,p6:r.v.P6});
+        last.tMin=Math.min(last.tMin,r.v.T);last.tMax=Math.max(last.tMax,r.v.T);if(r.v.SD>last.sd)last.src=r.v.src;last.sd=Math.max(last.sd,r.v.SD);last.sf=Math.max(last.sf,r.v.S3);last.p6=Math.max(last.p6,r.v.P6);
+      }else sections.push({kind:r.v.kind,why:r.v.why.join('・'),i0,i1,n0:n,n1:n,d0:pt[i0].d,d1:pt[i1].d,t0:pt[i0].t,t1:pt[i1].t,c0:clockAt(dep,pt[i0].t),c1:clockAt(dep,pt[i1].t),tMin:r.v.T,tMax:r.v.T,sd:r.v.SD,src:r.v.src,sf:r.v.S3,p6:r.v.P6});
     }
   }
   function render(){
@@ -171,6 +226,7 @@
     try{
       const idx=samples(pt),wx=[];
       for(let a=0;a<idx.length;a+=45){wx.push(...await fetchWx(idx.slice(a,a+45).map(i=>pt[i]),Math.max(2,Math.min(16,days))));}
+      await initDepths(idx.map(i=>pt[i]),wx);
       if(my===gen){cache={rid,pt,idx,wx,at:Date.now(),days:Math.max(2,Math.min(16,days))};status='';evaluate();}
     }catch(e){if(my===gen){status='error';sections=[];}}
     busy=false;
