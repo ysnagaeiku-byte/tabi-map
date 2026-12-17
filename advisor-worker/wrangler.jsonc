@@ -22,7 +22,7 @@
     "ACCESS_MODE": "open",
     // 1回の相談はツールの往復で3〜6回の呼び出しになる
     "DAILY_REQUESTS_PER_KEY": "300",
-    "DAILY_REQUESTS_PER_IP": "40",
+    "DAILY_REQUESTS_PER_IP": "150",
     // 全体の1日の上限（ドル・Haiku の単価で概算）。超えたらその日は止める
     "DAILY_BUDGET_USD": "3",
     // 考える深さ（low｜medium｜high）。low は速く安い
