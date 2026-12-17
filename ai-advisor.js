@@ -384,7 +384,7 @@ function drawPins(){
       label:{text:String(p.number),color:'#fff',fontWeight:'800',fontSize:'13px'}});
     if(typeof zoomPin==='function')zoomPin(m);   // 引きの縮尺では小さく（本体と共通）
     m.addListener('click',()=>{const e=encodeURIComponent(p.name);
-      const html=`<div class="popup"><h3>${circ(p.number)} ${esc(p.name)}</h3>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${p.addr?`<div class="meta">${esc(p.addr)}</div>`:''}<div class="meta" style="color:var(--muted);font-size:11px;">AI旅行プランナーの提案</div><div class="links"><button class="dest" onclick="window.aiAdvisor.keep(${p.number})">ピンを残す</button><button class="dest" onclick="window.routeTo(${p.lat},${p.lng},'${e}')">ルートに追加</button>${typeof circleIsoBtns==='function'?circleIsoBtns(p.lat,p.lng,p.name):''}</div></div>`;
+      const html=`<div class="popup"><h3>${circ(p.number)} ${esc(p.name)}</h3>${p.note?`<div class="meta">${esc(p.note)}</div>`:''}${p.addr?`<div class="meta">${esc(p.addr)}</div>`:''}<div class="meta" style="color:var(--muted);font-size:11px;">AI旅行プランナーの提案</div>${typeof routeActionsHtml==='function'?routeActionsHtml(p.lat,p.lng,p.name):''}<div class="links"><button class="dest" onclick="window.aiAdvisor.keep(${p.number})">ピンを残す</button>${typeof circleIsoBtns==='function'?circleIsoBtns(p.lat,p.lng,p.name):''}</div></div>`;
       if(typeof openInfo==='function')openInfo(m,html);});
     pinMarkers.push(m);});
   layerSync();

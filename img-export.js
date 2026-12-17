@@ -268,6 +268,56 @@ function clearSea(cv,mode){
   }
   c.putImageData(img,0,0);
 }
+/* 見本（マスク）で外海を消す（2026-12-18〜）：同じ地図を「陸＝黒・水面＝SEA_KEY」だけで描き直して写し、
+   その画素で水面の割合 f（0〜1、海岸の中間色も割合で分かる）を測る。色を推し量る clearSea より海岸線が正確で、陸が削れず海も残らない。
+   外海の決め方：①陸から T 画素より離れた水面（芯）を画像の端から広げる ②芯から、幅 2画素以上の水面を一定の距離まで広げる（細い湾・港・海峡）
+   ③さらに T+2 画素まで水面づたいに広げる。細い川の線は②③で先へ進めないので、川でしかつながらない湖は残る。
+   消すとき：海の画素と、その2画素以内の海岸の画素は「元の色＝陸の色×(1−f)＋水の色×f」から陸の色を取り出し、透明度（白なら白との混ぜ具合）を f で決める。 */
+const MASK_STYLE=[{stylers:[{visibility:'off'}]},{featureType:'landscape',elementType:'geometry',stylers:[{visibility:'on'},{color:'#000000'}]},{featureType:'water',elementType:'geometry',stylers:[{visibility:'on'},{color:SEA_KEY}]}];
+function clearSeaMask(cv,mk,mode){
+  const W=cv.width,H=cv.height,N=W*H,c=cv.getContext('2d'),img=c.getImageData(0,0,W,H),a=img.data,m=mk.getContext('2d').getImageData(0,0,W,H).data;
+  const T=Math.max(3,Math.round(Math.min(W,H)/600)),D2=T*8;
+  const f=new Float32Array(N),water=new Uint8Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4){
+    if(m[j+3]<200){f[i]=1;water[i]=3;continue;}   // タイルの継ぎ目の透明な隙間：つながりを切らないよう水面扱い（色は元のまま）
+    const v=Math.max(0,Math.min(1,(m[j]/SEA_RGB[0]+m[j+1]/SEA_RGB[1]+m[j+2]/SEA_RGB[2])/3));f[i]=v;if(v>=0.5)water[i]=1;}
+  const INF=65535,dist=new Uint16Array(N).fill(INF),q=new Int32Array(N);let qh=0,qt=0;
+  for(let i=0;i<N;i++)if(!water[i]){dist[i]=0;q[qt++]=i;}
+  const DX=[-1,1,0,0,-1,1,-1,1],DY=[0,0,-1,1,-1,-1,1,1];
+  const each=(i,fn)=>{const x=i%W,y=(i-x)/W;for(let n=0;n<8;n++){const nx=x+DX[n],ny=y+DY[n];if(nx>=0&&nx<W&&ny>=0&&ny<H)fn(ny*W+nx);}};
+  let cur=0;const fd=k=>{if(dist[k]>cur){dist[k]=cur;q[qt++]=k;}};
+  while(qh<qt){const i=q[qh++];cur=dist[i]+1;if(cur>T+1)continue;each(i,fd);}
+  const sea=new Uint8Array(N),g=new Uint16Array(N);qh=qt=0;
+  const seed=i=>{if(water[i]&&dist[i]>T&&!sea[i]){sea[i]=1;q[qt++]=i;}};
+  for(let x=0;x<W;x++){seed(x);seed(N-W+x);}for(let y=0;y<H;y++){seed(y*W);seed(y*W+W-1);}
+  while(qh<qt)each(q[qh++],seed);   // ①芯
+  let n0=qt;qh=0;let gd=0;
+  const f2=k=>{if(water[k]&&!sea[k]&&dist[k]>=2){sea[k]=1;g[k]=gd;q[qt++]=k;}};
+  while(qh<qt){const i=q[qh++];gd=g[i]+1;if(gd>D2)continue;each(i,f2);}   // ②幅2画素以上の水面
+  qh=0;for(let k=0;k<qt;k++)g[q[k]]=0;
+  const f3=k=>{if(water[k]&&!sea[k]){sea[k]=1;g[k]=gd;q[qt++]=k;}};
+  while(qh<qt){const i=q[qh++];gd=g[i]+1;if(gd>T+2)continue;each(i,f3);}   // ③海岸まで
+  // 海の近く（2画素以内）
+  const near=new Uint8Array(N);qh=qt=0;for(let i=0;i<N;i++)if(sea[i]){near[i]=1;q[qt++]=i;}
+  const fn=k=>{if(!near[k]){near[k]=near[cur]+1;q[qt++]=k;}};
+  while(qh<qt){cur=q[qh++];if(near[cur]>=3)continue;each(cur,fn);}
+  for(let i=0;i<N;i++){
+    if(!near[i]||water[i]===3&&!sea[i])continue;
+    const j=i*4;let v=sea[i]?Math.max(f[i],water[i]===3?1:0):f[i];if(!sea[i]&&water[i])continue;   // 海につながらない水面（湖）はそのまま
+    if(v<=0.02)continue;
+    if(v>=0.97){if(mode==='white'){a[j]=a[j+1]=a[j+2]=255;a[j+3]=255;}else a[j+3]=0;continue;}
+    const k=1-v;for(let t=0;t<3;t++)a[j+t]=Math.max(0,Math.min(255,Math.round((a[j+t]-SEA_RGB[t]*v)/k)));   // 水の色を抜いて陸の色に
+    if(mode==='white'){for(let t=0;t<3;t++)a[j+t]=Math.round(a[j+t]*k+255*v);}else a[j+3]=Math.round(a[j+3]*k);
+  }
+  c.putImageData(img,0,0);
+}
+async function shootMask(m,div,W,H,scale,quick){
+  const done=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,quick?4000:15000);});
+  m.__masked=true;m.setOptions({styles:MASK_STYLE});await done;await sleep(quick?200:500);
+  await waitImgs(div,quick?2500:8000);await settleTiles(div,quick?4000:12000);
+  return await html2canvas(div,{useCORS:true,allowTaint:false,backgroundColor:null,scale,logging:false,width:W,height:H,windowWidth:Math.max(W,innerWidth),windowHeight:Math.max(H,innerHeight),
+    ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
+}
 // [北端緯度, 西端経度, 南端緯度, 東端経度] ではなく [南, 西, 北, 東]
 const RB={hokkaido:[41.33,139.3,45.56,145.85],tohoku:[36.78,139.1,41.58,142.1],kanto:[34.88,138.4,37.18,140.92],chubu:[34.55,135.45,38.58,139.95],kinki:[33.42,134.25,35.8,136.99],
   chugoku:[33.72,130.85,36.36,134.48],shikoku:[32.7,132.0,34.5,134.82],kyushu:[30.2,128.55,34.72,132.1],okinawa:[24.0,122.9,27.95,131.35]};
@@ -313,7 +363,9 @@ async function shootMap(b,outW,outH,base,reuse){
     div.style.cssText=`position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:-10;pointer-events:none;`;document.body.appendChild(div);}
   try{
     let m;
-    if(P){m=P.m;const idle=new Promise(r=>{google.maps.event.addListenerOnce(m,'idle',r);setTimeout(r,2500);});m.setOptions(opt);await idle;await sleep(250);}   // プレビュー：同じ地図を動かして使う（毎回地図を作らない）
+    if(P){m=P.m;const wasMask=!!m.__masked;m.__masked=false;
+      const idle=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,wasMask?'tilesloaded':'idle',fin);setTimeout(fin,wasMask?5000:2500);});
+      m.setOptions(opt);await idle;await sleep(250);if(wasMask)await settleTiles(div,4000);}   // 前回が見本（マスク）の色なら、区画が描き直されるまで待つ   // プレビュー：同じ地図を動かして使う（毎回地図を作らない）
     else{m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':seaOn()?SEA_KEY:'#aadaff'}));
       if(reuse)pvMaps[reuse]={div,m};
       await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,reuse?4000:20000);});
@@ -324,7 +376,10 @@ async function shootMap(b,outW,outH,base,reuse){
       ignoreElements:e=>e.tagName==='IFRAME'||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||'')),onclone:doc=>imgPrepClone(doc,scale,div.id)});
     const f=256*Math.pow(2,z)*scale;
     const px=(la,ln)=>[(wx(ln)-cx)*f+cv.width/2,(wy(la)-cy)*f+cv.height/2];
-    if(seaOn()&&base==='map')clearSea(cv,st.sea);
+    if(seaOn()&&base==='map'){
+      let mk=null;try{mk=await shootMask(m,div,W,H,scale,!!reuse);}catch(e){mk=null;}
+      if(mk&&mk.width===cv.width&&mk.height===cv.height)clearSeaMask(cv,mk,st.sea);else clearSea(cv,st.sea);   // 見本が撮れなかったときは従来の色で見分ける方法
+    }
     return {cv,px};
   }finally{if(!reuse)div.remove();}
 }
