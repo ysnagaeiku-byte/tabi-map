@@ -3196,7 +3196,7 @@ function drawIso(mbData,sel,center){
     }
   });
   isoShapes.push(zoomPin(new google.maps.Marker({position:center,map,icon:dotIcon('#d93025',6.5),zIndex:6})));
-  const b=new google.maps.LatLngBounds();isoShapes.forEach(s=>{if(s.getPaths)s.getPaths().forEach(pa=>pa.forEach(ll=>b.extend(ll)));else if(s.getBounds&&s.getBounds())b.union(s.getBounds());});if(!b.isEmpty())map.fitBounds(b,60);
+  const b=new google.maps.LatLngBounds();isoShapes.forEach(s=>{if(s.getPaths)s.getPaths().forEach(pa=>pa.forEach(ll=>b.extend(ll)));else if(s.getBounds&&s.getBounds())b.union(s.getBounds());});if(!b.isEmpty())map.fitBounds(b,visFitPad(50));
   document.getElementById('isoClearFab').classList.add('show'); // どのタブからでも消去できる常設ボタン
   isoVisible=true;renderLayerPanel(); // 到達圏をレイヤーへ（表示中）
 }
@@ -3998,7 +3998,8 @@ function drawBuffer(lat,lng,name){
 function toggleBufferVisible(id){const b=bufferLayers.find(x=>x.id===id);if(!b)return;b.visible=!b.visible;b.shapes.forEach(s=>s.setMap(b.visible?map:null));renderLayerPanel();}
 function removeBuffer(id){const i=bufferLayers.findIndex(x=>x.id===id);if(i<0)return;bufferLayers[i].shapes.forEach(s=>s.setMap(null));bufferLayers.splice(i,1);if(!bufferLayers.length)document.getElementById('bufClear').style.display='none';renderLayerPanel();}
 function clearAllBuffers(){bufferLayers.forEach(b=>b.shapes.forEach(s=>s.setMap(null)));bufferLayers.length=0;document.getElementById('bufClear').style.display='none';renderLayerPanel();}
-window.buffer=function(lat,lng,encName){drawBuffer(lat,lng,encName?decodeURIComponent(encName):'');infoWindow.close();};
+window.buffer=function(lat,lng,encName){drawBuffer(lat,lng,encName?decodeURIComponent(encName):'');infoWindow.close();
+  const c=new google.maps.Circle({center:{lat,lng},radius:30000});map.fitBounds(c.getBounds(),visFitPad(30));showStatus('距離円（5〜100km）を描きました（30kmまでが見える範囲に合わせています）',false);hideStatusLater();};   // 拡大したままだと円が画面の外で見えなかった
 window.isoAt=function(lat,lng){infoWindow.close();map.panTo({lat,lng});if(map.getZoom()<10)map.setZoom(10);setIsoCenter(lat,lng);showStatus(ISO_IN_CUSTOM?'到達圏を描画します（カスタムの「到達圏」で時間を変えられます）':'到達圏を描画します（到達圏タブで時間帯を調整可）',false);hideStatusLater();};
 document.getElementById('bufClear').onclick=clearAllBuffers;
 document.getElementById('isoClearFab').onclick=clearIso;
@@ -4277,13 +4278,13 @@ function skiSync(){if(!map)return;const z=map.getZoom()||6,ic=skiIcon(z),chg=ic.
   skiMarkers.forEach(m=>{if(m.__on&&m.__ic!==skiIcS){m.setIcon(ic);m.__ic=skiIcS;}});}
 async function setSkiLayer(on){skiLayerOn=on;
   if(on){try{await skiLoad();}catch(e){skiLayerOn=false;showStatus('スキー場のデータを読み込めませんでした',false);hideStatusLater();renderLayerPanel();return;}
-    if(!skiLayerOn)return;renderSki();map.fitBounds(llBounds(SKI_AREAS.map(a=>({lat:a[1],lng:a[2]}))),40);showStatus('スキー/スノボ '+SKI_AREAS.length+'か所（レイヤーで管理）',false);hideStatusLater();
+    if(!skiLayerOn)return;renderSki();map.fitBounds(llBounds(SKI_AREAS.map(a=>({lat:a[1],lng:a[2]}))),visFitPad(40));showStatus('スキー/スノボ '+SKI_AREAS.length+'か所（レイヤーで管理）',false);hideStatusLater();
     if(activeTab==='custom')try{buildCustomPanel();}catch(e){}}
   else clearArr(skiMarkers);
   renderLayerPanel();}
 // カスタムタブの「温泉郷」：表示するときは全国が見えるように引く（温泉の多い所から順に、ズームで増える）
 function setOnsenLayer(on){onsenLayerOn=on;
-  if(on){renderOnsenGo();map.fitBounds(llBounds(ONSEN_GO),40);showStatus('温泉街 '+ONSEN_GO.length+'件（レイヤーで管理）',false);hideStatusLater();}
+  if(on){renderOnsenGo();map.fitBounds(llBounds(ONSEN_GO),visFitPad(40));showStatus('温泉街 '+ONSEN_GO.length+'件（レイヤーで管理）',false);hideStatusLater();}
   else clearArr(onsengoMarkers);
   renderLayerPanel();}
 // ===== 空港・駅（新幹線）：全国の地点（たびマップ内蔵のデータ）。スキー場と同じく、引きの縮尺では主な所を優先して間引く =====
@@ -4310,7 +4311,7 @@ function spotSync(k){if(!map)return;const z=map.getZoom()||6,ic=spotIcon(k,z),ch
   spotMarkers[k].forEach(m=>{if(m.__on&&m.__ic!==spotIcS[k]){m.setIcon(ic);m.__ic=spotIcS[k];}});}
 async function setSpotLayer(k,on){spotOn[k]=on;const d=SPOT_DEFS[k];
   if(on){try{await spotLoad(k);}catch(e){spotOn[k]=false;showStatus(d.label+'のデータを読み込めませんでした',false);hideStatusLater();renderLayerPanel();return;}
-    if(!spotOn[k])return;renderSpot(k);map.fitBounds(llBounds(spotData[k].map(a=>({lat:a[1],lng:a[2]}))),40);showStatus(d.label+' '+spotData[k].length+d.unit+'（引きでは主な所だけ表示・レイヤーで管理）',false);hideStatusLater();
+    if(!spotOn[k])return;renderSpot(k);map.fitBounds(llBounds(spotData[k].map(a=>({lat:a[1],lng:a[2]}))),visFitPad(40));showStatus(d.label+' '+spotData[k].length+d.unit+'（引きでは主な所だけ表示・レイヤーで管理）',false);hideStatusLater();
     if(activeTab==='custom')try{buildCustomPanel();}catch(e){}}
   else clearArr(spotMarkers[k]);
   renderLayerPanel();}
@@ -7344,6 +7345,13 @@ document.getElementById('geoBtn').onclick=doGeocode;
 if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='追跡（タクシーメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
   f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
 function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet.classList.contains('open')&&!routeSheet.classList.contains('collapsed'))?(innerHeight<=520?{top:70,right:70,bottom:30,left:routeSheet.offsetWidth+30}:{top:110,right:90,bottom:50,left:430}):60;}   // 横長のスマホはパネルの幅に合わせる
+// 上から下りているパネル（カスタム・到達圏・観光特集）に隠れないよう、地図を合わせるときの余白を求める（左に避けるか上に避けるか、広く見える方）
+function visFitPad(base){base=base||40;const W=innerWidth,H=innerHeight;let pad={top:base,right:base,bottom:base,left:base};
+  ['customPanel','isoPanel','tourPanel'].forEach(id=>{const e=document.getElementById(id);if(!e||!e.classList.contains('open')||!e.offsetParent)return;const r=e.getBoundingClientRect();if(r.width<10||r.height<10)return;
+    const areaL=(W-r.right)*H,areaT=W*(H-r.bottom);
+    if(areaL>=areaT&&W-r.right>200)pad.left=Math.max(pad.left,r.right+base);else if(H-r.bottom>160)pad.top=Math.max(pad.top,r.bottom+base);});
+  const rp=routeFitPad();if(typeof rp==='object')pad.left=Math.max(pad.left,rp.left);
+  return pad;}
 function toggleRouteSheet(){routeSheet.classList.toggle('collapsed');if(lastDistanceKm!=null)updateCost();}
 let didAutoCollapse=false; // 自動折りたたみは1ルートにつき初回のみ（経由地追加のたびに閉じない）
 function maybeCollapse(){if(didAutoCollapse||routeSheet.classList.contains('side'))return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
