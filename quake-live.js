@@ -204,12 +204,15 @@
   const colorOk = ev => FM ? (ev.pref[LOCAL_PREF] || 0) >= 30 : ev.max >= 40;
   const bandOk = ev => ev.link || (FM && (ev.pref[LOCAL_PREF] || 0) >= 30);
   const latest = ok => st.evs.filter(ok).sort((a, b) => b.rcv - a.rcv)[0] || null;   // 新しく届いた方を出し、それが終われば前の地震に戻る
+  // 津波予報（若干の海面変動）：ドライブ版では帯の1行で出す（地震の帯が出ていれば、その行の後ろに続ける。2行にはしない）。帯の色は青
+  let sea = null;
   function lines() {
     let l1 = '';
     if (st.eew && st.eew.shown) l1 = eewHtml(st.eew);
     else if (st.cancel) l1 = cancelHtml(st.cancel.e);
     else { const ev = latest(bandOk); if (ev) l1 = quakeHtml(ev); }
-    return l1 ? { l1, l2: st.tsu ? tsuHtml(st.tsu) : '' } : null;
+    if (l1) return { l1: l1 + (sea && !st.tsu ? sea : ''), l2: st.tsu ? tsuHtml(st.tsu) : '' };
+    return sea && !FM ? { l1: sea, l2: '', sea: true } : null;
   }
 
   // ---------- 黒帯（長い文は左へ流す） ----------
@@ -227,8 +230,8 @@
   }
   function show(L) {
     const root = document.documentElement;
-    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); } return; }
-    root.classList.add('qk-on'); root.classList.toggle('qk-2', !!L.l2);
+    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2', 'qk-sea'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); } return; }
+    root.classList.add('qk-on'); root.classList.toggle('qk-2', !!L.l2); root.classList.toggle('qk-sea', !!L.sea);
     setRow('.qk-r1', L.l1, 'h1'); setRow('.qk-r2', L.l2 || '', 'h2');
   }
   let rt = null;
@@ -328,6 +331,8 @@
 
   window.quakeLive = {
     sync,
+    /** 津波予報（若干の海面変動）の帯の中身（index-google.html の津波情報から渡す。null で消す） */
+    setSea(h) { if (FM) return false; if ((h || null) === sea) return true; sea = h || null; render(); return true; },
     /** 地図の凡例：震度1〜7の色を小さく1列に並べる（この地震で観測のない震度は薄く） */
     legend() {
       const ev = fillKey && fillEv; if (!ev) return '';
