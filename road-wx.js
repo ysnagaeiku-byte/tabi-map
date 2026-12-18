@@ -193,7 +193,7 @@
     if(on){
       if(status==='loading')h+='<div class="rwx-note">ルート沿いの天気予報を取得中…</div>';
       else if(status==='error')h+='<div class="rwx-note">天気予報を取得できませんでした（通信を確認してください）</div>';
-      else if(status==='range')h+='<div class="rwx-note">出発日時が予報の範囲（約2週間先まで）を外れているため判定できません</div>';
+      else if(status==='range')h+='<div class="rwx-note">判定は出発の約2週間前から</div>';
       else if(!sections.length)h+='<div class="rwx-note">ルート沿いに凍結・積雪の心配がある区間は見当たりません（予報からの目安）</div>';
       else{
         h+=sections.map((s,i)=>`<button type="button" class="rwx-item" data-i="${i}"><span class="rwx-ic ${s.kind}"></span><span class="rwx-t">${hm(s.c0)}〜${hm(s.c1)}</span><span class="rwx-l"><b style="color:${C[s.kind].fg}">${C[s.kind].lab}</b><small>${Math.round(s.d0)}〜${Math.round(s.d1)}km・${s.tMin.toFixed(0)}〜${s.tMax.toFixed(0)}℃${s.sd>0?'・積雪'+s.sd+'cm':''}</small></span></button>`).join('');
