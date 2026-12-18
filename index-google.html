@@ -323,6 +323,8 @@
   .sh-item .sh-ic .svgi{width:15px;height:15px;stroke:var(--muted);}
   .sh-item .sh-tx{flex:1;min-width:0;} .sh-item .sh-tx b{font-size:13.5px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} .sh-item .sh-tx small{color:var(--muted);font-size:11px;}
   .sh-item:active{background:var(--surface-2);}
+  .sh-item .sh-del{flex:none;width:26px;height:26px;margin-right:-6px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--muted);font-size:12px;font-weight:700;}
+  .sh-item .sh-del:hover{background:var(--surface-2);color:#ff3b30;}
   /* 履歴は細めの1行（地名＋住所を横に並べる）。5件ぶんの高さで、それより前はスクロール */
   .sh-head{padding:6px 12px 4px;}
   .sh-list{max-height:calc(5 * 34px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
@@ -536,6 +538,14 @@
   #routeLegend i{width:15px;height:4px;border-radius:2px;display:inline-block;}
   .icon-btn.on{background:var(--accent-btn);color:#fff;}
   .rest-note{font-size:12px;color:var(--muted);line-height:1.6;}
+  #restSec{background:var(--fill);border:none;border-radius:14px;padding:0 12px;margin-top:8px;}
+  #restSec .rest-head{display:flex;align-items:center;gap:8px;padding:11px 0 8px;font-size:13px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;}
+  #restSec .rest-head::after{content:"";flex:none;width:7px;height:7px;border-right:1.7px solid var(--muted);border-bottom:1.7px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .15s;}
+  #restSec .rest-chip{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;text-align:right;}
+  #restSec>#restBox{padding-bottom:12px;}
+  #restSec.fold>#restBox{padding-bottom:3px;}
+  #restSec.fold .rest-head::after{transform:rotate(-45deg);}
+  #restSec.fold .rest-body,#restSec.fold .rest-note{display:none;}
   .itin-note{margin-top:9px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;font-size:10.8px;color:var(--muted);line-height:1.6;}
   /* 区間ごとの高速/下道 色帯（橙=高速・緑=下道） */
   .itin-seg{display:flex;align-items:stretch;gap:9px;}
@@ -967,7 +977,8 @@
   #routeSheet .rs-note{font-size:10.5px;margin-top:6px;}
   #routeSheet #saveRouteBtn,#routeSheet #schedBtn,#routeSheet .nav-start-btn{min-height:34px !important;border-radius:8px !important;font-size:12.5px !important;margin-bottom:6px !important;}
   #routeSheet #saveRouteBtn{margin-top:8px !important;}
-  .nav-row{display:flex;gap:6px;margin:0 0 10px;}   /* ナビ開始とGoogleマップで案内は1行に2つ並べる */
+  .nav-row{display:flex;gap:6px;margin:0 0 10px;}
+  html:not(.fest) #navStartBtn{display:none !important;}   /* ドライブ版・鉄道版：ナビ開始は廃止（Googleマップで案内を使う）。本祭支援ツールは従来どおり */   /* ナビ開始とGoogleマップで案内は1行に2つ並べる */
   .nav-row button,#routeSheet .nav-row .nav-start-btn{flex:1 1 0;width:auto;min-width:0;margin:0 !important;min-height:34px !important;border-radius:8px !important;font-size:12.5px !important;white-space:nowrap;}
 
   /* ===== 本祭支援ツール：最上部の帯（各号館の開錠・施錠時刻）・時計のEV欄・時刻表の編集 ===== */
@@ -1858,6 +1869,7 @@
   #routeSheet.side .rs-note{font-size:11px;margin-top:2px;}
   #routeSheet.side .rs-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0 8px;}
   #routeSheet.side .rs-acts .nav-row{display:contents;}
+  #routeSheet.side .rs-acts #gmapsBtn{grid-column:1/-1;}   /* ナビ開始の廃止で空いた分、Googleマップで案内を横いっぱいに */
   #routeSheet.side .rs-acts #saveRouteBtn,#routeSheet.side .rs-acts #schedBtn,#routeSheet.side .rs-acts #navStartBtn,#routeSheet.side .rs-acts #gmapsBtn{margin:0 !important;min-height:32px !important;height:32px;}   /* 保存ボタンの余白が残り、工程表だけ縦に伸びていた */
   #routeSheet.side .rs-acts button{width:auto !important;min-height:32px !important;margin:0 !important;border-radius:9px !important;font-size:12.5px !important;padding:0 8px;white-space:nowrap;}
   #routeSheet.side #segExport{margin:0 0 10px !important;gap:5px !important;}
@@ -3027,6 +3039,7 @@ function bootGoogle(){
 const SVG_SUN='<svg class="svgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.2v2.3M12 19.5v2.3M2.2 12h2.3M19.5 12h2.3M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/></svg>';
 const SVG_MOON='<svg class="svgi" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>';
 function applyTheme(t){currentTheme=t;document.documentElement.dataset.theme=t;const ti=document.getElementById('themeIcon');if(ti)ti.innerHTML=(t==='dark'?SVG_SUN:SVG_MOON);const tl=document.querySelector('#themeBtn .ib-lab');if(tl)tl.textContent=(t==='dark'?'ライト':'ダーク');applyMapStyles();mapToneSync();localStorage.setItem('tabi_theme',t);
+  try{if(typeof bufferLayers!=='undefined'&&bufferLayers.length)recolorBuffers();}catch(e){}
   if(!FEST){const mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=(t==='dark'?'#000000':'#f2f2f7');}   // ドライブ版：ブラウザの上のバーの色も画面に合わせる（以前は青）
   try{if(FEST&&festCampusOn)festDrawCampus(true);}catch(e){}}
 document.getElementById('themeBtn').onclick=()=>{
@@ -3693,10 +3706,14 @@ function renderHist(box,onPick){
   box.classList.add('show');box.innerHTML='';
   if(fq)box.appendChild(fq);
   if(a.length){
-    const hd=document.createElement('div');hd.className='sh-head';hd.innerHTML='<span>最近の検索</span><button type="button" class="sh-clr">削除</button>';box.appendChild(hd);
+    const hd=document.createElement('div');hd.className='sh-head';hd.innerHTML='<span>最近の検索</span><button type="button" class="sh-clr">すべて削除</button>';box.appendChild(hd);
     a.forEach(it=>{const b=document.createElement('button');b.type='button';b.className='sh-item';
-      b.innerHTML='<span class="sh-ic"><svg class="svgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg></span><span class="sh-tx"><b>'+escapeHtml(it.name)+'</b>'+(it.sub?'<small>'+escapeHtml(it.sub)+'</small>':'')+'</span>';b.title=it.name+(it.sub?'（'+it.sub+'）':'');
+      b.innerHTML='<span class="sh-ic"><svg class="svgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/></svg></span><span class="sh-tx"><b>'+escapeHtml(it.name)+'</b>'+(it.sub?'<small>'+escapeHtml(it.sub)+'</small>':'')+'</span><span class="sh-del" role="button" tabindex="-1" title="この履歴を削除" aria-label="この履歴を削除">✕</span>';b.title=it.name+(it.sub?'（'+it.sub+'）':'');
       b.onmousedown=e=>e.preventDefault(); // blurより先に選択を確定させる
+      b.querySelector('.sh-del').onclick=e=>{e.stopPropagation();e.preventDefault();   // 履歴を1件だけ削除（一覧は開いたまま）
+        const ol=box.querySelector('.sh-list'),st=ol?ol.scrollTop:0;
+        try{localStorage.setItem('tabi_search_hist',JSON.stringify(getSearchHist().filter(x=>!(x.name===it.name&&x.lat===it.lat&&x.lng===it.lng))));}catch(_){}
+        renderHist(box,onPick);const nl=box.querySelector('.sh-list');if(nl)nl.scrollTop=st;};
       b.onclick=()=>onPick(it);box.appendChild(b);});
     const ls=document.createElement('div');ls.className='sh-list';[...box.querySelectorAll('.sh-item')].forEach(b=>ls.appendChild(b));box.appendChild(ls);   /* 5件ぶんの高さで、それより前はスクロール */
     hd.querySelector('.sh-clr').onclick=()=>{localStorage.removeItem('tabi_search_hist');renderHist(box,onPick);};
@@ -3931,11 +3948,15 @@ window.guideCreditsOpen=guideCreditsOpen;
 
 // ===== 距離円バッファ（レイヤー管理・複数同時描画・5〜30・50km） =====
 let bufferLayers=[]; // {id,name,center,shapes[],visible}
+// 距離円の色：ナイト（ダーク）は白、昼（ライト）は黒。テーマ切替時は描画済みの円も塗り直す
+function bufColor(){return currentTheme==='dark'?'#ffffff':'#000000';}
+function recolorBuffers(){const c=bufColor();bufferLayers.forEach(b=>b.shapes.forEach(s=>{try{if(s instanceof google.maps.Circle)s.setOptions({strokeColor:c});else{const l=s.getLabel();if(l)s.setLabel(Object.assign({},l,{color:c}));}}catch(e){}}));try{renderLayerPanel();}catch(e){}}
 function drawBuffer(lat,lng,name){
   const id=Date.now()+Math.floor(Math.random()*1000);const shapes=[];
   [5,10,15,20,25,30,50,100].forEach(km=>{
-    shapes.push(new google.maps.Circle({center:{lat,lng},radius:km*1000,strokeColor:cssvar('--accent'),strokeWeight:1.5,strokeOpacity:.7,fillOpacity:0,map,clickable:false,zIndex:1}));
-    shapes.push(new google.maps.Marker({position:{lat:lat+km/111,lng},map,clickable:false,icon:{path:google.maps.SymbolPath.CIRCLE,scale:0.01,fillOpacity:0,strokeOpacity:0},label:{text:km+'km',fontSize:'10px',fontWeight:'700',color:cssvar('--accent')}}));
+    const bc=bufColor();
+    shapes.push(new google.maps.Circle({center:{lat,lng},radius:km*1000,strokeColor:bc,strokeWeight:1.5,strokeOpacity:.75,fillOpacity:0,map,clickable:false,zIndex:1}));
+    shapes.push(new google.maps.Marker({position:{lat:lat+km/111,lng},map,clickable:false,icon:{path:google.maps.SymbolPath.CIRCLE,scale:0.01,fillOpacity:0,strokeOpacity:0},label:{text:km+'km',fontSize:'10px',fontWeight:'700',color:bc}}));
   });
   bufferLayers.push({id,name:name||'地点',center:{lat,lng},shapes,visible:true});
   document.getElementById('bufClear').style.display='block';renderLayerPanel();
@@ -4294,7 +4315,7 @@ function renderLayerPanel(){
   const lineKeys=Object.keys(lineLayers);
   lineKeys.forEach(key=>{const L=lineLayers[key];const sub=L.overpass?(L.loading?'取得中…':((L.lines?L.lines.length:0)+'本・この範囲')):'全国強調';h+=`<div class="ly-item"><span class="ly-sw ln-sw${L.visible?' on':''}" data-k="${key}" style="border:1px solid ${L.def.swatch};"></span><span class="ly-name">${L.label} <small style="color:var(--muted);font-weight:500;">${sub}</small></span><button class="ly-del ln-del" data-k="${key}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   if(isoShapes.length)h+=`<div class="ly-item"><span class="ly-sw ly-iso-sw${isoVisible?' on':''}" style="border:1px solid #1a73e8;"></span><span class="ly-name">到達圏</span><button class="ly-del" id="lyIsoDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
-  bufferLayers.forEach(bf=>{const col=cssvar('--accent');h+=`<div class="ly-item"><span class="ly-sw buf-sw${bf.visible?' on':''}" data-id="${bf.id}" style="border:1px solid ${col};"></span><span class="ly-name">距離円：${escapeHtml(bf.name)}</span><button class="ly-del buf-del" data-id="${bf.id}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
+  bufferLayers.forEach(bf=>{const col=bufColor();h+=`<div class="ly-item"><span class="ly-sw buf-sw${bf.visible?' on':''}" data-id="${bf.id}" style="border:1px solid ${col};"></span><span class="ly-name">距離円：${escapeHtml(bf.name)}</span><button class="ly-del buf-del" data-id="${bf.id}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   if(savedPins.length){
     const anyVis=savedPins.some(p=>p.visible!==false);
     // ピンは1件の「ピン」グループに集約。ヘッダをタップで一覧を展開/折りたたみ（スペース節約）
@@ -5720,10 +5741,15 @@ function buildRestPath(){
 }
 function posAtTime(t){const rp=buildRestPath()||lastRouteTimeline;for(const p of rp){if(p.t>=t)return {lat:p.lat,lng:p.lng};}return rp.length?{lat:rp[rp.length-1].lat,lng:rp[rp.length-1].lng}:null;}
 function nearestPlace(res,pt){let best=res[0],bd=1e18;res.forEach(p=>{const la=p.geometry.location.lat(),ln=p.geometry.location.lng();const d=(la-pt.lat)*(la-pt.lat)+(ln-pt.lng)*(ln-pt.lng);if(d<bd){bd=d;best=p;}});return best;}
-function restHead(){const noRest=!(restMin>0);return `<div class="rs-label">休憩の設定</div><div class="seg" id="restSeg" style="margin-bottom:8px;"><button data-r="0"${noRest?' class="on"':''}>休憩なし</button><button data-r="90"${restMin===90?' class="on"':''}>1.5時間ごと</button><button data-r="120"${restMin===120?' class="on"':''}>2時間ごと</button><button data-r="180"${restMin===180?' class="on"':''}>3時間ごと</button></div><label class="opt" style="width:100%;justify-content:space-between;${noRest?'opacity:.4;':''}">1回の休憩時間（既定）<span><input type="number" min="0" max="600" id="restStayIn" value="${restStay}"${noRest?' disabled':''} style="width:60px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font-size:14px;text-align:right;">分</span></label><button id="restResetBtn" class="rest-reset-btn"${noRest?' disabled':''} title="手入力した休憩時間をすべて既定（1回の休憩時間）に戻します">↺ 休憩時間を一括で既定にリセット</button>`;}
+// 休憩の設定：費用の詳細設定と同じく、見出しだけの小さな形に畳んでおく（開閉はこの端末に記憶）
+function restChip(){return !(restMin>0)?'休憩なし':((restMin%60?(restMin/60).toFixed(1):restMin/60)+'時間ごと・1回'+restStay+'分');}
+function restHead(){const noRest=!(restMin>0);return `<div class="rest-head" id="restHead" role="button" tabindex="0" aria-label="休憩の設定を開く・閉じる">休憩の設定<span class="rest-chip">${restChip()}</span></div><div class="rest-body"><div class="seg" id="restSeg" style="margin-bottom:8px;"><button data-r="0"${noRest?' class="on"':''}>休憩なし</button><button data-r="90"${restMin===90?' class="on"':''}>1.5時間ごと</button><button data-r="120"${restMin===120?' class="on"':''}>2時間ごと</button><button data-r="180"${restMin===180?' class="on"':''}>3時間ごと</button></div><label class="opt" style="width:100%;justify-content:space-between;${noRest?'opacity:.4;':''}">1回の休憩時間（既定）<span><input type="number" min="0" max="600" id="restStayIn" value="${restStay}"${noRest?' disabled':''} style="width:60px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font-size:14px;text-align:right;">分</span></label><button id="restResetBtn" class="rest-reset-btn"${noRest?' disabled':''} title="手入力した休憩時間をすべて既定（1回の休憩時間）に戻します">↺ 休憩時間を一括で既定にリセット</button></div>`;}
 function wireRestCtl(){
+  const sec0=document.getElementById('restSec'),hd=document.getElementById('restHead');
+  if(sec0){let f='1';try{f=localStorage.getItem('tabi_rest_fold')||'1';}catch(e){}sec0.classList.toggle('fold',f==='1');}
+  if(hd){const tg=()=>{sec0.classList.toggle('fold');try{localStorage.setItem('tabi_rest_fold',sec0.classList.contains('fold')?'1':'0');}catch(e){}};hd.onclick=tg;hd.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg();}};}
   const seg=document.getElementById('restSeg');if(seg)seg.onclick=(e)=>{const b=e.target.closest('button');if(!b)return;restMin=+b.dataset.r;deletedRestTs=[];restStayOv={};[...seg.children].forEach(x=>x.classList.toggle('on',x===b));suggestRests();};
-  const si=document.getElementById('restStayIn');if(si)si.onchange=()=>{restStay=Math.max(0,Math.min(600,parseInt(si.value)||0));lastRests.forEach(r=>{if(!(r.t!=null&&restStayOv[r.t]!=null)){r.stay=restStay;r.depOv=null;}});renderItinerary();updateCost();persistState();}; // 既定変更は手入力していない休憩のみ更新
+  const si=document.getElementById('restStayIn');if(si)si.onchange=()=>{restStay=Math.max(0,Math.min(600,parseInt(si.value)||0));{const c=document.querySelector('#restSec .rest-chip');if(c)c.textContent=restChip();}lastRests.forEach(r=>{if(!(r.t!=null&&restStayOv[r.t]!=null)){r.stay=restStay;r.depOv=null;}});renderItinerary();updateCost();persistState();}; // 既定変更は手入力していない休憩のみ更新
   const rb=document.getElementById('restResetBtn');if(rb)rb.onclick=()=>{restStayOv={};lastRests.forEach(r=>{r.stay=restStay;r.stayManual=false;r.depOv=null;});renderItinerary();updateCost();persistState();showStatus('全休憩の時間を既定（'+restStay+'分）にリセットしました',false);hideStatusLater();}; // 一律で既定に戻す
 }
 // 指定drive秒で高速走行中か（events: in=流入/料金所, out=流出）
@@ -7196,7 +7222,7 @@ function renderFavs(){
   row.style.display='flex';row.innerHTML='';
   favs.forEach((f,i)=>{
     const chip=document.createElement('div');chip.style.cssText='display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:5px 8px 5px 11px;';
-    const b=document.createElement('button');b.textContent='★ '+f.name.split(',')[0];b.style.cssText='border:none;background:none;color:var(--fg);font-weight:700;cursor:pointer;font-size:12px;padding:0;';b.onclick=()=>addPoint(f.lat,f.lng,f.name);
+    const b=document.createElement('button');b.textContent=(FEST?'★ ':'')+f.name.split(',')[0];b.style.cssText='border:none;background:none;color:var(--fg);font-weight:700;cursor:pointer;font-size:12px;padding:0;';b.onclick=()=>addPoint(f.lat,f.lng,f.name);
     const x=document.createElement('button');x.textContent='✕';x.style.cssText='border:none;background:none;color:var(--muted);cursor:pointer;font-size:11px;padding:0;';x.onclick=()=>{const a=getFavs();a.splice(i,1);saveFavs(a);renderFavs();};
     chip.appendChild(b);chip.appendChild(x);row.appendChild(chip);
   });
@@ -9673,6 +9699,7 @@ function navRender(){
 async function navWakeOn(){try{if('wakeLock' in navigator){navWake=await navigator.wakeLock.request('screen');navWake.addEventListener('release',()=>{navWake=null;});}}catch(e){}}
 function navWakeOff(){try{if(navWake){navWake.release();navWake=null;}}catch(e){}}
 function navStart(){
+  if(!FEST)return;   // ドライブ版では廃止
   if(!lastLegSteps||!lastLegSteps.length||!(typeof lastFullPath!=='undefined'&&lastFullPath&&lastFullPath.length>1)){
     showStatus('先にルートを計算してください（2地点以上を設定）',false);hideStatusLater();return;}
   if(!navRebuild()){showStatus('このルートでは案内できません。ルートを再計算してください',false);hideStatusLater();return;}
@@ -9712,7 +9739,7 @@ function navHandoff(){
 }
 (function(){
   const on=(id,fn)=>{const b=document.getElementById(id);if(b)b.onclick=fn;};
-  on('navStartBtn',()=>navStart());
+  if(FEST)on('navStartBtn',()=>navStart());else{const b=document.getElementById('navStartBtn');if(b)b.remove();}   // ドライブ版ではナビ開始（走行支援ナビ）を廃止
   on('nvStop',()=>navStop('走行支援ナビを終了しました'));
   on('nvGmap',()=>navHandoff());
   on('nvVoice',()=>{navVoiceOn=!navVoiceOn;
@@ -10000,7 +10027,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=5"><\/script><script src="img-export.js?v=20"><\/script><script src="road-wx.js?v=5"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=6"><\/script><script src="img-export.js?v=20"><\/script><script src="road-wx.js?v=5"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

@@ -19,7 +19,16 @@ const IC={text:sv('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'),note:sv('<path d="M5
   front:sv('<rect x="8" y="8" width="12" height="12" rx="2" fill="currentColor"/><path d="M5 15.5V6a2 2 0 0 1 2-2h8.5"/>'),back:sv('<rect x="4" y="4" width="12" height="12" rx="2"/><path d="M19 8.5V17a2 2 0 0 1-2 2H8.5" /><path d="M12 12h8v8h-8z" fill="currentColor"/>'),
   copy:sv('<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 5.5A1.5 1.5 0 0 0 14 4H5.5A1.5 1.5 0 0 0 4 5.5V14a1.5 1.5 0 0 0 1.5 1.5"/>'),del:TRASH,
   pen:sv('<path d="M4 20h4.2L20 8.2 15.8 4 4 15.8z"/><path d="M14.4 5.4l4.2 4.2"/>')};
-const SHAPES=[['rect','四角形'],['round','角丸'],['ellipse','円'],['tri','三角形'],['star','星'],['line','直線'],['arrow','矢印']];
+// アイコン：丸い下地（塗り）の上に絵柄（線の色）を描く。24×24の枠で描き、塗りの部分は currentColor
+const ICONS={
+  inn:['宿泊','#5856d6','<path d="M5 7.5v10M5 14.5h14v3M19 14.5V12a2 2 0 0 0-2-2h-6.5v4.5"/><circle cx="7.9" cy="11.6" r="1.4" fill="currentColor" stroke="none"/>'],
+  train:['在来線','#34c759','<rect x="7" y="4.8" width="10" height="11" rx="2.6"/><path d="M7 10.3h10M9.4 15.8 8 19M14.6 15.8 16 19"/><circle cx="9.6" cy="13" r=".9" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13" r=".9" fill="currentColor" stroke="none"/>'],
+  shink:['新幹線','#007aff','<path d="M4 15.5h12.2c2.3 0 3.8-1 3.8-2.1 0-1.3-2.4-2.6-5.6-4L12.2 8.3H4z"/><path d="M6.3 11.3h3.6M4 18.7h16"/>'],
+  camp:['キャンプ','#ff9500','<path d="M4.2 17.8 12 6l7.8 11.8z"/><path d="M10 17.8l2-4.2 2 4.2M3 17.8h18"/>'],
+  onsen:['温泉','#ff3b30','<path d="M5 14.3c0 2.6 3.1 4.6 7 4.6s7-2 7-4.6"/><path d="M8.6 13c-1.1-1.3-1.1-2.4 0-3.6s1.1-2.4 0-3.6M12 13c-1.1-1.3-1.1-2.4 0-3.6s1.1-2.4 0-3.6M15.4 13c-1.1-1.3-1.1-2.4 0-3.6s1.1-2.4 0-3.6"/>'],
+  sky:['星空','#1c1c1e','<path d="M15.2 6a6.2 6.2 0 1 0 3.9 11 5 5 0 0 1-3.9-11z"/><path d="M7.6 5.4l.55 1.3 1.3.55-1.3.55-.55 1.3-.55-1.3-1.3-.55 1.3-.55zM10.6 9.8l.35.85.85.35-.85.35-.35.85-.35-.85-.85-.35.85-.35z" fill="currentColor" stroke="none"/>']};
+const isIcon=it=>it.t==='shape'&&!!ICONS[it.sh];
+const SHAPES=[['rect','四角形'],['round','角丸'],['ellipse','円'],['tri','三角形'],['star','星'],['line','直線'],['arrow','矢印']].concat(Object.keys(ICONS).map(k=>[k,ICONS[k][0]]));
 const SH_NAME=Object.fromEntries(SHAPES);
 const COLORS=['#1c1c1e','#ffffff','#ff3b30','#ff9500','#ffcc00','#34c759','#30b0c7','#007aff','#5856d6','#af52de','#ff2d55','#8e8e93'];
 const NOTES=['#ffe27a','#ffc9a3','#ffb8c9','#d9c7ff','#b5dcff','#bff0c9','#ffffff','#e5e5ea'];
@@ -74,6 +83,8 @@ function ensureOv(){
 }
 function rebuild(){if(!box)return;els.forEach((e,id)=>{if(!get(id)){e.remove();els.delete(id);}});items.forEach(paint);layout();}
 function shapeSvg(it){
+  if(ICONS[it.sh]){const g=it.stroke==='none'?'#ffffff':it.stroke,bg=it.fill==='none'?'':`<circle cx="12" cy="12" r="11.6" fill="${it.fill}"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="none" width="100%" height="100%">${bg}<g color="${g}" fill="none" stroke="${g}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[it.sh][2]}</g></svg>`;}
   const w=it.w,h=it.h,s=it.stroke==='none'?0:it.sw,m=s/2,f=it.fill,a=`fill="${f}" stroke="${it.stroke}" stroke-width="${s}" stroke-linejoin="round"`;let g='';
   const W=Math.max(1,w-s),H=Math.max(1,h-s);
   if(it.sh==='rect'||it.sh==='round')g=`<rect x="${m}" y="${m}" width="${W}" height="${H}" rx="${it.sh==='round'?Math.min(W,H)*.18:0}" ${a}/>`;
@@ -121,7 +132,7 @@ function frame(){
   if(!selEl)return;const it=sel&&get(sel);
   if(!on||!it||!it.vis||!els.get(it.id)||els.get(it.id).style.display==='none'){selEl.style.display='none';selEl.dataset.k='';return;}
   const s=scaleOf(it),W=it.w*s,H=it._h*s,p=toPx(it);
-  let hs=isLine(it)?['p1','p2']:HANDLES[it.t].filter(h=>h.length===2||(h==='n'||h==='s'?W>=54:H>=54));
+  let hs=isLine(it)?['p1','p2']:(isIcon(it)?['nw','ne','sw','se']:HANDLES[it.t]).filter(h=>h.length===2||(h==='n'||h==='s'?W>=54:H>=54));
   if(editing===it.id)hs=[];else if(!isLine(it))hs=hs.concat('rot');
   const key=it.id+hs.join();if(selEl.dataset.k!==key){selEl.dataset.k=key;selEl.innerHTML=hs.map(h=>`<i class="me-h h-${h}" data-h="${h}"></i>`).join('');selEl.querySelectorAll('.me-h').forEach(bindHandle);}
   Object.assign(selEl.style,{display:'block',left:p.x-W/2+'px',top:p.y-H/2+'px',width:W+'px',height:H+'px',transform:`rotate(${it.r}deg)`,zIndex:items.length+5});
@@ -158,7 +169,7 @@ function bindHandle(h){
         it.r=Math.round(a*10)/10;it.w=L/s;const t=it.r*Math.PI/180;setPx(it,fx+sg*Math.cos(t)*L/2,fy+sg*Math.sin(t)*L/2);redraw();},m=>{if(m)commit();});return;}
     const hx=k.includes('e')?1:k.includes('w')?-1:0,hy=k.includes('s')?1:k.includes('n')?-1:0,[ox,oy]=rot(-hx*w0/2,-hy*h0/2),ax=c.x+ox,ay=c.y+oy;   // 反対側の角・辺を固定
     drag(h,e,(dx,dy,v)=>{const [lx,ly]=inv(dx,dy);let w=w0+hx*lx,hh=h0+hy*ly;
-      if(hx&&hy&&(it.t!=='shape'&&it.t!=='note'||v.shiftKey)){const q=Math.max(24/Math.max(w0,h0),(w*w0+hh*h0)/(w0*w0+h0*h0));w=w0*q;hh=h0*q;if(it.t==='text')it.fs=clamp(fs0*q,6,300);}
+      if(hx&&hy&&(it.t!=='shape'&&it.t!=='note'||isIcon(it)||v.shiftKey)){const q=Math.max(24/Math.max(w0,h0),(w*w0+hh*h0)/(w0*w0+h0*h0));w=w0*q;hh=h0*q;if(it.t==='text')it.fs=clamp(fs0*q,6,300);}
       w=Math.max(16,w);hh=Math.max(16,hh);it.w=w/s;if(it.t!=='text')it.h=hh/s;
       paint(it);place(it);const H=it._h*s,[mx,my]=rot(hx*it.w*s/2,hy*H/2);let cx=ax+mx,cy=ay+my;
       if(!hy&&it.t==='text'){const [ux,uy]=rot(0,(H-h0)/2);cx+=ux;cy+=uy;}   // 幅だけ変えて行数が増えたら下に伸ばす
@@ -196,10 +207,12 @@ function add(o){
   const it=Object.assign({id:uid(),z:Math.round((map.getZoom()||12)*100)/100,r:0,sm:'auto',fill:'none',stroke:'none',sw:3,op:1,col:'#1c1c1e',fs:18,b:false,al:'left',text:'',fr:'',vis:true},o);
   const p=centerPx();setPx(it,p.x,p.y);items.push(it);paint(it);place(it);pal=null;shMenu=false;phMenu=false;sel=it.id;frame();return it;
 }
-function addText(){const it=add({t:'text',w:200,h:30,fs:24,b:true,al:'center',col:mapIsDark()?'#ffffff':'#1c1c1e',text:'テキスト'});if(it)startText(it.id,true);}
-function addNote(){const it=add({t:'note',w:150,h:150,fs:16,fill:NOTES[0]});if(it)startText(it.id,true);}
-function addShape(sh){const ln=sh==='line'||sh==='arrow',sq=sh==='ellipse'||sh==='star';
-  const it=add({t:'shape',sh,sm:'map',w:ln?160:sq?130:170,h:ln?24:sq?130:115,stroke:ln?'#ff3b30':'#007aff',sw:ln?5:3,fill:ln?'none':'#007aff',op:ln?1:.45});if(it)commit();}
+function addText(){const it=add({t:'text',w:130,h:22,fs:15,b:true,al:'center',col:mapIsDark()?'#ffffff':'#1c1c1e',text:'テキスト'});if(it)startText(it.id,true);}
+function addNote(){const it=add({t:'note',w:92,h:92,fs:12,fill:NOTES[0]});if(it)startText(it.id,true);}
+function addShape(sh){
+  if(ICONS[sh]){const it=add({t:'shape',sh,sm:'auto',w:30,h:30,stroke:'#ffffff',sw:2,fill:ICONS[sh][1],op:1});if(it)commit();return;}   // アイコンは寄っても大きくならない（読みやすい大きさのまま）
+  const ln=sh==='line'||sh==='arrow',st=sh==='star',sq=sh==='ellipse';   // 初期は小さめ。直線・矢印・星は特に小さく
+  const it=add({t:'shape',sh,sm:'map',w:ln?80:st?34:sq?130:170,h:ln?14:st?34:sq?130:115,stroke:ln?'#ff3b30':'#007aff',sw:ln?3:st?2:3,fill:ln?'none':'#007aff',op:ln?1:.45});if(it)commit();}
 function pickPhoto(fr){phFr=fr;const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.style.display='none';document.body.appendChild(i);   // iPhone で選択後に消えないよう、使い終わるまで置いておく
   i.onchange=()=>{const f=[...i.files];i.remove();addPhotos(f);};i.click();}
 async function shrink(file){
@@ -231,14 +244,15 @@ function panel(){
   const p=$('editPanel');if(!p||!on)return;const it=sel&&get(sel);
   const tool=(k,l)=>`<button type="button" class="me-tool${(k==='shape'&&shMenu)||(k==='photo'&&phMenu)?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
   let h=`<div class="me-row me-tools">${tool('text','テキスト')}${tool('note','付箋')}${tool('shape','図形')}${tool('photo','写真')}<span class="me-sp"></span><button type="button" class="me-ib" data-a="undo" aria-label="元に戻す" title="元に戻す"${hp<=0?' disabled':''}>${IC.undo}</button><button type="button" class="me-ib" data-a="redo" aria-label="やり直す" title="やり直す"${hp>=hist.length-1?' disabled':''}>${IC.redo}</button></div>`;
-  if(shMenu)h+='<div class="me-row me-shapes">'+SHAPES.map(([k,l])=>{const ln=k==='line'||k==='arrow';return `<button type="button" class="me-shp" data-sh="${k}" title="${l}" aria-label="${l}"><span>${shapeSvg({sh:k,w:24,h:k==='rect'||k==='round'?18:24,stroke:'#8e8e93',sw:ln?2.4:2,fill:'none'})}</span></button>`;}).join('')+'</div>';
+  if(shMenu)h+='<div class="me-row me-shapes">'+SHAPES.map(([k,l])=>{const ln=k==='line'||k==='arrow';return (k==='inn'?'<span class="me-lab">アイコン</span>':'')+`<button type="button" class="me-shp" data-sh="${k}" title="${l}" aria-label="${l}"><span>${shapeSvg({sh:k,w:24,h:k==='rect'||k==='round'?18:24,stroke:'#8e8e93',sw:ln?2.4:2,fill:'none'})}</span></button>`;}).join('')+'</div>';
   if(phMenu)h+='<div class="me-row me-phm"><span class="me-lab">写真の枠</span>'+[['w','白い枠'],['k','黒い枠'],['','枠なし']].map(([k,l])=>`<button type="button" class="me-tb me-frb" data-ph="${k}"><i class="fr-${k||'n'}"></i>${l}</button>`).join('')+'</div>';
   if(it){
     const txt=it.t==='text'||it.t==='note',ln=isLine(it),sw=(k,l,c)=>`<button type="button" class="me-sw${pal===k?' on':''}" data-p="${k}"><i style="${c==='none'?'':'background:'+c}" class="${c==='none'?'no':''}"></i>${l}</button>`;
     const num=(k,l,v)=>`<span class="me-num"><button type="button" data-n="${k}" data-d="-1" aria-label="${l}を小さく">−</button><b title="${l}">${l} ${v}</b><button type="button" data-n="${k}" data-d="1" aria-label="${l}を大きく">＋</button></span>`;
     let r='';
     if(txt)r+=`<button type="button" class="me-tb" data-a="edit">${editing===it.id?'入力を終える':IC.pen+'文字を編集'}</button>`+num('fs','文字',Math.round(it.fs))+`<button type="button" class="me-ib me-b${it.b?' on':''}" data-a="bold" aria-label="太字" title="太字">B</button><button type="button" class="me-ib" data-a="align" aria-label="文字の揃え" title="文字の揃え">${IC[it.al]}</button>`+sw('col','文字',it.col)+sw('fill',it.t==='note'?'紙':'背景',it.fill);
-    if(it.t==='shape')r+=(ln?'':sw('fill','塗り',it.fill))+sw('stroke','線',it.stroke)+num('sw','太さ',Math.round(it.sw*10)/10);
+    if(isIcon(it))r+=sw('fill','下地',it.fill)+sw('stroke','絵柄',it.stroke);
+    else if(it.t==='shape')r+=(ln?'':sw('fill','塗り',it.fill))+sw('stroke','線',it.stroke)+num('sw','太さ',Math.round(it.sw*10)/10);
     if(it.t==='photo')r+='<span class="me-segp"><b>枠</b>'+[['','なし'],['w','白'],['k','黒']].map(([k,l])=>`<button type="button" class="${it.fr===k?'on':''}" data-fr="${k}">${l}</button>`).join('')+'</span>';
     if(editing!==it.id)r+=`<label class="me-op">透明度<input type="range" min="0" max="90" step="5" value="${Math.round((1-it.op)*100)}" id="meOp" aria-label="透明度"></label>`;
     r+=`<button type="button" class="me-tb${it.sm==='map'?' on':''}" data-a="sm" title="オン：地図を拡大・縮小すると同じ割合で伸び縮みする／オフ：読みやすい大きさを保つ">地図に合わせて拡大</button>`;
@@ -278,7 +292,7 @@ function open(){on=true;ensureOv();if(box)box.classList.add('on');$('editPanel')
 function close(){if(!on)return;endText();on=false;sel=null;pal=null;shMenu=false;if(box)box.classList.remove('on');$('editPanel').classList.remove('open');frame();}
 
 /* ---------- レイヤー ---------- */
-const nameOf=it=>it.t==='shape'?'図形：'+SH_NAME[it.sh]:it.t==='photo'?'写真':(it.t==='note'?'付箋：':'テキスト：')+((it.text||'').replace(/\s+/g,' ').trim().slice(0,18)||'（空）');
+const nameOf=it=>it.t==='shape'?(ICONS[it.sh]?'アイコン：':'図形：')+SH_NAME[it.sh]:it.t==='photo'?'写真':(it.t==='note'?'付箋：':'テキスト：')+((it.text||'').replace(/\s+/g,' ').trim().slice(0,18)||'（空）');
 function layerHtml(){
   if(!items.length)return '';const any=items.some(i=>i.vis);
   let h=`<div class="ly-item ly-grp" id="meGrpHead"><span class="ly-caret">${expanded?'▾':'▸'}</span><span class="ly-sw me-all${any?' on':''}" title="すべての表示/非表示" style="border:1px solid #e8590c;"></span><span class="ly-name">マップの編集 (${items.length})<small style="color:var(--muted);font-weight:500;">　${expanded?'タップで閉じる':'タップで一覧'}</small></span><button class="ly-del me-delall" title="すべて削除">${TRASH}</button></div>`;
