@@ -26,7 +26,7 @@
   q('meta[name="apple-mobile-web-app-title"]').content='本祭支援';q('meta[name="theme-color"]').content='#000000';})();</script>
 <!-- 配信時にGitHub ActionsがSecretからキーを注入（リポジトリ本体には実キーを置かない）。未注入時はプレースホルダのまま→端末ごとの手入力にフォールバック -->
 <script>window.__TABI_KEYS__={gmap:"__GMAP_KEY__",mapbox:"__MAPBOX_KEY__",festMapId:"__FEST_MAP_ID__"};</script>
-<script src="quake-live.js?v=3" defer></script><!-- 緊急地震速報・地震情報・津波の即時受信と黒帯（本体のあとに動く） -->
+<script src="quake-live.js?v=4" defer></script><!-- 緊急地震速報・地震情報・津波の即時受信と黒帯（本体のあとに動く） -->
 <style>
   :root{
     --tmoff:0px;  /* タクシーメーターを下に出した時に、FAB・時計・凡例を持ち上げる量 */
@@ -538,12 +538,13 @@
   #routeLegend i{width:15px;height:4px;border-radius:2px;display:inline-block;}
   .icon-btn.on{background:var(--accent-btn);color:#fff;}
   .rest-note{font-size:12px;color:var(--muted);line-height:1.6;}
-  #restSec{background:var(--fill);border:none;border-radius:14px;padding:0 12px;margin-top:8px;}
-  #restSec .rest-head{display:flex;align-items:center;gap:8px;padding:11px 0 8px;font-size:13px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;}
+  #routeSheet #restSec{background:var(--fill);border:none;border-radius:12px;padding:0 12px;margin-top:8px;}   /* 見出し1行の細い枠（費用の詳細設定と同じ高さ） */
+  #restSec .rest-head{display:flex;align-items:center;gap:8px;min-height:36px;padding:0;font-size:12.5px;font-weight:800;cursor:pointer;user-select:none;-webkit-user-select:none;}
   #restSec .rest-head::after{content:"";flex:none;width:7px;height:7px;border-right:1.7px solid var(--muted);border-bottom:1.7px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .15s;}
   #restSec .rest-chip{font-size:10.5px;font-weight:700;color:var(--muted);margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%;text-align:right;}
-  #restSec>#restBox{padding-bottom:12px;}
-  #restSec.fold>#restBox{padding-bottom:3px;}
+  #restSec>#restBox{padding-bottom:10px;}
+  #restSec.fold>#restBox{padding-bottom:0;}
+  #restSec .rest-body{padding-top:2px;}
   #restSec.fold .rest-head::after{transform:rotate(-45deg);}
   #restSec.fold .rest-body,#restSec.fold .rest-note{display:none;}
   .itin-note{margin-top:9px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--line);border-radius:9px;font-size:10.8px;color:var(--muted);line-height:1.6;}
@@ -1187,6 +1188,10 @@
   #qkBand .qk-hot{color:#ffd43b;} #qkBand .qk-dim{color:#adb5bd;font-weight:600;}
   #qkBand .qk-warn{background:#e03131;color:#fff;animation:qkPulse .9s ease-in-out infinite alternate;}
   #qkBand .qk-fc{background:#f59f00;color:#000;}
+  html.fest #helpBtn,html.rail #helpBtn{display:none !important;}   /* ヘルプはドライブ版の説明 */
+  @media(min-width:601px){#helpBtn{width:31px;height:31px;align-self:center;}#helpBtn .svgi{width:16px;height:16px;}}   /* 「？」は他の丸ボタンよりひとまわり小さく */
+  html.qk-sea #qkBand{background:#0b7285;} html.qk-sea #qkBand .qk-hot{color:#e3fafc;}   /* 若干の海面変動だけのときは青い帯 */
+  #qkBand .qk-seat{background:#3bc9db;color:#062c33;}
   @keyframes qkPulse{from{background:#e03131;}to{background:#9c1414;}}
   @media (prefers-reduced-motion:reduce){#qkBand .qk-warn{animation:none;}}
   html.qk-on:not(.fest) #disasterBanner{top:var(--qk);}
@@ -1929,6 +1934,7 @@
       <button class="s-clr" id="topClear" title="クリア">✕</button>
     </div>
     <div class="top-actions" id="topActions">
+      <button class="icon-btn" id="helpBtn" title="使い方（ヘルプ）" aria-label="使い方（ヘルプ）"><svg class="svgi" viewBox="0 0 24 24"><path d="M9.1 9.2a3 3 0 1 1 4.4 2.6c-.9.5-1.5 1.1-1.5 2.1v.7"/><circle cx="12" cy="17.7" r=".7" fill="currentColor"/></svg><span class="ib-lab">ヘルプ</span></button>
       <button class="icon-btn" id="clearAllBtn" title="レイヤー・検索ピン・到達圏・距離円・ルートを消去（保存ピン・お気に入りは残す）" aria-label="すべて消去"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg><span class="ib-lab">全消去</span></button>
       <button class="icon-btn" id="toolBtn" title="機能メニュー（雨雲・光害・防災）" aria-label="機能メニュー"><svg class="svgi" viewBox="0 0 24 24"><path d="M15.4 5.3a4.2 4.2 0 0 0-5.2 5.2l-6.3 6.3a1.9 1.9 0 1 0 2.7 2.7l6.3-6.3a4.2 4.2 0 0 0 5.2-5.2l-2.6 2.6-2.2-.6-.6-2.2z"/></svg><span class="ib-lab">機能</span></button>
       <button class="icon-btn" id="themeBtn" title="テーマ切替" aria-label="テーマ切替"><span class="ib-ic" id="themeIcon"><svg class="svgi" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="ib-lab">テーマ</span></button>
@@ -3186,6 +3192,12 @@ function drawIso(mbData,sel,center){
 }
 function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
+// ヘルプ（使い方）：初めて押したときに help.js を読み込む
+(function(){const b=document.getElementById('helpBtn');if(!b)return;let ld=null;
+  b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
+    if(window.tabiHelp){tabiHelp.open();return;}
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=1';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});})();
 // どの画面からでも押せる「全消去」：レイヤー・ピン・到達圏・距離円・保存車両・ルートをまとめて消去
 function clearAllObjects(){
   if(!confirm('地図上のレイヤー・到達圏・距離円・検索ピン・ルート（ルートタブの行程と割り勘の車両）をすべて消去します。\n「移動の軌跡」「マップの編集」で置いたものも消えます。\n※「保存済みのピン集合」と「お気に入り登録された施設」は残ります。よろしいですか？'))return;
@@ -6092,7 +6104,7 @@ document.addEventListener('DOMContentLoaded',()=>{const x=document.getElementByI
 const TSU_COL={3:'#a11bbf',2:'#e60000',1:'#f2c200',0.5:'#3bc9db'}, TSU_LAB={3:'大津波警報',2:'津波警報',1:'津波注意報',0.5:'若干の海面変動'};
 let tsunamiValidUntil=0,tsunamiHasWarn=false;
 function tsuGrade(name){if(!name||name.indexOf('解除')>=0)return 0;if(name.indexOf('若干の海面変動')>=0)return 0.5;if(name.indexOf('大津波')>=0)return 3;if(name.indexOf('津波警報')>=0)return 2;if(name.indexOf('津波注意')>=0)return 1;return 0;}
-function clearTsunamiShapes(){tsunamiShapes.forEach(s=>s.setMap(null));tsunamiShapes=[];curTsunamiBanner=null;refreshDisasterBanner();}
+function clearTsunamiShapes(){tsunamiShapes.forEach(s=>s.setMap(null));tsunamiShapes=[];curTsunamiBanner=null;refreshDisasterBanner();try{if(window.quakeLive&&quakeLive.setSea)quakeLive.setSea(null);}catch(e){}}
 async function ensureTsunamiGeo(){if(tsunamiGeo)return tsunamiGeo;tsunamiGeo=await (await fetch('https://www.jma.go.jp/bosai/common/const/geojson/tsunami.json',{cache:'force-cache'})).json();return tsunamiGeo;}
 function drawTsunami(items){
   clearTsunamiShapes();
@@ -6108,6 +6120,10 @@ function drawTsunami(items){
     let parts=[];[3,2,1,0.5].forEach(g=>{if(names[g].length)parts.push('<b>'+TSU_LAB[g]+'</b>：'+names[g].slice(0,6).join('、')+(names[g].length>6?' ほか':''));});
     if(maxG>=1)curTsunamiBanner={color:TSU_COL[maxG],html:'津波情報　'+parts.join('　／　')+'　<span style="font-weight:600;opacity:.9;">海岸・河口から離れ高台へ避難してください</span>'};
     else{const v=tsunamiValidUntil?new Date(tsunamiValidUntil):null,vt=v?'（'+(v.getMonth()+1)+'/'+v.getDate()+' '+v.getHours()+':'+String(v.getMinutes()).padStart(2,'0')+'ごろまで）':'';
+      // ドライブ版：地震・津波と同じ最上部の帯に1行で出す（帯の色は青）。帯が使えないとき・本祭支援ツールは、これまでどおり帯の下のお知らせ
+      const it=h=>'<span class="qk-it">'+h+'</span>',sea='<span class="qk-tag qk-seat">若干の海面変動</span>'+it('津波予報：'+names[0.5].map(escapeHtml).slice(0,12).join('、')+(names[0.5].length>12?' ほか':'')+vt)+it('<span class="qk-hot">被害の心配はありませんが、海に入っての作業や釣り・海水浴などは注意してください</span>');
+      let inBand=false;try{inBand=!FEST&&!!(window.quakeLive&&quakeLive.setSea&&quakeLive.setSea(sea));}catch(e){}
+      if(inBand){curTsunamiBanner=null;refreshDisasterBanner();return;}
       curTsunamiBanner={color:'#0b7285',html:'津波予報　'+parts.join('　／　')+vt+'　<span style="font-weight:600;opacity:.9;">被害の心配はありませんが、海に入っての作業や釣り・海水浴などは注意してください</span>'};}
   }else curTsunamiBanner=null;
   refreshDisasterBanner();
