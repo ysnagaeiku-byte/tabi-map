@@ -3921,7 +3921,7 @@ function tourCard(it){const d=guide.tour;const el=document.createElement('articl
   if(it.x){const w=document.createElement('div');w.className='tg-warn';w.textContent='注意：'+it.x;b.appendChild(w);}
   const acts=document.createElement('div');acts.className='tg-acts';
   const go=document.createElement('button');go.type='button';go.className='tg-go';go.textContent='地図で見る';go.onclick=()=>tourLocate(it);acts.appendChild(go);
-  const u=gUrl(it.u);if(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.textContent=it.sc?'公式ページ':'県の観光公式サイト';acts.appendChild(a);}
+  const u=gUrl(it.u);if(u){const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.textContent=it.sc?'公式ページ':((()=>{const n=tourPrefName(it.p)||'';const k=/道$/.test(n)?'道':/都$/.test(n)?'都':/府$/.test(n)?'府':'県';return k+'の観光公式サイト';})());acts.appendChild(a);}
   b.appendChild(acts);el.appendChild(b);return el;
 }
 function tourGeoAll(){try{return JSON.parse(localStorage.getItem(TOUR_GEO_KEY)||'{}')||{};}catch(e){return {};}}
@@ -4389,8 +4389,9 @@ function renderLayerPanel(){
   }
   if(window.trackLog)h+=trackLog.layerHtml();   // 移動の軌跡
   if(window.mapEdit)h+=mapEdit.layerHtml();     // マップの編集
-  const nCar=savedRoutes.length;savedRoutes.forEach(r=>{if(r.car&&(r.car>nCar||r.car<1))r.car=null;});   // 号車No.はルートの数まで（ルートを消して数が減ったら外す）
+  const nCar=savedRoutes.filter(r=>!r.manual).length;savedRoutes.forEach(r=>{if(r.car&&(r.car>nCar||r.car<1))r.car=null;});   // 号車No.はルートの数まで（ルートを消して数が減ったら外す）
   savedRoutes.forEach((r,i)=>{
+    if(r.manual)return;   // 割り勘の「追加の費用」は地図に出ないのでレイヤーには並べない
     h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${r.car?`<span class="car-no" style="background:${r.color}">${r.car}号車</span>`:''}${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・¥${r.toll.toLocaleString()}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
     h+=`<div class="ly-acts"><button class="ly-btn ly-ren" data-e="${i}" title="この車両の表示名を変えます">${SVG_PEN}名前を変更</button>${(r.pts&&r.pts.length)?`<button class="ly-btn ly-reedit" data-ed="${i}" title="この車両の地点をルートタブに読み込み、経由地や順番を編集します">${SVG_ROUTE}工程を再編集</button>`:''}${nCar>=2?`<label class="ly-btn ly-car" title="複数台で走るときの号車No.（1台のドライブを区切ったルートには同じ番号を付けるか、なしのまま）">号車<select data-car="${i}" aria-label="号車No."><option value="">なし</option>${Array.from({length:nCar},(_,k)=>`<option value="${k+1}"${r.car===k+1?' selected':''}>${k+1}号車</option>`).join('')}</select></label>`:''}</div>`;
   });
@@ -4399,7 +4400,7 @@ function renderLayerPanel(){
     h=`<div class="ly-item ly-grp"><span class="ly-sw fw-all${festWayOn?' on':''}" style="border:1px solid #f76707;cursor:pointer;" title="構内の動線を${festWayOn?'消す':'表示'}"></span><span class="ly-name">構内の動線 <small style="color:var(--muted);font-weight:500;">${festWayOn?nOn+'/'+FEST_WAYL.length+'要素':'非表示（左のスイッチ・各要素で表示）'}</small></span>`+(festWayOn?`<button class="ly-del" id="lyFestWayDel" title="構内の動線をすべて消す"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button>`:'')+`</div>`
       +FEST_WAYL.map(([k,lab,col])=>`<div class="ly-item" style="padding-left:14px;"><span class="ly-sw fw-sw${festWayOn&&festWayL[k]?' on':''}" data-k="${k}" style="border:1px solid ${col};"></span><span class="ly-name">${lab}</span></div>`).join('')+h;
   }
-  if(!savedRoutes.length&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!Object.values(spotOn).some(Boolean)&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
+  if(!savedRoutes.some(r=>!r.manual)&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!Object.values(spotOn).some(Boolean)&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
   list.innerHTML=h;
   if(window.trackLog)trackLog.layerBind(list);if(window.mapEdit)mapEdit.layerBind(list);
   list.querySelectorAll('select[data-car]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=()=>{const r=savedRoutes[+s.dataset.car];if(!r)return;r.car=s.value?+s.value:null;persistState();renderLayerPanel();if(document.getElementById('settlePanel').classList.contains('open'))renderSettlePanel();};});
@@ -6324,6 +6325,7 @@ function ceilDep5(arrClock,stayMin){
 function effDwellSec(arrClock,stayMin,depOvSec,lodge){
   if(depOvSec!=null)return Math.max(0,depOvSec);
   if(lodge&&!(stayMin>0)){const d=new Date(arrClock.getFullYear(),arrClock.getMonth(),arrClock.getDate(),9,0,0,0);while(d.getTime()<arrClock.getTime()+6*3600e3)d.setDate(d.getDate()+1);return Math.round((d.getTime()-arrClock.getTime())/1000);}   // 宿泊地：出発を決めていなければ翌朝9:00発
+  if(!(stayMin>0))return 0;   // 滞在0分（通り抜けるだけ）は、出発時刻を5分単位に切り上げない（滞在が数分ずつ足されていた）
   return Math.max(0,Math.round((ceilDep5(arrClock,stayMin).getTime()-arrClock.getTime())/1000));
 }
 // 経由地/目的地・休憩の実効滞在を出発時刻から順に算出。{point[i],rest[idx]={arrSec,depSec,eff}, list, total}
@@ -6525,7 +6527,7 @@ function updateCost(){
   const vehicleTotal=(timesOn?rental:gas+(rentOn?rental:0))+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
   const grand=vehicleTotal;                                              // 総予算
   const totalDisc=(t.longDisc||0)+(t.timeDisc||0)+(t.shuDisc||0);const listPrice=t.toll+totalDisc;
-  document.getElementById('rToll').innerHTML='¥'+t.toll.toLocaleString()+(totalDisc>0?`<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">定価¥${listPrice.toLocaleString()} <span style="color:#2f9e44">−¥${totalDisc.toLocaleString()}(${Math.round(totalDisc/listPrice*100)}%off)</span></div>`:'');
+  document.getElementById('rToll').innerHTML='¥'+t.toll.toLocaleString()+(totalDisc>0?`<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">定価¥${listPrice.toLocaleString()} <span style="color:#2f9e44">−¥${totalDisc.toLocaleString()}${Math.round(totalDisc/listPrice*100)>=1?'('+Math.round(totalDisc/listPrice*100)+'%off)':''}</span></div>`:'');
   document.getElementById('rTotal').textContent='¥'+vehicleTotal.toLocaleString();
   document.getElementById('rGrand').textContent='¥'+grand.toLocaleString();
   const splitN=Math.max(1,parseInt(document.getElementById('splitN').value)||1);const splitRow=document.getElementById('splitRow');
@@ -6827,7 +6829,8 @@ function exportSchedule(){
     }
     if(!isEnd){
       const leg=lastLegs[i]||{km:0,sec:0};
-      rows+='<div class="seg"><span class="seg-ar">↓</span><span class="seg-info"><b>'+fmtDuration(leg.sec||0)+'</b> ・ '+(leg.km||0).toFixed(1)+' km</span><span class="seg-note" contenteditable="true"></span></div>';
+      const legRun=(pT[i+1]!=null&&pT[i+1]>pT[i])?(pT[i+1]-pT[i]):(leg.sec||0);   // 時刻（渋滞込み）と同じ基準の走行時間
+      rows+='<div class="seg"><span class="seg-ar">↓</span><span class="seg-info"><b>'+fmtDuration(legRun)+'</b> ・ '+(leg.km||0).toFixed(1)+' km</span><span class="seg-note" contenteditable="true"></span></div>';
       (lastRests||[]).forEach((r,idx)=>{ if(r.t>=pT[i]&&(i+1>=points.length||r.t<pT[i+1])){const rc=restClock[idx]||{arr:dep,dep:dep,stay:0};
         rows+='<div class="rest"><span class="r-ic">休</span><span class="r-t">'+tl('着')+fmtClock(rc.arr)+'<br>'+tl('発')+fmtClock(rc.dep)+'</span><span class="r-name">'+escapeHtml(stripDir(r.name))+'</span>'+(rc.stay&&(!T||RAIL)?'<span class="r-stay">約'+rc.stay+'分</span>':'')+'</div>';
       }});
@@ -7584,8 +7587,11 @@ function evacAddToRoute(){ // 避難先をルート欄に強制セット（ル�
   renderPoints();computeRoute();
   showStatus('避難先へのルートを計算中…',false);hideStatusLater();
 }
-document.getElementById('layerBtn').onclick=()=>{const p=document.getElementById('layerPanel');document.getElementById('settlePanel').classList.remove('open');const o=p.classList.toggle('open');if(o)renderLayerPanel();};
-document.getElementById('settleBtn').onclick=()=>{const p=document.getElementById('settlePanel');document.getElementById('layerPanel').classList.remove('open');const o=p.classList.toggle('open');if(o)renderSettlePanel();};
+// 右下のパネル（レイヤー・割り勘）を開いたとき、上から下りているカスタム/観光特集のパネルと重なるなら、そちらを閉じる（下に隠れて操作できなかった）
+function closeOverlappingTab(p){if(activeTab!=='custom'&&activeTab!=='tour')return;const t=(activeTab==='custom'?customPanel:tourPanel);if(!t||!t.classList.contains('open'))return;
+  const a=p.getBoundingClientRect(),b=t.getBoundingClientRect();if(a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom)setPlain();}
+document.getElementById('layerBtn').onclick=()=>{const p=document.getElementById('layerPanel');document.getElementById('settlePanel').classList.remove('open');const o=p.classList.toggle('open');if(o){renderLayerPanel();closeOverlappingTab(p);}};
+document.getElementById('settleBtn').onclick=()=>{const p=document.getElementById('settlePanel');document.getElementById('layerPanel').classList.remove('open');const o=p.classList.toggle('open');if(o){renderSettlePanel();closeOverlappingTab(p);}};
 // ===== 画像出力：表示中の地図をそのまま画像にして保存 =====
 // 地図（#map）の中身だけを html2canvas で描き写す。タブ・ボタン・検索バー・時計・凡例・黒帯は地図の外なので写らない。
 // 地図の中の操作ボタン（拡大縮小・全画面・ストリートビュー・キーボード ショートカット）と吹き出しは除き、
