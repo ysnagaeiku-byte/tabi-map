@@ -1817,6 +1817,9 @@
   /* スキー/スノボの印（カスタムタブ・吹き出し） */
   .ski-ic-s{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-3px;flex:none;}
   .ski-ic-s svg{width:100%;height:100%;display:block;}
+  #customPanel .c-sec{width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+  #customPanel .c-sec+.c-sec{border-top:1px solid var(--line);padding-top:8px;margin-top:2px;}
+  #customPanel .c-sec-t{width:100%;font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:-2px;}
 
   /* iPhone：横長にすると文字が自動で拡大され、縦長に戻しても大きいままになるのを防ぐ */
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
@@ -2693,8 +2696,8 @@ async function overpassFetch(query){
 }
 const LINE_DEFS={
   highway:{label:'高速道路（緑・全国）', swatch:'#1e8e3e', stylers:[
-    {featureType:'road.highway.controlled_access',elementType:'geometry',stylers:[{color:'#1e8e3e'},{visibility:'on'},{weight:1.4}]},
-    {featureType:'road.highway.controlled_access',elementType:'geometry.stroke',stylers:[{color:'#0b6e2e'},{weight:1.8}]},
+    {featureType:'road.highway.controlled_access',elementType:'geometry',stylers:[{color:'#1e8e3e'},{visibility:'on'},{weight:1.0}]},
+    {featureType:'road.highway.controlled_access',elementType:'geometry.stroke',stylers:[{color:'#0b6e2e'},{weight:1.3}]},
     {featureType:'road.highway.controlled_access',elementType:'labels.icon',stylers:[{visibility:'off'}]},
   ]},
   rail:{label:'鉄道（JR・私鉄）', swatch:'#7048e8', ring:true, stylers:[
@@ -3197,6 +3200,7 @@ function clearAllObjects(){
   Object.keys(lineLayers).forEach(lineLayerClear);
   onsenLayerOn=false;clearArr(onsengoMarkers);
   skiLayerOn=false;clearArr(skiMarkers);
+  for(const k in spotOn){spotOn[k]=false;clearArr(spotMarkers[k]);}
   clearArr(searchMarkers);clearArr(customSearchPins);clearArr(poiMarkers);clearArr(locShapes);
   // 保存済みのピン集合(savedPins)・お気に入り(tabi_favs)は保持する（消去対象外）
   savedRoutes.forEach(r=>{r.polys.forEach(p=>p.setMap(null));r.markers.forEach(m=>m.setMap(null));});savedRoutes.length=0; // 割り勘の車両（保存ルート）
@@ -3217,20 +3221,28 @@ function buildCustomPanel(){
   customPanel.innerHTML='';
   const sr=document.createElement('div');sr.style.cssText='width:100%;margin-bottom:2px;';
   sr.innerHTML=`<div class="rs-search" style="margin-bottom:6px;"><input id="cSearch" placeholder="施設名・地名・住所で検索" autocomplete="off"><button id="cSearchBtn">検索</button></div><div id="cResults" class="geo-results"></div>`;customPanel.appendChild(sr);
+  // ドライブ版：内蔵データの「全国の地点」と、Googleで周りを探す「施設」とで区画を分ける
+  const SEC=!FEST&&!RAIL,mkSec=t=>{const w=document.createElement('div');w.className='c-sec';w.innerHTML='<div class="c-sec-t">'+t+'</div>';customPanel.appendChild(w);return w;};
+  const secA=SEC?mkSec('全国の地点（温泉街・スキー場・空港・新幹線の駅）'):customPanel;
   if(!FEST){const og=document.createElement('label');og.className='chk';   // 温泉郷（全国の主な温泉地・たびマップ内蔵のデータ。Googleの検索は使わない）
     og.innerHTML=`<input type="checkbox" id="cOnsenGo" ${onsenLayerOn?'checked':''}><span class="dot" style="background:${cssvar('--c-onsengo')}"></span>♨ 温泉街（全国${ONSEN_GO.length}）`;
-    og.querySelector('input').onchange=e=>setOnsenLayer(e.target.checked);customPanel.appendChild(og);
+    og.querySelector('input').onchange=e=>setOnsenLayer(e.target.checked);secA.appendChild(og);
     if(!RAIL){const sk=document.createElement('label');sk.className='chk';   // スキー/スノボ（全国のスキー場・たびマップ内蔵のデータ）
       sk.innerHTML=`<input type="checkbox" id="cSki" ${skiLayerOn?'checked':''}><span class="ski-ic-s">${SKI_SVG}</span>スキー/スノボ${SKI_AREAS?'（全国'+SKI_AREAS.length+'）':''}`;
-      sk.querySelector('input').onchange=e=>setSkiLayer(e.target.checked);customPanel.appendChild(sk);}}
-  CUSTOM_OPTIONS.forEach(key=>{const c=CATS[key];const lab=document.createElement('label');lab.className='chk';lab.innerHTML=`<input type="checkbox" ${customSelected.has(key)?'checked':''}><span class="dot" style="background:${cssvar(c.cv)}"></span>${c.label}`;lab.querySelector('input').onchange=(e)=>{e.target.checked?customSelected.add(key):customSelected.delete(key);runSearch();};customPanel.appendChild(lab);});
-  buildLineToggles();
+      sk.querySelector('input').onchange=e=>setSkiLayer(e.target.checked);secA.appendChild(sk);
+      for(const k in SPOT_DEFS){const d=SPOT_DEFS[k],lb=document.createElement('label');lb.className='chk';
+        lb.innerHTML=`<input type="checkbox" id="cSpot_${k}" ${spotOn[k]?'checked':''}><span class="ski-ic-s">${d.svg}</span>${d.label}${spotData[k]?'（全国'+spotData[k].length+'）':''}`;
+        lb.querySelector('input').onchange=e=>setSpotLayer(k,e.target.checked);secA.appendChild(lb);}}}
+  const secB=SEC?mkSec('周辺の施設（表示中の地図の範囲を検索）'):customPanel;
+  CUSTOM_OPTIONS.forEach(key=>{const c=CATS[key];const lab=document.createElement('label');lab.className='chk';lab.innerHTML=`<input type="checkbox" ${customSelected.has(key)?'checked':''}><span class="dot" style="background:${cssvar(c.cv)}"></span>${c.label}`;lab.querySelector('input').onchange=(e)=>{e.target.checked?customSelected.add(key):customSelected.delete(key);runSearch();};secB.appendChild(lab);});
+  if(!SEC)buildLineToggles();
   // すべて選択/解除（ワンタップで全カテゴリ切替）
   const allBtn=document.createElement('button');const allOn=customSelected.size>=CUSTOM_OPTIONS.length;
   allBtn.textContent=allOn?'すべて解除':'すべて選択';
   allBtn.style.cssText='min-height:28px;border:1px solid var(--accent);background:var(--accent-weak);color:var(--accent);border-radius:999px;font-weight:800;font-size:11.5px;cursor:pointer;padding:0 12px;';
   allBtn.onclick=()=>{if(customSelected.size>=CUSTOM_OPTIONS.length)customSelected.clear();else CUSTOM_OPTIONS.forEach(k=>customSelected.add(k));buildCustomPanel();if(customSelected.size)runSearch();};
-  customPanel.appendChild(allBtn);
+  secB.appendChild(allBtn);
+  if(SEC)buildLineToggles();   // 区画を分けたときは「すべて選択」を施設の区画に入れてから、路線・道路の強調を続ける
   if(ISO_IN_CUSTOM){const ib=document.createElement('button');ib.type='button';ib.id='cIsoBtn';ib.className='c-iso-btn';
     ib.innerHTML=`<span class="c-iso-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS.iso}</svg></span><span class="c-iso-t">到達圏<small>${isoShapes.length?'表示中':'○分で行ける範囲'}</small></span><span class="c-iso-go">›</span>`;
     ib.onclick=()=>selectTab('iso');customPanel.appendChild(ib);}
@@ -3761,7 +3773,7 @@ function massSync(arr,okFn,cell){if(!map||!arr.length)return;const b=map.getBoun
     if(on)on=p.lat>=la0&&p.lat<=la1&&p.lng>=ln0&&p.lng<=ln1;
     if(on&&occ){const q=llPx(p.lat,p.lng,z),k=Math.floor(q[0]/cell)+':'+Math.floor(q[1]/cell);if(occ.has(k))on=false;else occ.add(k);}
     if(m.__on!==on){m.__on=on;m.setMap(on?map:null);}}}
-function massSyncAll(){try{if(onsenLayerOn)applyOnsenLod();if(skiLayerOn)skiSync();if(snowOn)snowSync();}catch(e){}}
+function massSyncAll(){try{if(onsenLayerOn)applyOnsenLod();if(skiLayerOn)skiSync();if(snowOn)snowSync();for(const k in spotOn)if(spotOn[k])spotSync(k);}catch(e){}}
 let massIdleOn=false;function massHook(){if(massIdleOn||!map)return;massIdleOn=true;map.addListener('idle',massSyncAll);}
 function renderOnsenGo(){clearArr(onsengoMarkers);massHook();
   [...ONSEN_GO].sort((a,b)=>(b.s||2)-(a.s||2)).forEach(o=>{const sc=onsenScale(o);   /* 大きい温泉から（重なったときに大きい方を残す） */
@@ -4252,6 +4264,34 @@ function setOnsenLayer(on){onsenLayerOn=on;
   if(on){renderOnsenGo();map.fitBounds(llBounds(ONSEN_GO),40);showStatus('温泉街 '+ONSEN_GO.length+'件（レイヤーで管理）',false);hideStatusLater();}
   else clearArr(onsengoMarkers);
   renderLayerPanel();}
+// ===== 空港・駅（新幹線）：全国の地点（たびマップ内蔵のデータ）。スキー場と同じく、引きの縮尺では主な所を優先して間引く =====
+// airports.json：[名前,緯度,経度,順位(1=主要/2=定期便/3=定期便なし),IATA]（OurAirports の公開データから、自衛隊・米軍の基地を除いて作成）
+// shinkansen.json：[駅名,緯度,経度,順位(1=主要駅),路線]（秋田・山形新幹線の在来線区間の停車駅、ガーラ湯沢・博多南を含む）
+const SPOT_DEFS={
+  air:{label:'空港',file:'airports.json?v=1',col:'#5f3dc4',unit:'か所',
+    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#5f3dc4" stroke="#fff" stroke-width="1.6"/><path transform="rotate(45 12 12)" d="M19.2 14.6v-1.5l-6-3.8V5.6a1.2 1.2 0 0 0-2.4 0v3.7l-6 3.8v1.5l6-1.9v3.6l-1.6 1.2v1.1l2.8-.8 2.8.8v-1.1l-1.6-1.2v-3.6z" fill="#fff"/></svg>',
+    meta:a=>(a[3]===3?'空港（定期便なし）':'空港')+(a[4]?'（'+a[4]+'）':''),q:a=>a[0]},
+  shin:{label:'駅（新幹線）',file:'shinkansen.json?v=1',col:'#0c8599',unit:'駅',
+    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#0c8599" stroke="#fff" stroke-width="1.6"/><path d="M4.5 14.6h11.4c2.2 0 3.6-.9 3.6-2 0-1.2-2.3-2.4-5.3-3.8L12 7.6H4.5z" fill="#fff"/><path d="M6.6 10.4h3.4" stroke="#0c8599" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 17.6h15" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    meta:a=>a[4],q:a=>a[0]+'駅',name:a=>a[0]+'駅'}};
+const spotOn={},spotData={},spotMarkers={air:[],shin:[]},spotIcS={};
+function spotIcon(k,z){const s=z>=9?24:z>=7?20:16,d=SPOT_DEFS[k];return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(d.svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" ')),scaledSize:new google.maps.Size(s,s),anchor:new google.maps.Point(s/2,s/2)};}
+async function spotLoad(k){if(spotData[k])return spotData[k];const r=await fetch(SPOT_DEFS[k].file);spotData[k]=(await r.json()).filter(a=>Array.isArray(a)&&isFinite(a[1])&&isFinite(a[2]));return spotData[k];}
+function spotName(k,a){const d=SPOT_DEFS[k];return d.name?d.name(a):a[0];}
+function spotPopup(k,a){const d=SPOT_DEFS[k],n=spotName(k,a),q=encodeURIComponent(d.q(a));return `<div class="popup"><h3><span class="ski-ic-s">${d.svg}</span>${escapeHtml(n)}</h3><div class="meta">${escapeHtml(d.meta(a)||'')}</div>${routeActionsHtml(a[1],a[2],n)}<div class="links">${circleIsoBtns(a[1],a[2],n)}<a class="official" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">詳細</a></div></div>`;}
+function renderSpot(k){clearArr(spotMarkers[k]);const A=spotData[k];if(!A||!map)return;massHook();const ic=spotIcon(k,map.getZoom()||6);spotIcS[k]=ic.scaledSize.width;
+  A.forEach(a=>{const m=new google.maps.Marker({position:{lat:a[1],lng:a[2]},map:null,icon:ic,title:spotName(k,a),zIndex:a[3]===1?5:4,optimized:true});m.__ll={lat:a[1],lng:a[2]};m.__on=false;m.__ic=spotIcS[k];m.addListener('click',()=>openInfo(m,spotPopup(k,a)));spotMarkers[k].push(m);});
+  spotSync(k);}
+function spotSync(k){if(!map)return;const z=map.getZoom()||6,ic=spotIcon(k,z),chg=ic.scaledSize.width!==spotIcS[k];spotIcS[k]=ic.scaledSize.width;
+  if(chg)spotMarkers[k].forEach(m=>{m.__ic=false;});
+  massSync(spotMarkers[k],null,z>=10?0:z>=8?22:z>=6?30:40);   // データは主要な所から並べてあるので、引きでは主要な所が残る
+  spotMarkers[k].forEach(m=>{if(m.__on&&m.__ic!==spotIcS[k]){m.setIcon(ic);m.__ic=spotIcS[k];}});}
+async function setSpotLayer(k,on){spotOn[k]=on;const d=SPOT_DEFS[k];
+  if(on){try{await spotLoad(k);}catch(e){spotOn[k]=false;showStatus(d.label+'のデータを読み込めませんでした',false);hideStatusLater();renderLayerPanel();return;}
+    if(!spotOn[k])return;renderSpot(k);map.fitBounds(llBounds(spotData[k].map(a=>({lat:a[1],lng:a[2]}))),40);showStatus(d.label+' '+spotData[k].length+d.unit+'（引きでは主な所だけ表示・レイヤーで管理）',false);hideStatusLater();
+    if(activeTab==='custom')try{buildCustomPanel();}catch(e){}}
+  else clearArr(spotMarkers[k]);
+  renderLayerPanel();}
 function toggleSavedRoute(i){const r=savedRoutes[i];if(!r)return;r.visible=!r.visible;r.polys.forEach(p=>p.setMap(r.visible?map:null));r.markers.forEach(m=>m.setMap(r.visible?map:null));renderLayerPanel();}
 function deleteSavedRoute(i){const r=savedRoutes[i];if(!r)return;r.polys.forEach(p=>p.setMap(null));r.markers.forEach(m=>m.setMap(null));savedRoutes.splice(i,1);renderLayerPanel();renderSettlePanel();persistState();}
 // ===== 複数車両モード：全車両の費用合計を全同行者で均等割り勘 =====
@@ -4306,10 +4346,12 @@ function openColorPalette(anchorEl,current,onPick){
 function renderLayerPanel(){
   const og=document.getElementById('cOnsenGo');if(og)og.checked=onsenLayerOn;
   const cs=document.getElementById('cSki');if(cs)cs.checked=skiLayerOn;   // カスタムタブの切り替えと表示を合わせる
+  for(const k in SPOT_DEFS){const c=document.getElementById('cSpot_'+k);if(c)c.checked=!!spotOn[k];}
   const list=document.getElementById('layerList');if(!list)return;
   // 温泉郷は「表示中(onsenLayerOn)」のときだけレイヤーに出す。通常時のレイヤーは空。
   let h=onsenLayerOn?`<div class="ly-item"><span class="ly-sw on" id="lyOnsen" style="border:1px solid #e64980;"></span><span class="ly-name">♨ 温泉街 (${ONSEN_GO.length})</span><button class="ly-del" id="lyOnsenDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`:'';
   if(skiLayerOn)h+=`<div class="ly-item"><span class="ly-sw on" id="lySki" style="border:1px solid #2f86d6;"></span><span class="ly-name">スキー/スノボ (${SKI_AREAS?SKI_AREAS.length:0})</span><button class="ly-del" id="lySkiDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
+  for(const k in SPOT_DEFS)if(spotOn[k])h+=`<div class="ly-item"><span class="ly-sw on ly-spot" data-k="${k}" style="border:1px solid ${SPOT_DEFS[k].col};"></span><span class="ly-name">${SPOT_DEFS[k].label} (${spotData[k]?spotData[k].length:0})</span><button class="ly-del ly-spot" data-k="${k}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
   const poiCats=Object.keys(poiLayers);
   poiCats.forEach(cat=>{const L=poiLayers[cat],c=CATS[cat]||{emoji:'',label:cat},col=catColor(cat);h+=`<div class="ly-item"><span class="ly-sw poi-sw${L.visible?' on':''}" data-c="${cat}" style="border:1px solid ${col};"></span><span class="ly-name">${c.label} (${L.markers.length})</span><button class="ly-del poi-del" data-c="${cat}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   const lineKeys=Object.keys(lineLayers);
@@ -4345,7 +4387,7 @@ function renderLayerPanel(){
     h=`<div class="ly-item ly-grp"><span class="ly-sw fw-all${festWayOn?' on':''}" style="border:1px solid #f76707;cursor:pointer;" title="構内の動線を${festWayOn?'消す':'表示'}"></span><span class="ly-name">構内の動線 <small style="color:var(--muted);font-weight:500;">${festWayOn?nOn+'/'+FEST_WAYL.length+'要素':'非表示（左のスイッチ・各要素で表示）'}</small></span>`+(festWayOn?`<button class="ly-del" id="lyFestWayDel" title="構内の動線をすべて消す"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button>`:'')+`</div>`
       +FEST_WAYL.map(([k,lab,col])=>`<div class="ly-item" style="padding-left:14px;"><span class="ly-sw fw-sw${festWayOn&&festWayL[k]?' on':''}" data-k="${k}" style="border:1px solid ${col};"></span><span class="ly-name">${lab}</span></div>`).join('')+h;
   }
-  if(!savedRoutes.length&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
+  if(!savedRoutes.length&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!Object.values(spotOn).some(Boolean)&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
   list.innerHTML=h;
   if(window.trackLog)trackLog.layerBind(list);if(window.mapEdit)mapEdit.layerBind(list);
   list.querySelectorAll('select[data-car]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=()=>{const r=savedRoutes[+s.dataset.car];if(!r)return;r.car=s.value?+s.value:null;persistState();renderLayerPanel();if(document.getElementById('settlePanel').classList.contains('open'))renderSettlePanel();};});
@@ -4357,6 +4399,7 @@ function renderLayerPanel(){
   const fwAll=list.querySelector('.fw-all');if(fwAll)fwAll.onclick=()=>festDrawWays(!festWayOn,true);
   const lyOnsenDel=document.getElementById('lyOnsenDel');if(lyOnsenDel)lyOnsenDel.onclick=toggleOnsenLayer;
   {const a=document.getElementById('lySki'),b=document.getElementById('lySkiDel');if(a)a.onclick=()=>setSkiLayer(false);if(b)b.onclick=()=>setSkiLayer(false);}
+  list.querySelectorAll('.ly-spot').forEach(b=>b.onclick=()=>setSpotLayer(b.dataset.k,false));
   const isoDel=document.getElementById('lyIsoDel');if(isoDel)isoDel.onclick=clearIso;
   const isoSw=list.querySelector('.ly-iso-sw');if(isoSw)isoSw.onclick=toggleIsoVisible;
   list.querySelectorAll('.poi-sw').forEach(s=>s.onclick=()=>togglePoiCat(s.dataset.c));
@@ -6045,23 +6088,27 @@ function refreshDisasterBanner(){
 document.addEventListener('DOMContentLoaded',()=>{const x=document.getElementById('dbClose');if(x)x.onclick=()=>{document.getElementById('disasterBanner').classList.remove('show');};});
 
 // ===== 津波情報（気象庁 tsunami/data/list.json → 予報区ごとに沿岸を色分け） =====
-const TSU_COL={3:'#a11bbf',2:'#e60000',1:'#f2c200'}, TSU_LAB={3:'大津波警報',2:'津波警報',1:'津波注意報'};
-function tsuGrade(name){if(!name||name.indexOf('解除')>=0)return 0;if(name.indexOf('大津波')>=0)return 3;if(name.indexOf('津波警報')>=0)return 2;if(name.indexOf('津波注意')>=0)return 1;return 0;}
+// 0.5＝津波予報（若干の海面変動）：被害の心配はないが、海の中や海岸付近では注意がいる。水色で縁取る（有効期限を過ぎたら消す）
+const TSU_COL={3:'#a11bbf',2:'#e60000',1:'#f2c200',0.5:'#3bc9db'}, TSU_LAB={3:'大津波警報',2:'津波警報',1:'津波注意報',0.5:'若干の海面変動'};
+let tsunamiValidUntil=0,tsunamiHasWarn=false;
+function tsuGrade(name){if(!name||name.indexOf('解除')>=0)return 0;if(name.indexOf('若干の海面変動')>=0)return 0.5;if(name.indexOf('大津波')>=0)return 3;if(name.indexOf('津波警報')>=0)return 2;if(name.indexOf('津波注意')>=0)return 1;return 0;}
 function clearTsunamiShapes(){tsunamiShapes.forEach(s=>s.setMap(null));tsunamiShapes=[];curTsunamiBanner=null;refreshDisasterBanner();}
 async function ensureTsunamiGeo(){if(tsunamiGeo)return tsunamiGeo;tsunamiGeo=await (await fetch('https://www.jma.go.jp/bosai/common/const/geojson/tsunami.json',{cache:'force-cache'})).json();return tsunamiGeo;}
 function drawTsunami(items){
   clearTsunamiShapes();
   if(!map||!tsunamiGeo)return;
   const codeF={};tsunamiGeo.features.forEach(f=>codeF[f.properties.code]=f);
-  let maxG=0;const names={3:[],2:[],1:[]};
-  items.forEach(it=>{const g=it.grade;if(g<1)return;if(g>maxG)maxG=g;names[g].push(it.name);
+  let maxG=0;const names={3:[],2:[],1:[],0.5:[]};
+  items.forEach(it=>{const g=it.grade;if(!(g>0))return;if(g>maxG)maxG=g;names[g].push(it.name);
     const f=codeF[it.code];if(!f)return;const col=TSU_COL[g];
     const lines=f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates];
-    lines.forEach(line=>{const path=line.map(p=>({lat:p[1],lng:p[0]}));tsunamiShapes.push(new google.maps.Polyline({path,strokeColor:col,strokeWeight:5,strokeOpacity:.95,map,zIndex:20+g,clickable:false}));});
+    lines.forEach(line=>{const path=line.map(p=>({lat:p[1],lng:p[0]}));tsunamiShapes.push(new google.maps.Polyline({path,strokeColor:col,strokeWeight:g<1?4:5,strokeOpacity:.95,map,zIndex:20+g,clickable:false}));});
   });
   if(maxG>0){
-    let parts=[];[3,2,1].forEach(g=>{if(names[g].length)parts.push('<b>'+TSU_LAB[g]+'</b>：'+names[g].slice(0,6).join('、')+(names[g].length>6?' ほか':''));});
-    curTsunamiBanner={color:TSU_COL[maxG],html:'津波情報　'+parts.join('　／　')+'　<span style="font-weight:600;opacity:.9;">海岸・河口から離れ高台へ避難してください</span>'};
+    let parts=[];[3,2,1,0.5].forEach(g=>{if(names[g].length)parts.push('<b>'+TSU_LAB[g]+'</b>：'+names[g].slice(0,6).join('、')+(names[g].length>6?' ほか':''));});
+    if(maxG>=1)curTsunamiBanner={color:TSU_COL[maxG],html:'津波情報　'+parts.join('　／　')+'　<span style="font-weight:600;opacity:.9;">海岸・河口から離れ高台へ避難してください</span>'};
+    else{const v=tsunamiValidUntil?new Date(tsunamiValidUntil):null,vt=v?'（'+(v.getMonth()+1)+'/'+v.getDate()+' '+v.getHours()+':'+String(v.getMinutes()).padStart(2,'0')+'ごろまで）':'';
+      curTsunamiBanner={color:'#0b7285',html:'津波予報　'+parts.join('　／　')+vt+'　<span style="font-weight:600;opacity:.9;">被害の心配はありませんが、海に入っての作業や釣り・海水浴などは注意してください</span>'};}
   }else curTsunamiBanner=null;
   refreshDisasterBanner();
 }
@@ -6071,13 +6118,16 @@ async function pollTsunami(){
     const list=await (await fetch('https://www.jma.go.jp/bosai/tsunami/data/list.json',{cache:'no-store'})).json();
     if(!list||!list.length){return;}
     const top=list[0],id=top.json||top.ctt;
-    if(id===tsunamiLastId)return; // 変化なし
+    if(id===tsunamiLastId){if(tsunamiValidUntil&&!tsunamiHasWarn&&Date.now()>tsunamiValidUntil){tsunamiValidUntil=0;clearTsunamiShapes();}return;} // 変化なし（若干の海面変動は有効期限を過ぎたら消す）
     tsunamiLastId=id;
     const detail=await (await fetch('https://www.jma.go.jp/bosai/tsunami/data/'+top.json,{cache:'no-store'})).json();
     const fc=((detail.Body||{}).Tsunami||{}).Forecast||{};
     let raw=fc.Item||[];if(!Array.isArray(raw))raw=[raw];
-    const items=raw.map(it=>({code:(it.Area||{}).Code,name:(it.Area||{}).Name,grade:tsuGrade(((it.Category||{}).Kind||{}).Name)})).filter(x=>x.code);
-    if(items.some(x=>x.grade>=1)){await ensureTsunamiGeo();drawTsunami(items);}
+    let items=raw.map(it=>({code:(it.Area||{}).Code,name:(it.Area||{}).Name,grade:tsuGrade(((it.Category||{}).Kind||{}).Name)})).filter(x=>x.code);
+    const vd=Date.parse(((detail.Head||{}).ValidDateTime)||'');tsunamiValidUntil=isFinite(vd)?vd:0;
+    tsunamiHasWarn=items.some(x=>x.grade>=1);
+    if(tsunamiValidUntil&&Date.now()>tsunamiValidUntil)items=items.filter(x=>x.grade>=1);   // 期限切れの「若干の海面変動」は出さない
+    if(items.some(x=>x.grade>0)){await ensureTsunamiGeo();drawTsunami(items);}
     else{clearTsunamiShapes();} // 全て解除→消去
   }catch(e){/* 取得失敗は静かに次回リトライ */}
 }
@@ -10027,7 +10077,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=6"><\/script><script src="img-export.js?v=20"><\/script><script src="road-wx.js?v=5"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=6"><\/script><script src="img-export.js?v=21"><\/script><script src="road-wx.js?v=5"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
