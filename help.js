@@ -141,6 +141,7 @@ const css=document.createElement('style');css.textContent=`
 #helpModal .hp-x{border:none;background:var(--fill);color:var(--fg);width:30px;height:30px;border-radius:50%;font-size:13px;cursor:pointer;align-self:center;}
 #helpModal .hp-search{padding:0 14px 8px;}
 #helpModal .hp-search input{width:100%;box-sizing:border-box;padding:9px 12px;border:none;border-radius:10px;background:var(--fill);color:var(--fg);font-size:14px;}
+#helpModal .hp-head,#helpModal .hp-search,#helpModal .hp-toc{flex:none;}
 #helpModal .hp-toc{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none;}#helpModal .hp-toc::-webkit-scrollbar{display:none;}
 #helpModal .hp-toc button{flex:none;border:none;background:var(--fill);color:var(--fg);border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;}
 #helpModal .hp-toc button:hover{background:var(--accent-weak);color:var(--accent);}
