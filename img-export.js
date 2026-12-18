@@ -31,6 +31,7 @@ function buildCatalog(){
   safe(()=>Object.keys(poiLayers)).forEach(c=>{const L=poiLayers[c];add('pin','poi:'+c,((typeof CATS!=='undefined'&&CATS[c]&&CATS[c].label)||c),safe(()=>L.markers.map(m=>({name:titleOf(m,'施設'),objs:[m]}))));});
   add('pin','onsen','温泉街',safe(()=>onsengoMarkers.map(m=>({name:titleOf(m,'温泉街'),objs:[m]}))));
   add('pin','ski','スキー/スノボ',safe(()=>(typeof skiMarkers!=='undefined'?skiMarkers:[]).map(m=>({name:titleOf(m,'スキー場'),objs:[m]}))));
+  if(typeof SPOT_DEFS!=='undefined')Object.keys(SPOT_DEFS).forEach(k=>add('pin','spot:'+k,SPOT_DEFS[k].label,safe(()=>(spotMarkers[k]||[]).map(m=>({name:titleOf(m,SPOT_DEFS[k].label),objs:[m]})))));
   add('pin','live','現在地',safe(()=>liveMarker?[{name:'現在地',objs:[liveMarker,liveCircle]}]:[]));
   // ルート
   add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
