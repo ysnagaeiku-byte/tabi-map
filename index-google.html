@@ -2911,7 +2911,7 @@ const TIMES_NIGHT={basic:2640,middle:3960,premium:5280};   // ナイトパック
 const TIMES_RANK_LBL={basic:'ベーシック',middle:'ミドル',premium:'プレミアム'};
 // レンタカー料金（時間料金 or ナイトパック ＋ 距離料金）。燃料・基本保険は料金に含む
 function timesRentalCost(){
-  const rank=timesRank, km=Math.max(0,Math.round(lastDistanceKm||0)), hrs=Math.max(0,timesHours||0);
+  const rank=timesRank, km=Math.max(0,Math.round((lastDistanceKm||0)-ferryInfo().km)), hrs=Math.max(0,timesHours||0);
   if(timesNight)return TIMES_NIGHT[rank]+km*20;                       // ナイトパック：距離は開始時から全km課金
   const raw=Math.ceil(hrs*60/15)*TIMES_RATE15[rank];                  // 15分単位の積み上げ
   let cap=null;for(const [h,m] of TIMES_CAP){if(hrs<=h){cap=m[rank];break;}}
@@ -5875,14 +5875,16 @@ async function suggestRests(){
   // 「休憩なし」：休憩を提案せず、休憩時間も計算（到着時刻・費用）に含めない
   if(!(restMin>0)){restReqId++;clearArr(restMarkers);lastRests=[];lastRestSkipped=0;box.innerHTML=restHead()+'<div class="rest-note">休憩スポットの提案を行いません</div>';wireRestCtl();renderItinerary();updateCost();return;}
   const total=lastDurationSec||0,interval=restMin*60;
-  if(total<interval){box.innerHTML=restHead()+`<div class="rest-note">所要 ${fmtDuration(total)}。${isoLabel(restMin)}未満のため休憩提案はありません。</div>`;wireRestCtl();renderItinerary();return;}
+  if(total<interval){box.innerHTML=restHead()+`<div class="rest-note">所要 ${fmtDuration(total)}。${isoLabel(restMin)}未満のため休憩提案はありません。</div>`;wireRestCtl();renderItinerary();updateCost();return;}   // 前のルートの休憩時間が所要時間に残らないよう、費用・時間も描き直す
   box.innerHTML=restHead()+'<div class="rest-note">ルート沿いの休憩スポット（高速はSA/PAの規模を評価）を検索中…</div>';wireRestCtl();
   // 休憩候補時刻（drive秒）を生成し、出発地・経由地・目的地・到着地の前後1時間以内に重なるものは「立寄りで休憩済み」として除外（例外なし）。
   const pT=(lastPointT&&lastPointT.length===points.length)?lastPointT:null,n=points.length;
   const rawTargets=[];for(let t=interval;t<total;t+=interval)rawTargets.push(t);
   lastRestSkipped=0;
+  const ferIv=ferryInfo().iv;
   const targets=rawTargets.filter(tt=>{
     if(deletedRestTs.some(d=>Math.abs(d-tt)<1))return false; // 手動削除した休憩は再提案しない（＝したものとして扱う。以降の間隔は不変）
+    if(ferIv.some(([a,b])=>tt>=a-3600&&tt<=b+3600)){lastRestSkipped++;return false;}   // フェリーの船内と、乗船・下船の前後1時間は休憩を提案しない
     if(!pT)return true;
     let passed=0;for(let i=0;i<n;i++){if(pT[i]<=tt)passed=i;}
     const nextIdx=Math.min(passed+1,n-1);
@@ -6497,6 +6499,11 @@ const NEXCO_RULE_ASOF='2026年12月', SHUTOKO_TABLE_VER='2026年10月改訂版';
 function fmtDuration(sec){const m=Math.round(sec/60);return m<60?(m+'分'):(Math.floor(m/60)+'時間'+(m%60)+'分');}
 function fuelLabel(f){return{regular:'レギュラー',premium:'ハイオク',diesel:'軽油'}[f];}
 function fmtClock(d){return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+// フェリー区間（Googleの経路の「フェリーに乗る」）：距離・時間・航路名と、ルート内の時間帯（休憩の提案を避ける）
+function ferryInfo(){const o={km:0,sec:0,iv:[],names:[]};let cum=0;
+  const one=s=>{if(!s)return;const sec=+s.sec||0;if(s.maneuver==='FERRY'||s.maneuver==='FERRY_TRAIN'){o.km+=(+s.dist||0)/1000;o.sec+=sec;o.iv.push([cum,cum+sec]);
+    const m=/^([\s\S]*?)間?のフェリーに乗る/.exec(String(s.html||'').replace(/<[^>]+>/g,''));if(m){let n=m[1].split('/').pop().trim().replace(/間$/,'');if(n&&!o.names.includes(n))o.names.push(n);}}cum+=sec;};
+  (lastLegSteps||[]).forEach(l=>Array.isArray(l)?l.forEach(one):one(l));return o;}
 function updateCost(){
   const result=document.getElementById('rsResult');if(lastDistanceKm==null){result.classList.remove('show');document.getElementById('rsPeek').classList.remove('show');document.getElementById('rsDetails').style.display='none';return;}
   document.getElementById('rsDetails').style.display='block';
@@ -6508,9 +6515,10 @@ function updateCost(){
   if(restSec>0)extras.push('滞在'+Math.round(restSec/60)+'分');
   document.getElementById('rTime').innerHTML=fmtDuration(driveSec+restSec)+(extras.length?('<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">'+extras.join(' / ')+'</div>'):'');
   let gas=0,liters=0,rental=0;const gl=document.getElementById('rGasLabel');
+  const fer=ferryInfo();   // フェリーで運ぶ距離はガソリン代に入れない
   if(timesOn){rental=timesRentalCost();document.getElementById('rGas').textContent='¥'+rental.toLocaleString();if(gl)gl.textContent='レンタカー';
     const th=document.getElementById('timesHint');if(th)th.textContent=`${TIMES_RANK_LBL[timesRank]}・${timesNight?'ナイトパック':(timesHours+'時間')}／${Math.round(lastDistanceKm||0)}km → レンタカー¥${rental.toLocaleString()}（燃料・基本保険込。車両保険¥${TIMES_INSURANCE}別）`;}
-  else{if(eff>0&&price>0){liters=lastDistanceKm/eff;gas=Math.round(liters*price);}
+  else{if(eff>0&&price>0){liters=Math.max(0,lastDistanceKm-fer.km)/eff;gas=Math.round(liters*price);}
     if(rentOn){rental=rentFee||0;if(gl)gl.textContent='レンタカー＋ガソリン';document.getElementById('rGas').innerHTML='¥'+(rental+gas).toLocaleString()+'<div class="val-sub">うちレンタル¥'+rental.toLocaleString()+'<br>'+liters.toFixed(1)+' L</div>';}
     else{if(gl)gl.textContent='ガソリン代';document.getElementById('rGas').innerHTML=(eff>0&&price>0)?'¥'+gas.toLocaleString()+'<div class="val-sub">'+liters.toFixed(1)+' L</div>':'–';}}
   const other=timesOn?TIMES_INSURANCE:(parseFloat(document.getElementById('otherCost').value)||0);const t=calcToll();const nk=parseFloat(document.getElementById('tollKm').value)||0;
@@ -6540,7 +6548,7 @@ function updateCost(){
   if(lastShutokoKm>0.1)src.push('首都高：首都高料金表（'+SHUTOKO_TABLE_VER+'）'+((t.shuOd&&t.shuOd.length)?'・出入口の位置 © OpenStreetMap contributors':''));
   document.getElementById('tollHint').innerHTML=(dParts.length?'割引の内訳：'+dParts.join('／'):'割引なし')+'<br>'+src.join('<br>');
   const lg=document.getElementById('routeLegend');if(lg)lg.style.display='flex';
-  document.getElementById('rNote').textContent='';   // 説明文は出さない（消費量はガソリン代の下に表示）
+  document.getElementById('rNote').innerHTML=fer.km>0?`<b style="color:var(--fg);">フェリー区間を含みます</b>（${fer.names.length?escapeHtml(fer.names.join('・'))+'・':''}約${Math.round(fer.km)}km・約${fmtDuration(fer.sec)}）。フェリーの運賃は費用に含まれず、ガソリン代はフェリー区間を除いて計算しています。所要時間は運航ダイヤによって大きく変わります。`:'';   // ふだんは説明文を出さない（消費量はガソリン代の下に表示）
   // 折りたたみ中でも現在の設定が一目で分かるチップ
   const chip=document.getElementById('cdChip');
   if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=`（${rentOn?'レンタカー・':''}${(rentOn&&vehType==='mid')?'準中型':vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
