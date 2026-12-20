@@ -1,6 +1,6 @@
 /* ===== 画像出力（ドライブ版） =====
    ボタンを押すと、何を写すかを選ぶ画面を開く。
-   ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・到達圏・距離円を、
+   ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・アイソクロンマップ・距離円を、
      まとめて／1つずつ、写す・写さないを選べる。選ばなかったものは写す間だけ隠して、終わったら元に戻す。
    ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（300dpi相当、A3は約280dpi）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
      全国＝政令指定都市・東京と地方の大都市（人口順の大きさ）＋都道府県名（極小）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
@@ -38,7 +38,7 @@ function buildCatalog(){
   add('route','routes','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
   if(window.trackLog&&trackLog.exportList)add('route','trk','移動の軌跡',safe(()=>trackLog.exportList()));
   // その他
-  add('other','iso','到達圏',safe(()=>isoShapes.length?[{name:'到達圏',objs:isoShapes}]:[]));
+  add('other','iso','アイソクロンマップ',safe(()=>isoShapes.length?[{name:'アイソクロンマップ',objs:isoShapes}]:[]));
   add('other','buf','距離円',safe(()=>bufferLayers.map(b=>({name:b.name,objs:b.shapes}))));
   return G;
 }

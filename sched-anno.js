@@ -6,7 +6,13 @@
 (function(){
 'use strict';
 const PENS={thin:{l:'細いペン',w:.45,o:1},thick:{l:'太いペン',w:1.3,o:1},marker:{l:'マーカー',w:5,o:.35}},ER=3.2;
-const COLS=['#1d1d1f','#e03131','#1971c2','#2b8a3e','#f08c00','#ffd43b','#e64980','#7048e8'];
+const COLS=['#1d1d1f','#e03131','#1971c2','#2b8a3e','#f08c00','#ffd43b','#e64980','#a3d8ea','#00a9bc'];   // 末尾の青2色＝ホリゾンブルー・ブルードゥコートダジュール
+const COL_NAME={'#a3d8ea':'ホリゾンブルー','#00a9bc':'ブルードゥコートダジュール'};
+/* 書体（Google Fonts の日本語フォントはいずれも SIL Open Font License 1.1＝商用利用・埋め込み可） */
+const FONTS={sans:['ゴシック','"Hiragino Sans","Noto Sans JP",sans-serif'],serif:['明朝','"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif'],
+  maru:['丸ゴシック','"Zen Maru Gothic",sans-serif','Zen+Maru+Gothic:wght@500;700'],klee:['手書き風（鉛筆）','"Klee One",cursive','Klee+One:wght@400;600'],
+  yomogi:['手書き風（ペン）','"Yomogi",cursive','Yomogi'],kure:['手書き風（筆ペン）','"Zen Kurenaido",cursive','Zen+Kurenaido'],pop:['手書き風（丸文字）','"Hachi Maru Pop",cursive','Hachi+Maru+Pop']};
+const fontLd={};function useFont(k){const f=FONTS[k];if(!f||!f[2]||fontLd[k])return;fontLd[k]=1;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f[2]+'&display=swap';document.head.appendChild(l);}
 const NOTE_COLS=['#fff3a3','#ffd8b8','#ffc9d6','#d6ccff','#c5e4ff','#c9f2d3'];
 const sv=d=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>';
 const IC={
@@ -63,15 +69,15 @@ function objEl(o){
   e.style.left=o.x+'mm';e.style.top=o.y+'mm';e.style.width=o.w+'mm';if(o.t!=='text')e.style.minHeight=o.h+'mm';
   if(o.t==='photo'){const im=document.createElement('img');im.src=IMG[o.img]||'';im.alt='';im.draggable=false;e.appendChild(im);e.style.height=o.h+'mm';}
   else{const t=document.createElement('div');t.className='an-tx';t.textContent=o.text||'';t.setAttribute('contenteditable','plaintext-only');if(t.contentEditable!=='plaintext-only')t.setAttribute('contenteditable','true');
-    t.setAttribute('spellcheck','false');t.dataset.ph=o.t==='note'?'メモを入力':'文字を入力';if(o.t==='note')e.style.background=o.bg;else t.style.color=o.c;t.style.fontSize=o.fs+'px';
+    t.setAttribute('spellcheck','false');t.dataset.ph=o.t==='note'?'メモを入力':'文字を入力';if(o.t==='note')e.style.background=o.bg;else t.style.color=o.c;t.style.fontSize=o.fs+'px';useFont(o.ff);t.style.fontFamily=(FONTS[o.ff]||FONTS.sans)[1];
     t.addEventListener('input',()=>{o.text=t.innerText.replace(/\n+$/,'');});t.addEventListener('blur',()=>{if(o.t==='text'&&!o.text.trim()){objs=objs.filter(x=>x!==o);if(sel===o.id)sel=null;render();}save();});
     t.addEventListener('focus',()=>pick(o.id));t.addEventListener('keydown',ev=>{if(ev.key==='Escape')t.blur();});
     t.addEventListener('paste',ev=>{if(t.contentEditable==='plaintext-only')return;ev.preventDefault();document.execCommand('insertText',false,(ev.clipboardData||window.clipboardData).getData('text'));});
     e.appendChild(t);}
   const ui=document.createElement('div');ui.className='an-ui';
   ui.innerHTML='<b class="an-mv" title="ドラッグで移動">'+sv('<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>')+'</b>'
-    +(o.t==='note'?'<span class="an-nc">'+NOTE_COLS.map(c=>'<i data-bg="'+c+'" style="background:'+c+'"></i>').join('')+'</span>':'')
-    +(o.t==='text'?'<span class="an-nc">'+COLS.slice(0,5).map(c=>'<i data-tc="'+c+'" style="background:'+c+'"></i>').join('')+'<button type="button" class="an-fs" data-d="-1" title="文字を小さく">A−</button><button type="button" class="an-fs" data-d="1" title="文字を大きく">A＋</button></span>':'')
+    +(o.t==='note'?'<span class="an-nc">'+NOTE_COLS.map(c=>'<i data-bg="'+c+'" style="background:'+c+'"></i>').join('')+'<select class="an-ff" title="書体">'+Object.keys(FONTS).map(k=>'<option value="'+k+'"'+((o.ff||'sans')===k?' selected':'')+'>'+FONTS[k][0]+'</option>').join('')+'</select>'+'</span>':'')
+    +(o.t==='text'?'<span class="an-nc">'+COLS.filter((c,i)=>i<5||i>6).map(c=>'<i data-tc="'+c+'" style="background:'+c+'"></i>').join('')+'<button type="button" class="an-fs" data-d="-1" title="文字を小さく">A−</button><button type="button" class="an-fs" data-d="1" title="文字を大きく">A＋</button>'+'<select class="an-ff" title="書体">'+Object.keys(FONTS).map(k=>'<option value="'+k+'"'+((o.ff||'sans')===k?' selected':'')+'>'+FONTS[k][0]+'</option>').join('')+'</select>'+'</span>':'')
     +'<button type="button" class="an-x" title="削除">✕</button><b class="an-rs" title="ドラッグで大きさを変える"></b>';
   e.appendChild(ui);bindObj(e,o);return e;
 }
@@ -116,6 +122,7 @@ function bindObj(e,o){
   e.querySelector('.an-x').addEventListener('click',ev=>{ev.stopPropagation();objs=objs.filter(x=>x!==o);sel=null;e.remove();save();});
   e.querySelectorAll('[data-bg]').forEach(b=>b.addEventListener('click',()=>{o.bg=b.dataset.bg;e.style.background=o.bg;save();}));
   e.querySelectorAll('[data-tc]').forEach(b=>b.addEventListener('click',()=>{o.c=b.dataset.tc;e.querySelector('.an-tx').style.color=o.c;save();}));
+  const fs=e.querySelector('.an-ff');if(fs){fs.addEventListener('pointerdown',ev=>ev.stopPropagation());fs.addEventListener('change',()=>{o.ff=fs.value;useFont(o.ff);e.querySelector('.an-tx').style.fontFamily=(FONTS[o.ff]||FONTS.sans)[1];save();});}
   e.querySelectorAll('.an-fs').forEach(b=>b.addEventListener('click',()=>{o.fs=Math.max(8,Math.min(60,o.fs+(+b.dataset.d)*2));e.querySelector('.an-tx').style.fontSize=o.fs+'px';save();}));
 }
 
@@ -140,7 +147,7 @@ function setMode(m){if(m&&m===mode)m=null;mode=m;if(m){sel=null;if(document.acti
   document.querySelectorAll('.an').forEach(a=>{a.classList.toggle('drawing',!!mode);a.classList.toggle('er',mode==='eraser');});document.querySelectorAll('.an-obj.sel').forEach(x=>x.classList.remove('sel'));bar();}
 function bar(){
   if(!barEl)return;const b=(k,l,on)=>'<button type="button" class="ab-b'+(on?' on':'')+'" data-k="'+k+'" title="'+l+'">'+IC[k]+'<span>'+l+'</span></button>';
-  const cur=mode==='marker'?mkCol:col,cs=mode==='eraser'?'':'<span class="ab-cols">'+COLS.map(c=>'<i data-c="'+c+'" class="'+(cur===c?'on':'')+'" style="background:'+c+(mode==='marker'?';opacity:.65':'')+'"></i>').join('')+'</span>';
+  const cur=mode==='marker'?mkCol:col,cs=mode==='eraser'?'':'<span class="ab-cols">'+COLS.map(c=>'<i data-c="'+c+'" class="'+(cur===c?'on':'')+'" style="background:'+c+(mode==='marker'?';opacity:.65':'')+'"'+(COL_NAME[c]?' title="'+COL_NAME[c]+'"':'')+'></i>').join('')+'</span>';
   barEl.innerHTML='<span class="ab-t">書き込み</span>'+b('thin','細いペン',mode==='thin')+b('thick','太いペン',mode==='thick')+b('marker','マーカー',mode==='marker')+b('eraser','消しゴム',mode==='eraser')+cs
     +'<span class="ab-sep"></span>'+b('text','テキスト')+b('note','付箋')+b('photo','写真')+'<span class="ab-sep"></span>'
     +'<button type="button" class="ab-i" data-k="undo" title="元に戻す"'+(hist.length<2?' disabled':'')+'>'+IC.undo+'</button><button type="button" class="ab-i" data-k="clear" title="書き込みをすべて消す"'+(strokes.length||objs.length?'':' disabled')+'>'+IC.trash+'</button>'
@@ -167,6 +174,7 @@ function init(){
 .an-rs{position:absolute;right:-9px;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #007aff,0 1px 4px rgba(0,0,0,.3);cursor:nwse-resize;touch-action:none;}
 .an-nc{position:absolute;left:16px;top:-30px;display:flex;gap:4px;align-items:center;background:#fff;border-radius:99px;padding:3px 6px;box-shadow:0 2px 8px rgba(0,0,0,.2);white-space:nowrap;}
 .an-nc i{width:15px;height:15px;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);}
+.an-ff{border:1px solid #d7d7de;border-radius:99px;background:#fff;font:600 10.5px/1 sans-serif;padding:2px 4px;color:#1d1d1f;max-width:118px;}
 .an-fs{border:none;border-radius:99px;background:#f1f1f4;font:700 10.5px/1 sans-serif;padding:3px 6px;cursor:pointer;color:#1d1d1f;}
 #annoBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10;display:flex;align-items:center;gap:4px;max-width:calc(100vw - 16px);overflow-x:auto;scrollbar-width:none;padding:6px 8px;border-radius:16px;white-space:nowrap;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 8px 28px rgba(20,30,50,.18);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;}
 #annoBar::-webkit-scrollbar{display:none;}#annoBar>*{flex:none;}

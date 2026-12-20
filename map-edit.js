@@ -23,8 +23,19 @@ const IC={text:sv('<path d="M5 7V5h14v2M12 5v14M9 19h6"/>'),note:sv('<path d="M5
   thin:sv('<path d="M5 19 16.5 7.5"/><path d="m15 6 3-3 3 3-3 3z"/>'),thick:sv('<path d="M5.5 18.5 15 9" stroke-width="3.6"/><path d="m14.5 6.5 3-3 3 3-3 3z"/>'),
   marker:sv('<path d="M4 20h7" stroke-width="3.2" opacity=".5"/><path d="m9.5 14.5 7.8-9.3a1.6 1.6 0 0 1 2.3-.2l.4.4a1.6 1.6 0 0 1-.1 2.3l-9.3 7.8z"/><path d="m9.5 14.5-1.8 3.2 3.2-1.8"/>'),
   eraser:sv('<path d="m9.5 19.5-5-5a1.8 1.8 0 0 1 0-2.5l7.5-7.5a1.8 1.8 0 0 1 2.5 0l5 5a1.8 1.8 0 0 1 0 2.5l-7.5 7.5z"/><path d="m7.5 9.5 7 7M9.5 19.5H20"/>')};
-const PENS={thin:{l:'細いペン',w:2.5,o:1},thick:{l:'太いペン',w:6.5,o:1},marker:{l:'マーカー',w:18,o:.38}},ERASE=[11,26];
-const PEN_COLS=['#1c1c1e','#ffffff','#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#af52de'];
+const PENS={thin:{l:'細いペン',w:2.5,o:1},thick:{l:'太いペン',w:6.5,o:1},marker:{l:'マーカー',w:18,o:.38}},ERASE=[11,42];
+const PEN_COLS=['#1c1c1e','#ffffff','#ff3b30','#ff9500','#ffcc00','#34c759','#007aff','#a3d8ea','#00a9bc'];   // 青2色＝ホリゾンブルー・ブルードゥコートダジュール
+const PEN_COL_NAME={'#a3d8ea':'ホリゾンブルー','#00a9bc':'ブルードゥコートダジュール'};
+/* テキストの書体。手書き風・丸ゴシック等は Google Fonts の日本語フォント（いずれも SIL Open Font License 1.1＝商用利用・埋め込み可）。使うときだけ読み込む */
+const FONTS={sans:{l:'ゴシック',css:'-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif'},
+  serif:{l:'明朝',css:'"Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP",serif'},
+  maru:{l:'丸ゴシック',g:'Zen+Maru+Gothic:wght@500;700',css:'"Zen Maru Gothic",sans-serif'},
+  klee:{l:'手書き風（鉛筆）',g:'Klee+One:wght@400;600',css:'"Klee One",cursive'},
+  yomogi:{l:'手書き風（ペン）',g:'Yomogi',css:'"Yomogi",cursive'},
+  kure:{l:'手書き風（筆ペン）',g:'Zen+Kurenaido',css:'"Zen Kurenaido",cursive'},
+  pop:{l:'手書き風（丸文字）',g:'Hachi+Maru+Pop',css:'"Hachi Maru Pop",cursive'}};
+const fontLoaded={};
+function useFont(k){const f=FONTS[k];if(!f||!f.g||fontLoaded[k])return;fontLoaded[k]=1;const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f.g+'&display=swap';document.head.appendChild(l);}
 // アイコン：丸い下地（塗り）の上に絵柄（線の色）を描く。24×24の枠で描き、塗りの部分は currentColor
 const ICONS={
   inn:['宿泊','#5856d6','<path d="M5 7.5v10M5 14.5h14v3M19 14.5V12a2 2 0 0 0-2-2h-6.5v4.5"/><circle cx="7.9" cy="11.6" r="1.4" fill="currentColor" stroke="none"/>'],
@@ -72,7 +83,7 @@ function clean(a){   // 保存分の読み込み：おかしな値を落とす
     op:n(i.op,1,.1,1),vis:i.vis!==false,st:strokes(i.st),fill:'none',stroke:'none',sw:3,col:'#1c1c1e',fs:18,b:false,al:'left',text:'',fr:''}):({
     id:String(i.id),t:i.t,sh:i.sh,img:i.img,lat:+i.lat,lng:+i.lng,z:n(i.z,12,0,23),w:n(i.w,160,4,6000),h:n(i.h,120,2,6000),r:n(i.r,0,-720,720),sm:i.sm==='map'?'map':'auto',
     fill:isCol(i.fill)?i.fill:'none',stroke:isCol(i.stroke)?i.stroke:'none',sw:n(i.sw,3,0,40),op:n(i.op,1,.1,1),col:isCol(i.col)?i.col:'#1c1c1e',fs:n(i.fs,18,6,300),b:!!i.b,al:['left','center','right'].includes(i.al)?i.al:'left',
-    text:String(i.text||'').slice(0,4000),fr:i.fr===true?'w':(i.fr==='w'||i.fr==='k'?i.fr:''),vis:i.vis!==false}));
+    text:String(i.text||'').slice(0,4000),ff:FONTS[i.ff]?i.ff:'sans',fr:i.fr===true?'w':(i.fr==='w'||i.fr==='k'?i.fr:''),vis:i.vis!==false}));
 }
 function persist(){try{localStorage.setItem(K,JSON.stringify(items));return true;}catch(e){say('端末の保存容量が足りず、編集した内容を保存できませんでした');return false;}}
 function readText(){const e=editing&&els.get(editing),it=editing&&get(editing);if(e&&it)it.text=e.firstChild.innerText.replace(/\u00a0/g,' ').replace(/\n+$/,'').slice(0,4000);}
@@ -125,7 +136,7 @@ function paint(it){   // 中身を作る・見た目を合わせる（位置と�
   const c=e.firstChild;e.style.opacity=it.op;e.style.zIndex=items.indexOf(it)+1;
   if(it.t==='text'||it.t==='note'){
     if(editing!==it.id&&c.textContent!==it.text)c.textContent=it.text;
-    c.style.color=it.col;c.style.fontWeight=it.b?'800':'500';c.style.textAlign=it.al;
+    c.style.color=it.col;c.style.fontWeight=it.b?'800':'500';c.style.textAlign=it.al;useFont(it.ff);c.style.fontFamily=(FONTS[it.ff]||FONTS.sans).css;
     e.style.background=it.fill==='none'?'transparent':it.fill;
     const g=lightCol(it.col)?'rgba(0,0,0,.75)':'rgba(255,255,255,.9)';
     c.style.textShadow=it.t==='text'&&it.fill==='none'?`0 0 2px ${g},0 0 3px ${g},0 0 5px ${g}`:'none';   // 背景なしの文字は、地図の上でも読めるように縁をぼかす
@@ -355,14 +366,16 @@ function panel(){
     const pb=(k,l)=>`<button type="button" class="me-pen${penMode===k?' on':''}" data-pen="${k}" title="${l}">${IC[k]}<span>${l}</span></button>`,m=penMode||penLast;
     h+='<div class="me-row me-pens">'+pb('thin','細いペン')+pb('thick','太いペン')+pb('marker','マーカー')+pb('eraser','消しゴム')+'</div>';
     if(penMode==='eraser')h+='<div class="me-row me-pcs"><span class="me-segp"><b>消しゴムの大きさ</b>'+[['0','小'],['1','大']].map(([k,l])=>`<button type="button" class="${(eraseBig?'1':'0')===k?'on':''}" data-er="${k}">${l}</button>`).join('')+'</span></div>';
-    else{const cur=m==='marker'?mkCol:penCol;h+='<div class="me-row me-pcs"><span class="me-lab">色</span>'+PEN_COLS.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-pc="${c}" style="background:${c}${m==='marker'?';opacity:.6':''}" aria-label="${c}"></button>`).join('')+'</div>';}
+    else{const cur=m==='marker'?mkCol:penCol;h+='<div class="me-row me-pcs"><span class="me-lab">色</span>'+PEN_COLS.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-pc="${c}" style="background:${c}${m==='marker'?';opacity:.6':''}" aria-label="${PEN_COL_NAME[c]||c}" title="${PEN_COL_NAME[c]||''}"></button>`).join('')+'</div>';}
+    const nd=items.filter(i=>i.t==='draw').length;
     h+='<div class="me-hint">'+(penMode?(penMode==='eraser'?'なぞった所の線を消します。':'地図の上に指やマウスで書けます。')+'地図を動かすときは、選んでいる道具をもう一度押してください。':'今は地図を動かせます。書くときは道具を選んでください。')+'</div>';
+    h+='<div class="me-row me-pfoot"><button type="button" class="me-tb me-del" data-a="penclr"'+(nd?'':' disabled')+'>'+IC.del+'手書きを全部消す'+(nd?'（'+nd+'）':'')+'</button></div>';
   }
   if(it){
     const txt=it.t==='text'||it.t==='note',ln=isLine(it),sw=(k,l,c)=>`<button type="button" class="me-sw${pal===k?' on':''}" data-p="${k}"><i style="${c==='none'?'':'background:'+c}" class="${c==='none'?'no':''}"></i>${l}</button>`;
     const num=(k,l,v)=>`<span class="me-num"><button type="button" data-n="${k}" data-d="-1" aria-label="${l}を小さく">−</button><b title="${l}">${l} ${v}</b><button type="button" data-n="${k}" data-d="1" aria-label="${l}を大きく">＋</button></span>`;
     let r='';
-    if(txt)r+=`<button type="button" class="me-tb" data-a="edit">${editing===it.id?'入力を終える':IC.pen+'文字を編集'}</button>`+num('fs','文字',Math.round(it.fs))+`<button type="button" class="me-ib me-b${it.b?' on':''}" data-a="bold" aria-label="太字" title="太字">B</button><button type="button" class="me-ib" data-a="align" aria-label="文字の揃え" title="文字の揃え">${IC[it.al]}</button>`+sw('col','文字',it.col)+sw('fill',it.t==='note'?'紙':'背景',it.fill);
+    if(txt)r+=`<button type="button" class="me-tb" data-a="edit">${editing===it.id?'入力を終える':IC.pen+'文字を編集'}</button>`+num('fs','文字',Math.round(it.fs))+`<button type="button" class="me-ib me-b${it.b?' on':''}" data-a="bold" aria-label="太字" title="太字">B</button><button type="button" class="me-ib" data-a="align" aria-label="文字の揃え" title="文字の揃え">${IC[it.al]}</button><button type="button" class="me-tb${pal==='ff'?' on':''}" data-p="ff" title="書体">書体：${(FONTS[it.ff]||FONTS.sans).l}</button>`+sw('col','文字',it.col)+sw('fill',it.t==='note'?'紙':'背景',it.fill);
     if(isIcon(it))r+=sw('fill','下地',it.fill)+sw('stroke','絵柄',it.stroke);
     else if(it.t==='shape')r+=(ln?'':sw('fill','塗り',it.fill))+sw('stroke','線',it.stroke)+num('sw','太さ',Math.round(it.sw*10)/10);
     if(it.t==='photo')r+='<span class="me-segp"><b>枠</b>'+[['','なし'],['w','白'],['k','黒']].map(([k,l])=>`<button type="button" class="${it.fr===k?'on':''}" data-fr="${k}">${l}</button>`).join('')+'</span>';
@@ -370,7 +383,8 @@ function panel(){
     r+=`<button type="button" class="me-tb${it.sm==='map'?' on':''}" data-a="sm" title="オン：地図を拡大・縮小すると同じ割合で伸び縮みする／オフ：読みやすい大きさを保つ">地図に合わせて拡大</button>`;
     r+=`<button type="button" class="me-ib" data-a="front" aria-label="いちばん前へ" title="いちばん前へ">${IC.front}</button><button type="button" class="me-ib" data-a="back" aria-label="いちばん後ろへ" title="いちばん後ろへ">${IC.back}</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="複製" title="複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="削除" title="削除">${IC.del}</button></span>`;
     h+='<div class="me-row me-props">'+r+'</div>';
-    if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
+    if(pal==='ff')h+='<div class="me-row me-fonts">'+Object.keys(FONTS).map(k=>{useFont(k);return `<button type="button" class="me-tb${(it.ff||'sans')===k?' on':''}" data-ff="${k}" style="font-family:${FONTS[k].css.replace(/"/g,"'")}">${FONTS[k].l}</button>`;}).join('')+'</div>';
+    else if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
   }else if(!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
@@ -385,11 +399,13 @@ function onPanel(e){
   if(d.sh){addShape(d.sh);return;}
   if('ph' in d){phMenu=false;panel();pickPhoto(d.ph);return;}   // 枠を選んだら写真の選択へ
   if('fr' in d){mod(i=>{i.fr=d.fr;});commit();return;}
+  if(d.ff){mod(i=>{i.ff=d.ff;});commit();panel();return;}
   if(d.p){pal=pal===d.p?null:d.p;panel();return;}
   if(d.c){mod(i=>{i[pal]=d.c;if(i.t==='shape'&&i.fill==='none'&&i.stroke==='none')i.stroke='#007aff';});commit();panel();return;}
   if(d.n){mod(i=>{const v=i[d.n],st=d.n==='sw'?1:v>=40?4:2;i[d.n]=d.n==='sw'?clamp(Math.round(v+st*d.d),1,40):clamp(Math.round(v+st*d.d),8,200);});commit();panel();return;}
   const A={text(){penOff();addText();},note(){penOff();addNote();},shape(){endText();penOff();phMenu=false;shMenu=!shMenu;if(shMenu){sel=null;frame();}panel();},photo(){endText();penOff();shMenu=false;phMenu=!phMenu;if(phMenu){sel=null;frame();}panel();},
     draw(){endText();shMenu=false;phMenu=false;if(penMenu){penOff();panel();}else{penMenu=true;setPen(penLast);}},undo:()=>step(-1),redo:()=>step(1),
+    penclr(){const n=items.filter(i=>i.t==='draw').length;if(!n)return;items=items.filter(i=>i.t!=='draw');if(sel&&!get(sel))sel=null;drawId=null;rebuild();commit();panel();say('手書きを'+n+'個消しました（「元に戻す」で戻せます）');},
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
     sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
   if(A[d.a])A[d.a]();
@@ -409,8 +425,9 @@ function close(){if(!on)return;endText();penOff();on=false;sel=null;pal=null;shM
 
 /* ---------- レイヤー ---------- */
 const nameOf=it=>it.t==='draw'?'手書き':it.t==='shape'?(ICONS[it.sh]?'アイコン：':'図形：')+SH_NAME[it.sh]:it.t==='photo'?'写真':(it.t==='note'?'付箋：':'テキスト：')+((it.text||'').replace(/\s+/g,' ').trim().slice(0,18)||'（空）');
+const lyItems=()=>items.filter(i=>i.t!=='draw');   // 手書きはレイヤーに出さない（消すときはペンの「手書きを全部消す」）
 function layerHtml(){
-  if(!items.length)return '';const any=items.some(i=>i.vis);
+  const items=lyItems();if(!items.length)return '';const any=items.some(i=>i.vis);
   let h=`<div class="ly-item ly-grp" id="meGrpHead"><span class="ly-caret">${expanded?'▾':'▸'}</span><span class="ly-sw me-all${any?' on':''}" title="すべての表示/非表示" style="border:1px solid #e8590c;"></span><span class="ly-name">マップの編集 (${items.length})<small style="color:var(--muted);font-weight:500;">　${expanded?'タップで閉じる':'タップで一覧'}</small></span><button class="ly-del me-delall" title="すべて削除">${TRASH}</button></div>`;
   if(expanded)h+='<div class="ly-subwrap">'+items.slice().reverse().map(i=>`<div class="ly-item ly-subitem"><span class="ly-sw me-vis${i.vis?' on':''}" data-id="${esc(i.id)}" style="border:1px solid #e8590c;"></span><span class="ly-name me-go" data-id="${esc(i.id)}" style="cursor:pointer;">${esc(nameOf(i))}</span><button class="ly-del me-rm" data-id="${esc(i.id)}" title="削除">${TRASH}</button></div>`).join('')+'</div>';
   return h;
@@ -418,8 +435,8 @@ function layerHtml(){
 function layerBind(list){
   const head=list.querySelector('#meGrpHead');if(!head)return;const each=(q,fn)=>list.querySelectorAll(q).forEach(b=>b.onclick=ev=>{ev.stopPropagation();const i=get(b.dataset.id);if(i)fn(i);});
   head.onclick=()=>{expanded=!expanded;renderLayerPanel();};
-  list.querySelector('.me-all').onclick=ev=>{ev.stopPropagation();endText();const v=!items.some(i=>i.vis);items.forEach(i=>i.vis=v);layout();commit();renderLayerPanel();};
-  list.querySelector('.me-delall').onclick=ev=>{ev.stopPropagation();if(!confirm('マップの編集で置いたもの '+items.length+'個をすべて削除します。よろしいですか？'))return;endText();items=[];sel=null;rebuild();commit();renderLayerPanel();};
+  list.querySelector('.me-all').onclick=ev=>{ev.stopPropagation();endText();const L=lyItems(),v=!L.some(i=>i.vis);L.forEach(i=>i.vis=v);layout();commit();renderLayerPanel();};
+  list.querySelector('.me-delall').onclick=ev=>{ev.stopPropagation();const L=lyItems();if(!confirm('マップの編集で置いたもの '+L.length+'個をすべて削除します（手書きは残ります）。よろしいですか？'))return;endText();items=items.filter(i=>i.t==='draw');sel=null;rebuild();commit();renderLayerPanel();};
   each('.me-vis',i=>{i.vis=!i.vis;layout();commit();renderLayerPanel();});
   each('.me-rm',i=>{remove(i.id);renderLayerPanel();});
   each('.me-go',i=>{i.vis=true;if(activeTab!=='edit')selectTab('edit');map.panTo({lat:i.lat,lng:i.lng});const d=(map.getZoom()||0)-i.z;if(Math.abs(d)>2)map.setZoom(Math.round(i.z));if(innerWidth<700)$('layerPanel').classList.remove('open');layout();select(i.id);commit();});
@@ -474,7 +491,8 @@ const css=document.createElement('style');css.textContent=`
 .h-rot{top:-30px;cursor:grab;}.h-rot::after{background:#0a84ff;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);}
 #editPanel .me-pen{display:flex;align-items:center;gap:5px;height:34px;padding:0 11px 0 8px;border-radius:10px;background:var(--fill);font-size:12.5px;font-weight:600;white-space:nowrap;}
 #editPanel .me-pen.on{background:var(--c-edit);color:#fff;}
-.me-pcs .me-c{width:26px;height:26px;}
+.me-pcs .me-c{width:26px;height:26px;}.me-pfoot{justify-content:flex-end;}#editPanel .me-pfoot .me-tb{height:30px;font-size:12px;gap:4px;}#editPanel .me-pfoot svg{width:15px;height:15px;}#editPanel .me-tb:disabled{opacity:.4;cursor:default;}
+.me-fonts{flex-wrap:wrap;}#editPanel .me-fonts .me-tb{font-size:13.5px;}
 .me-cap{position:absolute;inset:0;z-index:6;display:none;cursor:crosshair;touch-action:none;-webkit-user-select:none;user-select:none;}
 .me-cap.er{cursor:none;}
 .me-cap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
@@ -487,7 +505,7 @@ const css=document.createElement('style');css.textContent=`
 `;document.head.appendChild(css);
 
 function clearAll(){endText();items=[];sel=null;rebuild();commit();}   // 「すべて消去」ボタン：置いたものを全部消す
-window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>items.length,
+window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>items.length,layerCount:()=>lyItems().length,
   exportList:()=>items.filter(i=>i.vis&&els.get(i.id)).map(i=>({name:nameOf(i),hide:()=>{const e=els.get(i.id);if(!e)return()=>{};const d=e.style.display;e.style.display='none';return()=>{e.style.display=d;};}}))};   // 画像出力で、写すものを個別に選ぶ
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){

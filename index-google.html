@@ -139,6 +139,14 @@
   /* ===== 雨雲/光害 レイヤーの凡例（左下）＋出典（右下・極小） ===== */
   #mapLegend{display:none;position:fixed;left:8px;bottom:calc(var(--tmoff) + 58px + env(safe-area-inset-bottom));z-index:1000;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 3px 12px var(--shadow);padding:6px 8px;max-width:min(52vw,220px);}
   #mapLegend.show{display:block;}
+  #mapLegend.has-moon{max-width:min(calc(100vw - 16px),300px);}
+  #mapLegend .mn-blk{margin-top:6px;}
+  #mapLegend .mn-row{display:flex;gap:2px;}
+  #mapLegend .mn-d{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0;border-radius:6px;}
+  #mapLegend .mn-d.on{background:var(--accent-weak,rgba(26,115,232,.14));}
+  #mapLegend .mn-d svg{width:17px;height:17px;}
+  #mapLegend .mn-dt{font-size:8px;font-weight:700;color:var(--fg);white-space:nowrap;font-variant-numeric:tabular-nums;} #mapLegend .mn-dt i{font-style:normal;color:var(--muted);margin-left:1px;}
+  #mapLegend .mn-nm{font-size:7.5px;font-weight:700;color:var(--muted);white-space:nowrap;letter-spacing:-.02em;}
   #mapLegend .lg-block{margin:2px 0;}
   #mapLegend .lg-ttl{font-size:9.5px;font-weight:800;color:var(--fg);margin-bottom:3px;}
   #mapLegend .lg-bar{display:flex;height:8px;border-radius:2px;overflow:hidden;}
@@ -513,7 +521,7 @@
   #isoPanel{display:none;margin:8px 12px 0;padding:10px 14px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px var(--shadow);max-height:52vh;overflow:auto;}
   #isoPanel.open{display:block;}
   .iso-lab{font-size:11.5px;font-weight:800;color:var(--muted);margin:8px 0 4px;letter-spacing:.02em;}
-  /* カスタムタブの中の「到達圏」入口（ドライブ版） */
+  /* カスタムタブの中の「アイソクロンマップ」入口（ドライブ版） */
   .c-iso-btn{width:100%;display:flex;align-items:center;gap:10px;margin:2px 0 0;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--fg);cursor:pointer;text-align:left;font:inherit;}
   .c-iso-btn:active{transform:scale(.99);}
   .c-iso-ic{width:28px;height:28px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);}
@@ -1312,7 +1320,7 @@
   @media(min-width:601px){
     html:not(.fest) #customPanel, html:not(.fest) #isoPanel{max-width:760px;}   /* PC：右上の地図の切り替え・時計に重ならない幅まで */
   }
-  @media(min-width:901px){   /* PC：カスタム・到達圏は左の細いパネルに（地図が隠れないように。ルート画面と同じ幅） */
+  @media(min-width:901px){   /* PC：カスタム・アイソクロンマップは左の細いパネルに（地図が隠れないように。ルート画面と同じ幅） */
     html:not(.fest) #customPanel, html:not(.fest) #isoPanel{max-width:430px;}
     html:not(.fest) .tab{font-size:13px;padding:7px 14px;min-height:34px;}
     html:not(.fest) .toprow{gap:9px;}
@@ -1361,7 +1369,7 @@
   html:not(.fest) .seg button{min-height:32px;border-radius:8px;color:var(--fg);}
   html:not(.fest) .seg button.on{background:var(--thumb);color:var(--fg);box-shadow:var(--thumb-sh);}
   html:not(.fest) #baseBar .seg, html:not(.fest) #baseBar .seg button{border-radius:999px;}
-  /* チップ（カスタムタブ・到達圏・天気など） */
+  /* チップ（カスタムタブ・アイソクロンマップ・天気など） */
   html:not(.fest) .chk{border:none;background:var(--fill);padding:7px 14px;position:relative;}
   @supports selector(:has(*)){   /* 選んだチップは色で示す（四角いチェックは出さない） */
     html:not(.fest) label.chk input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none;}
@@ -1794,7 +1802,7 @@
   html:not(.fest):not(.rail) #navStartBtn{background:var(--bt-nav-bg) !important;color:var(--bt-nav-fg) !important;box-shadow:none !important;}
   html:not(.fest):not(.rail) #gmapsBtn,html:not(.fest):not(.rail) #segBtn{background:var(--bt-gm-bg) !important;color:var(--bt-gm-fg) !important;}
 
-  /* ドライブ版：青い塗りのボタンも他と同じ淡い色に（検索・ルート候補・到達圏・設定の保存など） */
+  /* ドライブ版：青い塗りのボタンも他と同じ淡い色に（検索・ルート候補・アイソクロンマップ・設定の保存など） */
   html:not(.fest):not(.rail){--bt-blue-bg:#e1e9f8;--bt-blue-fg:#34589c;}
   :root[data-theme="dark"]:not(.fest):not(.rail){--bt-blue-bg:rgba(130,165,235,.22);--bt-blue-fg:#bccff4;}
   html:not(.fest):not(.rail) .rs-search button,html:not(.fest):not(.rail) .alt-chip.on,html:not(.fest):not(.rail) .iso-chip.on,html:not(.fest):not(.rail) .wx-chip.on,
@@ -1936,6 +1944,7 @@
   }
 </style>
 <style>
+  .rent-row{display:flex;gap:8px;margin-top:8px;} .rent-row .times-toggle{flex:1 1 0;min-width:0;margin:0 !important;}
   /* ===== スマホ版（html.sp）：画面が小さいので機能を絞る（PCは据え置き） ===== */
   .sp-only{display:none !important;}
   html.sp .sp-only{display:block !important;}
@@ -1971,7 +1980,7 @@
     </div>
     <div class="top-actions" id="topActions">
       <button class="icon-btn" id="helpBtn" title="使い方（ヘルプ）" aria-label="使い方（ヘルプ）"><svg class="svgi" viewBox="0 0 24 24"><path d="M9.1 9.2a3 3 0 1 1 4.4 2.6c-.9.5-1.5 1.1-1.5 2.1v.7"/><circle cx="12" cy="17.7" r=".7" fill="currentColor"/></svg><span class="ib-lab">ヘルプ</span></button>
-      <button class="icon-btn" id="clearAllBtn" title="レイヤー・検索ピン・到達圏・距離円・ルートを消去（保存ピン・お気に入りは残す）" aria-label="すべて消去"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg><span class="ib-lab">全消去</span></button>
+      <button class="icon-btn" id="clearAllBtn" title="レイヤー・検索ピン・アイソクロンマップ・距離円・ルートを消去（保存ピン・お気に入りは残す）" aria-label="すべて消去"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg><span class="ib-lab">全消去</span></button>
       <button class="icon-btn" id="toolBtn" title="機能メニュー（雨雲・光害・防災）" aria-label="機能メニュー"><svg class="svgi" viewBox="0 0 24 24"><path d="M15.4 5.3a4.2 4.2 0 0 0-5.2 5.2l-6.3 6.3a1.9 1.9 0 1 0 2.7 2.7l6.3-6.3a4.2 4.2 0 0 0 5.2-5.2l-2.6 2.6-2.2-.6-.6-2.2z"/></svg><span class="ib-lab">機能</span></button>
       <button class="icon-btn" id="themeBtn" title="テーマ切替" aria-label="テーマ切替"><span class="ib-ic" id="themeIcon"><svg class="svgi" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></span><span class="ib-lab">テーマ</span></button>
       <button class="icon-btn" id="setBtn" title="設定" aria-label="設定"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 5.5h7M15.5 5.5H20M4 12h3M11.5 12H20M4 18.5h9M17.5 18.5H20"/><circle cx="13" cy="5.5" r="2.1"/><circle cx="9" cy="12" r="2.1"/><circle cx="15" cy="18.5" r="2.1"/></svg><span class="ib-lab">設定</span></button>
@@ -2039,7 +2048,7 @@
   <button class="fab primary" id="researchBtn">このエリアを検索</button>
 </div>
 <button id="bufClear">◎ 距離円を消去</button>
-<button id="isoClearFab">到達圏を消去</button>
+<button id="isoClearFab">アイソクロンマップを消去</button>
 <button id="myLocFab" title="現在地へ移動（1回）" aria-label="現在地へ移動"><svg class="svgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.6"/><path d="M12 1.6V4M12 20v2.4M1.6 12H4M20 12h2.4"/></svg><small>現在地</small></button>
 <button id="trackFab" title="リアルタイム追跡の開始/停止" aria-label="リアルタイム追跡"><svg class="svgi" viewBox="0 0 24 24"><path d="M3.5 11.5 21 4l-7.2 17-2.4-7.3z"/></svg><small>追跡</small></button>
 <button id="layerBtn" title="レイヤー（温泉街・圏域・保存ルート）" aria-label="レイヤー管理"><svg class="svgi" viewBox="0 0 24 24"><path d="M12 2 22 7.5 12 13 2 7.5 12 2z"/><path d="m2 12.2 10 5.5 10-5.5"/><path d="m2 16.7 10 5.5 10-5.5"/></svg><small>レイヤー</small></button>
@@ -2130,6 +2139,7 @@
   <div class="rs-result" id="rsResult">
     <div class="rs-grid"><div class="rs-card"><div class="k">実走行距離</div><div class="val" id="rDist">–</div></div><div class="rs-card"><div class="k">所要時間</div><div class="val" id="rTime">–</div></div></div>
     <div class="rs-grid"><div class="rs-card"><div class="k" id="rGasLabel">ガソリン代</div><div class="val" id="rGas">–</div></div><div class="rs-card"><div class="k">高速料金</div><div class="val" id="rToll">–</div></div></div>
+    <div class="rs-grid" id="taxiRow" style="display:none;"><div class="rs-card" style="grid-column:1/-1;"><div class="k">タクシー料金（概算）</div><div class="val" id="rTaxi">–</div></div></div>
     <div class="rs-grid"><div class="rs-card cost"><div class="k">車両費用計</div><div class="val" id="rTotal">–</div></div><div class="rs-card cost"><div class="k">総予算<small id="rGrandSub" style="display:block;font-weight:700;font-size:9.5px;color:var(--muted);"></small></div><div class="val" id="rGrand">–</div></div></div>
     <div class="rs-grid" id="splitRow" style="display:none;"><div class="rs-card cost" style="background:var(--accent-weak);"><div class="k">1人あたり</div><div class="val" id="rPerPerson" style="color:var(--accent);">–</div></div></div>
     <div class="rs-note" id="rNote"></div>
@@ -2155,9 +2165,14 @@
       <label class="opt" style="margin-top:8px;"><input type="checkbox" id="timesNightChk"> ナイトパック（18:00-翌9:00・距離は全km課金）</label>
       <div class="rs-hint" id="timesHint" style="margin-top:6px;"></div>
     </div>
-    <button class="times-toggle" id="rentBtn" style="margin-top:8px;">その他レンタカー</button>
+    <div class="rent-row"><button class="times-toggle" id="rentBtn">その他レンタカー</button><button class="times-toggle" id="taxiRideBtn">タクシー利用</button></div>
     <div id="rentPanel" style="display:none;margin-top:10px;">
       <div class="rs-inputs"><label>レンタル代 (円)<input id="rentFee" type="number" inputmode="numeric" min="0" step="100" placeholder="例: 8000"></label></div>
+    </div>
+    <div id="taxiRidePanel" style="display:none;margin-top:10px;">
+      <div class="rs-label">運賃の地域</div>
+      <div class="seg" id="taxiRideArea"><button data-a="tokyo23" class="on">東京23区・武蔵野・三鷹</button><button data-a="tama">多摩地区</button></div>
+      <div class="rs-hint" id="taxiRideHint" style="margin-top:6px;"></div>
     </div>
   </div>
   <div class="rs-section" id="fuelSec">
@@ -2188,7 +2203,7 @@
   <div class="set-sec owner-only" id="advSec"><div class="set-label">高度な検索</div><button class="adv-toggle" id="advSearchBtn">高度な検索を有効化</button><div class="set-help">オンにすると、ピンをタップした時に<b>営業時間・電話・ウェブサイト・写真</b>などの詳細情報を自動取得します（Google Placesの課金項目 Atmosphere/Contact Data が増えます）。<b>オフ（既定）</b>では基本情報のみ表示し、必要な時だけポップアップの<b>「＋詳細を取得」</b>ボタンで取得します。</div></div>
   <div class="set-sec owner-only"><div class="set-label">Google Maps APIキー</div><input id="gmapInput" placeholder="Google Maps APIキー" autocomplete="off" /><div class="set-help">この版は地図表示・渋滞ETAにGoogleを使用（課金あり）。「Maps JavaScript API」＋「Directions API」＋<b>「Routes API」</b>（区間ごとの実渋滞表示に必須）を有効化し<b>HTTPリファラー制限</b>を設定。キーは端末内のみ保存。</div><button class="set-save" id="gmapSave">保存して再読込</button><div class="set-msg" id="gmapMsg"></div></div>
   <div class="set-sec" id="festSetSec" style="display:none;"><div class="set-label">本祭支援ツール：3D</div><input id="festMapIdInput" placeholder="Map ID（Google Cloud の地図管理で作成）" autocomplete="off" /><button class="set-save" id="festMapIdSave">保存して再読込</button><div class="set-msg" id="festMapIdMsg"></div><div class="set-help">Google Cloud の<b>地図管理</b>で「JavaScript・<b>ベクター</b>」のMap IDを作成し（<b>傾斜</b>と<b>回転</b>を有効化）ここに貼ると、3Dで建物が立体表示されます。Map IDは秘密情報ではありません。<b>ベクター地図では配色がCloud側のスタイルに従う</b>ため、当方の建物・道路強調スタイルは <a href="fest-map-style.json" target="_blank" rel="noopener">ライト用</a>／<a href="fest-map-style-dark.json" target="_blank" rel="noopener">ダーク用</a> のJSON（Cloud用の新形式）を、スタイル作成画面の「JSON」タブの中身と丸ごと置き換えて保存し、Map IDに紐付けると再現できます（テーマ切替で自動的に使い分け）。</div></div>
-  <div class="set-sec owner-only"><div class="set-label">到達圏マップ</div><input id="mbxInput" placeholder="Mapbox public token (pk.xxx)" autocomplete="off" /><div class="set-help">「到達圏」で、任意地点から ○分で行ける範囲（アイソクロン）を描画します。<b>URL（リファラー）制限</b>の設定を推奨。トークンは端末内のみ保存。</div><button class="set-save ghost" id="mbxSave">保存</button><div class="set-msg" id="mbxMsg"></div></div>
+  <div class="set-sec owner-only"><div class="set-label">アイソクロンマップ</div><input id="mbxInput" placeholder="Mapbox public token (pk.xxx)" autocomplete="off" /><div class="set-help">「アイソクロンマップ」で、任意地点から ○分で行ける範囲（アイソクロン）を描画します。<b>URL（リファラー）制限</b>の設定を推奨。トークンは端末内のみ保存。</div><button class="set-save ghost" id="mbxSave">保存</button><div class="set-msg" id="mbxMsg"></div></div>
   <div class="set-sec owner-only" id="aiSetSec"><div class="set-label">AI旅行プランナー</div><input id="aiKeyMain" type="password" placeholder="アクセスキー（管理者から受け取ったもの）" autocomplete="off" spellcheck="false" /><button class="set-save ghost" id="aiKeyMainSave">保存</button><div class="set-help">キーを保存すると、検索バーに「AI」ボタンが出ます。キーはこの端末にだけ保存します。</div><div class="set-msg" id="aiKeyMainMsg"></div></div>
   <div class="set-sec owner-only"><div class="set-label">楽天トラベル連携</div><input id="rakInput" placeholder="楽天 applicationId" autocomplete="off" /><button class="set-save ghost" id="rakSave">保存</button><div class="set-msg" id="rakMsg"></div></div>
   <div class="set-sec owner-only"><div class="set-label">高速・有料の回避</div><input id="orsInput" placeholder="ORS APIキー" autocomplete="off" /><button class="set-save ghost" id="orsSave">保存</button><div class="set-msg" id="orsMsg"></div></div>
@@ -2327,9 +2342,9 @@ const cssvar=v=>getComputedStyle(document.documentElement).getPropertyValue(v).t
 const catColor=k=>cssvar(CATS[k]?CATS[k].cv:'--muted')||'#888';
 const TAB_ORDER=FEST?['custom','iso','route']   // 試験用（学園祭）では「温泉郷」は使わないので出さない
   :RAIL?['custom','iso','route']   // 鉄道マップ：観光特集は出さない
-  :['tour','custom','edit','route']; // 温泉郷・温泉/銭湯・駐車場・SA/PA・到達圏はカスタムタブの中で切り替える
-const ISO_IN_CUSTOM=!FEST&&!RAIL;   // ドライブ版：到達圏はカスタムタブの中から開く（タブは出さない）
-const TAB_META={onsengo:{label:'温泉街',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'到達圏',emoji:'',cv:'--accent'},edit:{label:'マップの編集',emoji:'',cv:'--c-edit'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
+  :['tour','custom','edit','route']; // 温泉郷・温泉/銭湯・駐車場・SA/PA・アイソクロンマップはカスタムタブの中で切り替える
+const ISO_IN_CUSTOM=!FEST&&!RAIL;   // ドライブ版：アイソクロンマップはカスタムタブの中から開く（タブは出さない）
+const TAB_META={onsengo:{label:'温泉街',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'アイソクロンマップ',emoji:'',cv:'--accent'},edit:{label:'マップの編集',emoji:'',cv:'--c-edit'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
 // 均一料金区間（普通車ベース・ETC概算／車種はVEH係数で按分）— 距離別ではなく定額の有料区間
 const FLAT_ROADS=[
   {re:/アクアライン|海ほたる|木更津金田/,yen:800,name:'東京湾アクアライン'},
@@ -2945,7 +2960,7 @@ let trafficLayer=null, trafficOn=false; // リアルタイム渋滞（Google Tra
 let tsunamiOn=false, tsunamiTimer=null, tsunamiShapes=[], tsunamiGeo=null, tsunamiLastId='';
 let quakeOn=false, quakeData=null, quakePrefTopo=null;   // 地震情報・緊急地震速報（受信と黒帯は quake-live.js）
 let depTimeManual=false; // 出発日時をユーザーが手動指定したらtrue（自動更新を停止）
-function setDepNow(){const e=document.getElementById('depTime');if(e){e.value=nowLocal();}depTimeManual=false;if(typeof lastDistanceKm!=='undefined'&&lastDistanceKm!=null)updateCost();}
+function setDepNow(){const e=document.getElementById('depTime');if(e){e.value=nowLocal();}depTimeManual=false;if(typeof lpOn!=='undefined'&&lpOn)updateMapOverlayInfo();if(typeof lastDistanceKm!=='undefined'&&lastDistanceKm!=null)updateCost();}
 function touchDepTime(){if(depTimeManual)return;const e=document.getElementById('depTime');if(e)e.value=nowLocal();if(typeof lastDistanceKm!=='undefined'&&lastDistanceKm!=null)updateCost();}
 let lastEvents=[], lastPointT=[], lastRests=[], restStay=15, lastNexcoKinkoKm=0, lastRestSkipped=0, lastFullPath=[];
 let deletedRestTs=[]; // 手動削除した休憩のターゲット秒（＝したものとして扱い再提案しない。以降の間隔は不変）
@@ -2955,7 +2970,7 @@ let routeAlts=[], altIndex=0, savedRoutes=[], onsenLayerOn=false, isoVisible=tru
 const ROUTE_COLORS=['#1a73e8','#d6336c','#f76707','#7048e8','#0ca678','#e8590c'];
 let fuelType='regular', priceManual=false;
 // ===== タイムズカー料金（学生プラン前提・月額/eチケット/給油洗車/ステージ割引は除外。2026-07-16 公式確認）=====
-let timesOn=false, timesRank='basic', timesHours=6, timesNight=false, rentOn=false, rentFee=0;   // rentOn＝その他レンタカー（レンタル代は手入力・燃料と高速は別に計算・油種3種・車種は軽/普通/準中型）
+let timesOn=false, timesRank='basic', timesHours=6, timesNight=false, rentOn=false, rentFee=0, taxiRideOn=false;   // taxiRideOn＝タクシー利用（このルートをタクシーで走った運賃の概算。迎車料金は入れない）   // rentOn＝その他レンタカー（レンタル代は手入力・燃料と高速は別に計算・油種3種・車種は軽/普通/準中型）
 const TIMES_RATE15={basic:220,middle:330,premium:440};
 const TIMES_CAP=[[6,{basic:4290,middle:6490,premium:8690}],[12,{basic:5500,middle:7700,premium:9900}],[24,{basic:6600,middle:8800,premium:12100}],[36,{basic:8800,middle:11000,premium:17600}],[48,{basic:9900,middle:13200,premium:20900}],[72,{basic:14300,middle:18700,premium:27500}]];
 const TIMES_PERDAY={basic:5500,middle:6600,premium:7700}; // 72時間超は以降1日毎
@@ -3109,7 +3124,7 @@ document.getElementById('themeBtn').onclick=()=>{
 };
 
 // ===== タブ =====
-// ドライブ版のタブの印（観光特集＝山と太陽、カスタム＝ピン、到達圏＝二重の円、ルート・費用＝道すじ）
+// ドライブ版のタブの印（観光特集＝山と太陽、カスタム＝ピン、アイソクロンマップ＝二重の円、ルート・費用＝道すじ）
 const TAB_ICONS={tour:'<path d="M2.8 19.2 9 9.6l4 6 2.4-3.4 5.8 7z"/><circle cx="17.2" cy="6.4" r="2.1"/>',
   custom:'<path d="M12 21.2s-6.6-5.5-6.6-11a6.6 6.6 0 0 1 13.2 0c0 5.5-6.6 11-6.6 11z"/><circle cx="12" cy="10.2" r="2.3"/>',
   iso:'<circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.1"/><circle cx="12" cy="12" r=".9" fill="currentColor"/>',
@@ -3130,7 +3145,7 @@ function buildTabs(){tabsEl.innerHTML='';
     b.onclick=()=>{if(window.festSched&&festSched.adv)festSched.adv.open();else{showStatus('読み込み中です。少し待ってからもう一度押してください',false);hideStatusLater();}};tabsEl.appendChild(b);}   // 本部版だけ表示（html.fest-hq）
 }
 // スマホ（指で操作する画面）：地図の余白をタップしたら開いているパネルを閉じる（ルート・費用は詳細を畳む）。
-// ダブルタップ（ルートの地点追加）の1回目では閉じないよう少し待つ。到達圏（地図タップで基準地点）とマップの編集は対象外
+// ダブルタップ（ルートの地点追加）の1回目では閉じないよう少し待つ。アイソクロンマップ（地図タップで基準地点）とマップの編集は対象外
 let ptcTimer=null;
 function panelTapClose(){if(FEST||!(matchMedia('(pointer:coarse)').matches||innerWidth<=600))return;
   clearTimeout(ptcTimer);ptcTimer=setTimeout(()=>{ptcTimer=null;
@@ -3141,7 +3156,7 @@ function setPlain(){
   if(map)map.setOptions({disableDoubleClickZoom:false}); // ルート以外は通常のダブルクリックズームに戻す
   customPanel.classList.remove('open');document.getElementById('isoPanel').classList.remove('open');routeSheet.classList.remove('open');tourPanel.classList.remove('open');if(window.mapEdit)mapEdit.close();
   document.getElementById('controls').style.display='none';
-  if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷/POI/到達圏レイヤーはタブ離脱後も保持
+  if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷/POI/アイソクロンマップレイヤーはタブ離脱後も保持
 }
 function selectTab(key){
   if(key===activeTab){setPlain();return;} // 再タップで解除
@@ -3154,16 +3169,16 @@ function selectTab(key){
   if(window.mapEdit)mapEdit[key==='edit'?'open':'close']();
   if(routeMode)routeSheet.classList.remove('collapsed'); // 「ルート・費用」を押したら常に展開（前回の収納状態を引きずらない）
   document.getElementById('controls').style.display=(routeMode||isoMode||key==='tour'||key==='edit')?'none':'flex';
-  if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷レイヤー/到達圏はタブを切り替えても保持
+  if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷レイヤー/アイソクロンマップはタブを切り替えても保持
   if(key==='custom'){buildCustomPanel();runSearch();}
   else if(key==='tour'){tourOpen();}
   else if(key==='edit'){}   // マップの編集：中身は map-edit.js
-  else if(isoMode){buildIsoPanel();showStatus('地図をタップして到達圏の基準地点を設定',false);hideStatusLater();}
+  else if(isoMode){buildIsoPanel();showStatus('地図をタップしてアイソクロンマップの基準地点を設定',false);hideStatusLater();}
   else if(routeMode){renderPoints();updatePrefHint();showStatus('地図を「ダブルタップ」で地点を追加できます（誤操作防止）',false);hideStatusLater();}
   else{runSearch();}
 }
 const customPanel=document.getElementById('customPanel'),tourPanel=document.getElementById('tourPanel');
-// ===== 到達圏（アイソクロン：60分まではMapbox／60分超は平均速度ベースの概算リング） =====
+// ===== アイソクロンマップ（アイソクロン：60分まではMapbox／60分超は平均速度ベースの概算リング） =====
 const ISO_PROFILES=[{k:'driving',label:'車'},{k:'walking',label:'徒歩'},{k:'cycling',label:'自転車'}];
 const ISO_MIN_OPTS=FEST?[5,10,30,60]:[5,10,30,60,120,180];   // 本祭支援ツールは60分まで（2時間・3時間・任意の時間は使わない）
 const ISO_PALETTE=['#1a73e8','#34a853','#fbbc04','#fb8c00','#ea4335','#8e24aa'];
@@ -3171,7 +3186,7 @@ const ISO_RING_KMH={driving:60,walking:5,cycling:15}; // 概算リングの平�
 function isoLabel(m){return m>=120?(m/60)+'時間':(m+'分');}
 function buildIsoPanel(){
   const p=document.getElementById('isoPanel');
-  let h=(ISO_IN_CUSTOM?'<div class="iso-head"><button type="button" id="isoBack" aria-label="カスタムに戻る">‹ カスタム</button><b>到達圏</b></div>':'')+'<div class="iso-lab">地点を検索（検索地点を基準に到達圏を表示）</div><div class="iso-row" style="position:relative;flex-wrap:nowrap;"><input id="isoSearch" type="text" placeholder="駅・住所・施設名…" autocomplete="off" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:8px 10px;font-size:13px;"><button class="iso-chip" id="isoSearchBtn">検索</button><div id="isoSearchRes" class="iso-search-res"></div></div>';
+  let h=(ISO_IN_CUSTOM?'<div class="iso-head"><button type="button" id="isoBack" aria-label="カスタムに戻る">‹ カスタム</button><b>アイソクロンマップ</b></div>':'')+'<div class="iso-lab">地点を検索（検索地点を基準にアイソクロンマップを表示）</div><div class="iso-row" style="position:relative;flex-wrap:nowrap;"><input id="isoSearch" type="text" placeholder="駅・住所・施設名…" autocomplete="off" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:8px 10px;font-size:13px;"><button class="iso-chip" id="isoSearchBtn">検索</button><div id="isoSearchRes" class="iso-search-res"></div></div>';
   h+='<div class="iso-lab">移動手段</div><div class="iso-row" id="isoProf">';
   ISO_PROFILES.forEach(x=>{h+=`<button class="iso-chip${isoProfile===x.k?' on':''}" data-p="${x.k}">${x.label}</button>`;});
   h+='</div><div class="iso-lab">'+(FEST?'到達時間（タップで選択）':'到達時間（タップで選択／60分を超える分は直線距離の目安）')+'</div><div class="iso-row" id="isoMin">';
@@ -3180,7 +3195,7 @@ function buildIsoPanel(){
   h+='<div class="iso-leg" id="isoLeg"></div>';
   if(FEST)h+='<div class="iso-hint">地図を<b>タップ</b>、または下のボタンで基準地点を設定すると、各時間で到達できる範囲を描画します。</div>';
   h+='<button id="isoLoc" style="width:100%;margin-top:10px;min-height:40px;border:none;border-radius:10px;background:#1a73e8;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">現在地を基準にする</button>';
-  h+='<button id="isoClear" style="width:100%;margin-top:8px;min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;">到達圏を消去</button>';
+  h+='<button id="isoClear" style="width:100%;margin-top:8px;min-height:38px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;font-weight:700;font-size:12.5px;cursor:pointer;">アイソクロンマップを消去</button>';
   p.innerHTML=h;
   if(ISO_IN_CUSTOM)document.getElementById('isoBack').onclick=()=>selectTab('custom');
   document.getElementById('isoProf').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;isoProfile=b.dataset.p;buildIsoPanel();if(isoCenter)fetchIsochrone(isoCenter.lat,isoCenter.lng);};
@@ -3219,13 +3234,13 @@ async function fetchIsochrone(lat,lng){
     const tok=cfgKey('mapbox');
     if(!tok){showStatus('Mapboxトークンを 設定 で入力してください',false);hideStatusLater();return;}
     const url=`https://api.mapbox.com/isochrone/v1/mapbox/${isoProfile}/${lng},${lat}?contours_minutes=${mb.join(',')}&polygons=true&denoise=1&access_token=${encodeURIComponent(tok)}`;
-    showStatus('到達圏を計算中…',true);
+    showStatus('アイソクロンマップを計算中…',true);
     try{const r=await fetch(url);const d=await r.json();if(!d.features)throw new Error(d.message||('HTTP '+r.status));mbData=d;}
-    catch(e){showStatus('到達圏の取得に失敗: '+e.message,false);hideStatusLater();return;}
+    catch(e){showStatus('アイソクロンマップの取得に失敗: '+e.message,false);hideStatusLater();return;}
   }
   drawIso(mbData,sel,{lat,lng});
   const hasRing=sel.some(m=>m>60);
-  showStatus(sel.map(isoLabel).join('/')+'の到達圏'+(hasRing?'（60分を超える分は、平均の速さから出した直線距離の円＝目安）':''),false);hideStatusLater();
+  showStatus(sel.map(isoLabel).join('/')+'のアイソクロンマップ'+(hasRing?'（60分を超える分は、平均の速さから出した直線距離の円＝目安）':''),false);hideStatusLater();
 }
 function drawIso(mbData,sel,center){
   clearArr(isoShapes);
@@ -3243,7 +3258,7 @@ function drawIso(mbData,sel,center){
   isoShapes.push(zoomPin(new google.maps.Marker({position:center,map,icon:dotIcon('#d93025',6.5),zIndex:6})));
   const b=new google.maps.LatLngBounds();isoShapes.forEach(s=>{if(s.getPaths)s.getPaths().forEach(pa=>pa.forEach(ll=>b.extend(ll)));else if(s.getBounds&&s.getBounds())b.union(s.getBounds());});if(!b.isEmpty())map.fitBounds(b,visFitPad(50));
   document.getElementById('isoClearFab').classList.add('show'); // どのタブからでも消去できる常設ボタン
-  isoVisible=true;renderLayerPanel(); // 到達圏をレイヤーへ（表示中）
+  isoVisible=true;renderLayerPanel(); // アイソクロンマップをレイヤーへ（表示中）
 }
 function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
@@ -3252,7 +3267,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=4';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=5';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -3264,9 +3279,9 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const off=()=>{h.classList.add('out');setTimeout(()=>h.remove(),300);document.removeEventListener('pointerdown',off,true);};
     document.addEventListener('pointerdown',off,true);setTimeout(off,7000);},2500);
 })();
-// どの画面からでも押せる「全消去」：レイヤー・ピン・到達圏・距離円・保存車両・ルートをまとめて消去
+// どの画面からでも押せる「全消去」：レイヤー・ピン・アイソクロンマップ・距離円・保存車両・ルートをまとめて消去
 function clearAllObjects(){
-  if(!confirm('地図上のレイヤー・到達圏・距離円・検索ピン・ルート（ルートタブの行程と割り勘の車両）をすべて消去します。\n「移動の軌跡」「マップの編集」で置いたものも消えます。\n※「保存済みのピン集合」と「お気に入り登録された施設」は残ります。よろしいですか？'))return;
+  if(!confirm('地図上のレイヤー・アイソクロンマップ・距離円・検索ピン・ルート（ルートタブの行程と割り勘の車両）をすべて消去します。\n「移動の軌跡」「マップの編集」で置いたものも消えます。\n※「保存済みのピン集合」と「お気に入り登録された施設」は残ります。よろしいですか？'))return;
   didAutoCollapse=false;
   try{if(window.trackLog&&trackLog.clearAll)trackLog.clearAll();}catch(e){}   // 移動の軌跡
   try{if(window.mapEdit&&mapEdit.clearAll)mapEdit.clearAll();}catch(e){}     // マップの編集
@@ -3322,7 +3337,7 @@ function buildCustomPanel(){
   secB.appendChild(allBtn);
   if(SEC)buildLineToggles();   // 区画を分けたときは「すべて選択」を施設の区画に入れてから、路線・道路の強調を続ける
   if(ISO_IN_CUSTOM){const ib=document.createElement('button');ib.type='button';ib.id='cIsoBtn';ib.className='c-iso-btn';
-    ib.innerHTML=`<span class="c-iso-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS.iso}</svg></span><span class="c-iso-t">到達圏<small>${isoShapes.length?'表示中':'○分で行ける範囲'}</small></span><span class="c-iso-go">›</span>`;
+    ib.innerHTML=`<span class="c-iso-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS.iso}</svg></span><span class="c-iso-t">アイソクロンマップ<small>${isoShapes.length?'表示中':'○分で行ける範囲'}</small></span><span class="c-iso-go">›</span>`;
     ib.onclick=()=>selectTab('iso');customPanel.appendChild(ib);}
   buildPinPanel();
   if(FEST)festCustomColSec();
@@ -3384,7 +3399,7 @@ function zoomPin(m,keepLabel,minF){   // keepLabel＝文字の大きさは変え
   m.__zSet=m.setIcon.bind(m);m.setIcon=ic=>{m.__zIcon=ic;m.__zSet(zpIcon(ic,Math.max(zpF,m.__zMin)));};   // 色の変更などで差し替えても縮小を保つ
   zpPins.add(new WeakRef(m));if(zpF!==1)zpApply(m,zpF);return m;}
 function pinZoomSync(){const f=pinZoomF();if(f===zpF)return;zpF=f;zpPins.forEach(r=>{const m=r.deref();if(m)zpApply(m,f);else zpPins.delete(r);});}
-// 小さい円マーカー（ルート上の休憩・到達圏中心など控えめに見せたいピン用。中心アンカー）
+// 小さい円マーカー（ルート上の休憩・アイソクロンマップ中心など控えめに見せたいピン用。中心アンカー）
 function dotIcon(color,scale){return {path:google.maps.SymbolPath.CIRCLE,fillColor:color,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:2,scale:scale||7};}
 // 現在地：GPS誤差(accuracy m)を半径にした円＋中心ドット
 function showCurrentLoc(lat,lng,acc){
@@ -3810,7 +3825,7 @@ function renderHist(box,onPick){
   }
   return true;
 }
-// 本祭支援ツールの検索候補（よく使う場所）。トップ・カスタムは地図をその場所へ（アングルは変えない）、ルートは地点に追加、到達圏は基準地点に
+// 本祭支援ツールの検索候補（よく使う場所）。トップ・カスタムは地図をその場所へ（アングルは変えない）、ルートは地点に追加、アイソクロンマップは基準地点に
 const FEST_QUICK=[['B10','10号館'],['B15','生田会館'],['B02','2号館'],['P2','第一体育館前の駐車スペース'],['P1','10・9号館前の駐車場'],['B66','G倉庫'],['B64','枡形天神社']];
 function festQuickItem(id){
   const b=FEST_BLD.find(x=>x.id===id);if(b){const q=festPlacePos(id);return{name:b.n,lat:q.lat,lng:q.lng,sub:'',_fest:id};}
@@ -3902,7 +3917,7 @@ function tourOpen(){
   tourPanel.classList.remove('min');tourSt.min=false;tourSizeApply();
   if(guide.tour){if(!tourSt.built)tourBuild();return;}
   tourPanel.innerHTML='<div class="tg-head"><div class="tg-top"><b>観光特集</b><span class="tg-sum">読み込み中…</span></div></div>';
-  guideLoad('tour').then(()=>{tourBuild();}).catch(()=>{tourPanel.innerHTML='<div class="tg-head"><div class="tg-top"><b>観光特集</b><span class="tg-sum">読み込めませんでした</span><button type="button" id="tgRetry">再試行</button></div></div>';
+  guideLoad('tour').then(()=>{tourBuild();}).catch(()=>{tourPanel.innerHTML='<div class="tg-head"><div class="tg-top"><b>観光特集</b><span class="tg-sum">読み込めませんでした</span><button type="button" id="tgRetry">再試行</button><button type="button" class="sp-only" onclick="setPlain()">閉じる</button></div></div>';
     document.getElementById('tgRetry').onclick=tourOpen;});
 }
 function tourBuild(){const d=guide.tour;tourSt.built=true;
@@ -3910,7 +3925,7 @@ function tourBuild(){const d=guide.tour;tourSt.built=true;
   if(tourSt.p&&!d.prefs.some(x=>x[0]===tourSt.p))tourSt.p='';if(tourSt.k&&!d.cats.some(x=>x[0]===tourSt.k))tourSt.k='';
   tourPanel.innerHTML='';
   const head=document.createElement('div');head.className='tg-head';
-  head.innerHTML='<div class="tg-top"><b>観光特集</b><span class="tg-sum" id="tgSum"></span><button type="button" id="tgMin" title="一覧をたたむ／ひらく">たたむ</button></div>'
+  head.innerHTML='<div class="tg-top"><b>観光特集</b><span class="tg-sum" id="tgSum"></span><button type="button" id="tgMin" title="一覧をたたむ／ひらく">たたむ</button><button type="button" id="tgClose" class="sp-only" title="観光特集を閉じる">閉じる</button></div>'
     +'<div class="tg-row"><select id="tgPref" aria-label="都道府県"></select><input id="tgQ" type="search" placeholder="名称・市町村・キーワード" autocomplete="off" aria-label="キーワード"></div><div class="tg-cats" id="tgCats"></div>';
   const list=document.createElement('div');list.className='tg-list';list.id='tgList';
   tourPanel.append(head,list);tourResizeHandles();
@@ -3922,6 +3937,7 @@ function tourBuild(){const d=guide.tour;tourSt.built=true;
   const q=head.querySelector('#tgQ');q.value=tourSt.q;let qt=null;
   q.oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{tourSt.q=q.value;tourSt.n=TOUR_PAGE;tourRender(true);},250);};
   head.querySelector('#tgMin').onclick=()=>tourMin(!tourSt.min);
+  head.querySelector('#tgClose').onclick=()=>setPlain();   // スマホ版は観光特集のタブが無いので、ここで閉じる（「機能」からまた開ける）
   tourRender(true);
 }
 function tourMin(on){tourSt.min=on;tourPanel.classList.toggle('min',on);const b=document.getElementById('tgMin');if(b)b.textContent=on?'一覧をひらく':'たたむ';}
@@ -4056,7 +4072,7 @@ function removeBuffer(id){const i=bufferLayers.findIndex(x=>x.id===id);if(i<0)re
 function clearAllBuffers(){bufferLayers.forEach(b=>b.shapes.forEach(s=>s.setMap(null)));bufferLayers.length=0;document.getElementById('bufClear').style.display='none';renderLayerPanel();}
 window.buffer=function(lat,lng,encName){drawBuffer(lat,lng,encName?decodeURIComponent(encName):'');infoWindow.close();
   const c=new google.maps.Circle({center:{lat,lng},radius:30000});map.fitBounds(c.getBounds(),visFitPad(30));showStatus('距離円（5〜100km）を描きました（30kmまでが見える範囲に合わせています）',false);hideStatusLater();};   // 拡大したままだと円が画面の外で見えなかった
-window.isoAt=function(lat,lng){infoWindow.close();map.panTo({lat,lng});if(map.getZoom()<10)map.setZoom(10);setIsoCenter(lat,lng);showStatus(ISO_IN_CUSTOM?'到達圏を描画します（カスタムの「到達圏」で時間を変えられます）':'到達圏を描画します（到達圏タブで時間帯を調整可）',false);hideStatusLater();};
+window.isoAt=function(lat,lng){infoWindow.close();map.panTo({lat,lng});if(map.getZoom()<10)map.setZoom(10);setIsoCenter(lat,lng);showStatus(ISO_IN_CUSTOM?'アイソクロンマップを描画します（カスタムの「アイソクロンマップ」で時間を変えられます）':'アイソクロンマップを描画します（アイソクロンマップタブで時間帯を調整可）',false);hideStatusLater();};
 document.getElementById('bufClear').onclick=clearAllBuffers;
 document.getElementById('isoClearFab').onclick=clearIso;
 
@@ -4120,7 +4136,7 @@ function renderPoints(){
     else{const num=label.replace('経由地','').replace('目的地','').replace('宿泊地','');   // 経由地・目的地は番号だけを真円に
       m=zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:stopIcon(color),label:{text:num,fontSize:(num.length>1?'9.5px':'11px'),color:'#fff',fontWeight:'700'},title:IS_TOUCH?label:label+'（ドラッグで移動）',zIndex:31}),false,.78);}
     if(!IS_TOUCH)m.addListener('dragend',ev=>{points[i]={lat:+ev.latLng.lat().toFixed(6),lng:+ev.latLng.lng().toFixed(6),label:p.label,stay:p.stay||0,role:p.role};renderPoints();computeRoute();});
-    m.addListener('click',()=>openRoutePointPopup(i,m)); // 出発/経由/目的ピンをクリック→情報・距離円・到達圏
+    m.addListener('click',()=>openRoutePointPopup(i,m)); // 出発/経由/目的ピンをクリック→情報・距離円・アイソクロンマップ
     routeMarkers.push(m);
     const isMid=(i>0&&!isLast); // 中間地点＝滞在時間＋経由/目的の切替が可能
     const isDest=label.indexOf('目的')===0,isLodge=label.indexOf('宿泊')===0;
@@ -4134,7 +4150,7 @@ function renderPoints(){
   list.querySelectorAll('.pt-stay-in').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.i;if(points[i]){points[i].stay=Math.max(0,Math.min(600,parseInt(inp.value)||0));points[i].depOv=null;renderItinerary();updateCost();persistState();}});
   persistState();
 }
-// ルート地点（出発/経由/目的）ピンのポップアップ：場所情報＋距離円＋到達圏＋削除
+// ルート地点（出発/経由/目的）ピンのポップアップ：場所情報＋距離円＋アイソクロンマップ＋削除
 function openRoutePointPopup(i,m){
   const p=points[i];if(!p)return;
   const role=computePointRoles()[i]||'地点';
@@ -4226,9 +4242,20 @@ function renderAltSelector(){
 }
 // ===== レイヤー（複数ルートの保存・温泉郷・圏域をタブ跨ぎで保持） =====
 // 今のルートの費用（保存時と割り勘の「未保存」表示で共通）。フェリー区間はガソリン代に入れない
+// タクシー利用：このルートをタクシーで走ったとした運賃（タクシーメーターと同じ運賃表・地域）。
+// 低速の時間＝渋滞で延びた分（交通情報ありの所要時間−なしの所要時間）。深夜割増は22〜5時に走る時間の割合で距離・時間の進みを1.2倍。フェリー区間は除く。迎車料金は入れない
+function routeTaxiFare(){
+  if(lastDistanceKm==null)return null;const A=taxiArea(),km=Math.max(0,lastDistanceKm-ferryInfo().km),drive=Math.max(0,(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)||0);
+  const slowSec=(lastTrafficSec!=null&&lastGBaseSec!=null)?Math.max(0,lastTrafficSec-lastGBaseSec):0,dep=getEffDep();let ns=0;
+  for(let x=0;x<drive;x+=60){const h=new Date(dep.getTime()+x*1000).getHours();if(h>=22||h<5)ns+=Math.min(60,drive-x);}
+  const nf=drive>0?ns/drive:0,base=km*1000+slowSec/A.slowSec*A.stepM,adv=base*(1+nf*(TAXI_NIGHT_MUL-1));
+  const unten=taxiFareOf(adv),far=taxiFarDisc(unten);
+  return {fare:unten-far,unten,night:unten-taxiFareOf(base),far,km,slowSec,nf,area:A};
+}
 function routeCostNow(){const eff=parseFloat(document.getElementById('eff').value)||0,price=parseFloat(document.getElementById('price').value)||0;
   const toll=calcToll().toll;let gas=0,rental=0,other,total;
   if(timesOn){rental=timesRentalCost();other=TIMES_INSURANCE;total=rental+toll+other;}
+  else if(taxiRideOn){const tx=routeTaxiFare();rental=tx?tx.fare:0;other=0;total=rental+toll;}
   else{gas=(eff>0&&price>0)?Math.round(Math.max(0,lastDistanceKm-ferryInfo().km)/eff*price):0;other=parseFloat(document.getElementById('otherCost').value)||0;rental=rentOn?(rentFee||0):0;total=gas+rental+toll+other;}
   return {gas,rental,other,total,toll};}
 // 今のルートがすでに保存（割り勘に登録）済みか
@@ -4278,7 +4305,7 @@ function persistState(){
   try{
     const g=id=>{const e=document.getElementById(id);return e?e.value:'';};
     const slim=savedRoutes.map(r=>({id:r.id,label:r.label,name:r.name||r.label,color:r.color,distKm:r.distKm,trafSec:r.trafSec,toll:r.toll,gas:r.gas,rental:r.rental||0,other:r.other,total:r.total,times:!!r.times,timesRank:r.timesRank||null,timesHours:(r.timesHours!=null?r.timesHours:null),timesNight:!!r.timesNight,people:r.people,split:r.split!==false,car:r.car||null,manual:!!r.manual,visible:r.visible!==false,depTime:r.depTime||null,depTimeMode:r.depTimeMode||null,depTimeManual:!!r.depTimeManual,pts:r.pts||null,path:r.path?simplifyPath(r.path,2000):null}));
-    const st={v:1,points:(points||[]).map(p=>({lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)})),depTime:g('depTime'),fuelType,price:g('price'),eff:g('eff'),vehType,otherCost:g('otherCost'),splitN:g('splitN'),applyDisc:!!(document.getElementById('applyDisc')||{}).checked,depTimeManual,timeMode,routePref,restMin,restStay,delRest:(deletedRestTs||[]),stayOv:(restStayOv||{}),timesOn,timesRank,timesHours,timesNight,rentOn,rentFee,saved:slim};
+    const st={v:1,points:(points||[]).map(p=>({lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)})),depTime:g('depTime'),fuelType,price:g('price'),eff:g('eff'),vehType,otherCost:g('otherCost'),splitN:g('splitN'),applyDisc:!!(document.getElementById('applyDisc')||{}).checked,depTimeManual,timeMode,routePref,restMin,restStay,delRest:(deletedRestTs||[]),stayOv:(restStayOv||{}),timesOn,timesRank,timesHours,timesNight,rentOn,rentFee,taxiRide:taxiRideOn,saved:slim};
     localStorage.setItem('tabi_state',JSON.stringify(st));
   }catch(e){}
 }
@@ -4302,6 +4329,7 @@ function restoreState(){
     if(st.timesHours!=null){timesHours=st.timesHours;const e=document.getElementById('timesHrs');if(e)e.value=st.timesHours;}
     if(typeof st.timesNight==='boolean'){timesNight=st.timesNight;const e=document.getElementById('timesNightChk');if(e)e.checked=st.timesNight;}
     if(typeof st.rentOn==='boolean')rentOn=st.rentOn&&!timesOn;
+    if(typeof st.taxiRide==='boolean')taxiRideOn=st.taxiRide&&!timesOn&&!rentOn;
     if(st.rentFee!=null){rentFee=+st.rentFee||0;const e=document.getElementById('rentFee');if(e)e.value=rentFee||'';}
     updateTimesUI();
     if(st.price){priceManual=true;fuelPrices[fuelType]=parseFloat(st.price)||fuelPrices[fuelType];}
@@ -4446,7 +4474,7 @@ function renderLayerPanel(){
   poiCats.forEach(cat=>{const L=poiLayers[cat],c=CATS[cat]||{emoji:'',label:cat},col=catColor(cat);h+=`<div class="ly-item"><span class="ly-sw poi-sw${L.visible?' on':''}" data-c="${cat}" style="border:1px solid ${col};"></span><span class="ly-name">${c.label} (${L.markers.length})</span><button class="ly-del poi-del" data-c="${cat}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   const lineKeys=Object.keys(lineLayers);
   lineKeys.forEach(key=>{const L=lineLayers[key];const sub=L.overpass?(L.loading?'取得中…':((L.lines?L.lines.length:0)+'本・この範囲')):'全国強調';h+=`<div class="ly-item"><span class="ly-sw ln-sw${L.visible?' on':''}" data-k="${key}" style="border:1px solid ${L.def.swatch};"></span><span class="ly-name">${L.label} <small style="color:var(--muted);font-weight:500;">${sub}</small></span><button class="ly-del ln-del" data-k="${key}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
-  if(isoShapes.length)h+=`<div class="ly-item"><span class="ly-sw ly-iso-sw${isoVisible?' on':''}" style="border:1px solid #1a73e8;"></span><span class="ly-name">到達圏</span><button class="ly-del" id="lyIsoDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
+  if(isoShapes.length)h+=`<div class="ly-item"><span class="ly-sw ly-iso-sw${isoVisible?' on':''}" style="border:1px solid #1a73e8;"></span><span class="ly-name">アイソクロンマップ</span><button class="ly-del" id="lyIsoDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
   bufferLayers.forEach(bf=>{const col=bufColor();h+=`<div class="ly-item"><span class="ly-sw buf-sw${bf.visible?' on':''}" data-id="${bf.id}" style="border:1px solid ${col};"></span><span class="ly-name">距離円：${escapeHtml(bf.name)}</span><button class="ly-del buf-del" data-id="${bf.id}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   if(savedPins.length){
     const anyVis=savedPins.some(p=>p.visible!==false);
@@ -4478,7 +4506,7 @@ function renderLayerPanel(){
     h=`<div class="ly-item ly-grp"><span class="ly-sw fw-all${festWayOn?' on':''}" style="border:1px solid #f76707;cursor:pointer;" title="構内の動線を${festWayOn?'消す':'表示'}"></span><span class="ly-name">構内の動線 <small style="color:var(--muted);font-weight:500;">${festWayOn?nOn+'/'+FEST_WAYL.length+'要素':'非表示（左のスイッチ・各要素で表示）'}</small></span>`+(festWayOn?`<button class="ly-del" id="lyFestWayDel" title="構内の動線をすべて消す"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button>`:'')+`</div>`
       +FEST_WAYL.map(([k,lab,col])=>`<div class="ly-item" style="padding-left:14px;"><span class="ly-sw fw-sw${festWayOn&&festWayL[k]?' on':''}" data-k="${k}" style="border:1px solid ${col};"></span><span class="ly-name">${lab}</span></div>`).join('')+h;
   }
-  if(!savedRoutes.some(r=>!r.manual)&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!Object.values(spotOn).some(Boolean)&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.count())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、到達圏、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
+  if(!savedRoutes.some(r=>!r.manual)&&!isoShapes.length&&!onsenLayerOn&&!skiLayerOn&&!Object.values(spotOn).some(Boolean)&&!poiCats.length&&!lineKeys.length&&!savedPins.length&&!aiPins.length&&!bufferLayers.length&&!(window.trackLog&&trackLog.count())&&!(window.mapEdit&&mapEdit.layerCount())&&!FEST)h+='<div class="ly-empty">レイヤーは空です。カスタムタブで温泉街・POI・高速/鉄道の全国強調を表示、アイソクロンマップ、検索して「ピンを残す」、ピンの「距離円」、ルートの「保存」などで要素を地図に重ねられます（タブを切り替えても残ります）。</div>';
   list.innerHTML=h;
   if(window.trackLog)trackLog.layerBind(list);if(window.mapEdit)mapEdit.layerBind(list);
   list.querySelectorAll('select[data-car]').forEach(s=>{s.onclick=e=>e.stopPropagation();s.onchange=()=>{const r=savedRoutes[+s.dataset.car];if(!r)return;r.car=s.value?+s.value:null;persistState();renderLayerPanel();if(document.getElementById('settlePanel').classList.contains('open'))renderSettlePanel();};});
@@ -6118,6 +6146,38 @@ function toggleLP(){
   map.overlayMapTypes.push(lpLayer);lpOn=true;renderToolMenu();updateMapOverlayInfo();
   showStatus('光害マップ ON（明るい=光害大／暗い=星空良好・拡大にも追従）',false);hideStatusLater();
 }
+// ----- 月の満ち欠け（光害マップON中に凡例へ添える）。月齢は太陽と月の黄経の差（簡略式・誤差は1時間程度）から朔を逆算して出す -----
+// 既定＝今日から1週間。ルートタブで出発日時を指定していれば、その日と前後3日。各日21時の月齢で、形と呼び名（極小）を出す
+const SYNODIC=29.530588853;
+function moonElong(ms){   // 月と太陽の黄経の差（度）
+  const d=ms/86400000+2440587.5-2451545.0,r=Math.PI/180,T=d/36525;
+  const Ls=280.46646+36000.76983*T,Ms=(357.52911+35999.05029*T)*r,sunL=Ls+(1.914602-0.004817*T)*Math.sin(Ms)+0.019993*Math.sin(2*Ms);
+  const L=218.3164477+481267.88123421*T,D=(297.8501921+445267.1114034*T)*r,M=(357.5291092+35999.0502909*T)*r,Mp=(134.9633964+477198.8675055*T)*r,F=(93.272095+483202.0175233*T)*r;
+  const moonL=L+6.288774*Math.sin(Mp)+1.274027*Math.sin(2*D-Mp)+0.658314*Math.sin(2*D)+0.213618*Math.sin(2*Mp)-0.185116*Math.sin(M)-0.114332*Math.sin(2*F)
+    +0.058793*Math.sin(2*D-2*Mp)+0.057066*Math.sin(2*D-M-Mp)+0.053322*Math.sin(2*D+Mp)+0.045758*Math.sin(2*D-M)-0.040923*Math.sin(M-Mp)-0.03472*Math.sin(D)-0.030383*Math.sin(M+Mp);
+  return ((moonL-sunL)%360+360)%360;}
+function moonAge(ms){   // 直前の朔からの日数
+  let t=ms-moonElong(ms)/360*SYNODIC*86400000;
+  for(let i=0;i<4;i++){let e=moonElong(t);if(e>180)e-=360;t-=e/12.1907*86400000;}
+  let a=(ms-t)/86400000;if(a<0)a+=SYNODIC;return a;}
+function moonEvt(ms,tg){let t=ms;for(let i=0;i<5;i++){const e=((moonElong(t)-tg)%360+540)%360-180;t-=e/12.1907*864e5;}return t;}   // 一番近い「太陽との角度＝tg」の時刻
+function moonName(ms){   // その日（端末の暦日）の月の呼び名。満月・新月・上弦・下弦はその瞬間を含む日、十六夜などは満月の日からの日数
+  const day=t=>{const d=new Date(t);return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5);},dn=day(ms);
+  if(day(moonEvt(ms,0))===dn)return '新月';if(day(moonEvt(ms,90))===dn)return '上弦の月';if(day(moonEvt(ms,180))===dn)return '満月';if(day(moonEvt(ms,270))===dn)return '下弦の月';
+  const f=dn-day(moonEvt(ms,180)),n=dn-day(moonEvt(ms,0));
+  const FN={'-2':'十三夜','-1':'小望月','1':'十六夜','2':'立待月','3':'居待月','4':'寝待月','5':'更待月'};if(FN[f])return FN[f];
+  if(n===1)return '繊月';if(n===2)return '三日月';if(n===-1)return '晦日月';
+  const e=moonElong(ms);return e<90?'夕月':e<180?'宵月':e<270?'更待月':'有明月';}
+function moonSvg(a){   // 北半球で見た形（右が満ちる）
+  const p=a/SYNODIC,r=8,rx=(r*Math.abs(Math.cos(2*Math.PI*p))).toFixed(2),wax=p<0.5,cres=p<0.25||p>0.75;
+  const lit=p<0.02||p>0.98?'':wax?`M0,-${r}A${r},${r} 0 0 1 0,${r}A${rx},${r} 0 0 ${cres?0:1} 0,-${r}Z`:`M0,-${r}A${r},${r} 0 0 0 0,${r}A${rx},${r} 0 0 ${cres?1:0} 0,-${r}Z`;
+  return `<svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="${r}" fill="#3b4252" stroke="#8a93a6" stroke-width=".6"/>${lit?`<path d="${lit}" fill="#ffe9a8"/>`:''}</svg>`;}
+function moonHtml(){
+  const fix=depTimeManual&&document.getElementById('depTime').value;let c;try{c=fix?getEffDep():new Date();}catch(e){c=new Date();}if(isNaN(c))c=new Date();
+  const wd='日月火水木金土',d0=new Date(c.getFullYear(),c.getMonth(),c.getDate()+(fix?-3:0),21,0,0);let h='';
+  for(let i=0;i<7;i++){const d=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+i,21,0,0),ag=moonAge(d.getTime()),a=moonElong(d.getTime())/360*SYNODIC,on=fix&&i===3;   // 形は21時の太陽との角度から、月齢は朔からの日数
+    h+=`<div class="mn-d${on?' on':''}" title="${d.getMonth()+1}/${d.getDate()} 21時 月齢${ag.toFixed(1)}"><span class="mn-dt">${d.getMonth()+1}/${d.getDate()}<i>${wd[d.getDay()]}</i></span>${moonSvg(a)}<span class="mn-nm">${moonName(d.getTime())}</span></div>`;}
+  return '<div class="lg-block mn-blk"><div class="lg-ttl">月の満ち欠け'+(fix?'（出発日と前後3日）':'（今日から1週間）')+'</div><div class="mn-row">'+h+'</div></div>';}
 // 雨雲/光害の凡例（左下）＋出典（右下・極小）を表示中だけ表示
 function updateMapOverlayInfo(){
   const lg=document.getElementById('mapLegend'),at=document.getElementById('mapAttrib');if(!lg||!at)return;
@@ -6139,6 +6199,7 @@ function updateMapOverlayInfo(){
       +'<div class="lg-bar"><span style="background:#1b1b3a"></span><span style="background:#2f5fa0"></span><span style="background:#2f9e44"></span><span style="background:#f2d100"></span><span style="background:#ff8c00"></span><span style="background:#e02b2b"></span><span style="background:#ffffff"></span></div>'
       +'<div class="lg-scale"><span>暗（星空良好）</span><span>明（光害大）</span></div></div>';
     attr.push('光害: © D.J.Lorenz / Falchi et al. 2016');
+    html+=moonHtml();
   }
   if(!FEST&&LWX&&LWX.d&&document.getElementById('liveClock').classList.contains('has-wx'))attr.push('天気: Open-Meteo.com（CC BY 4.0）');
   if(FEST){
@@ -6153,7 +6214,7 @@ function updateMapOverlayInfo(){
     if(festCampusOn||festOsmOn||festWayOn||festFacOn)attr.push('名称・動線: © OpenStreetMap contributors');
   }
   if(window.quakeLive){html+=quakeLive.legend();const qa=quakeLive.attr();if(qa)attr.push(qa);}   // 地震のぬり分け・黒帯
-  lg.innerHTML=html;lg.classList.toggle('show',!!html);
+  lg.innerHTML=html;lg.classList.toggle('show',!!html);lg.classList.toggle('has-moon',lpOn);
   at.innerHTML=attr.join('<br>');at.classList.toggle('show',attr.length>0);
 }
 
@@ -6601,13 +6662,18 @@ function updateCost(){
   document.getElementById('rTime').innerHTML=fmtDuration(driveSec+restSec)+(extras.length?('<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">'+extras.join(' / ')+'</div>'):'');
   let gas=0,liters=0,rental=0;const gl=document.getElementById('rGasLabel');
   const fer=ferryInfo();   // フェリーで運ぶ距離はガソリン代に入れない
-  if(timesOn){rental=timesRentalCost();document.getElementById('rGas').textContent='¥'+rental.toLocaleString();if(gl)gl.textContent='レンタカー';
+  const txRow=document.getElementById('taxiRow');if(txRow)txRow.style.display=taxiRideOn?'':'none';
+  if(taxiRideOn){const tx=routeTaxiFare();rental=tx?tx.fare:0;if(gl)gl.textContent='ガソリン代';document.getElementById('rGas').textContent='ー';
+    const parts=[];if(tx&&tx.night>0)parts.push('深夜割増+¥'+tx.night.toLocaleString());if(tx&&tx.far>0)parts.push('遠距離割引−¥'+tx.far.toLocaleString());if(tx&&tx.slowSec>=60)parts.push('渋滞の低速'+Math.round(tx.slowSec/60)+'分を含む');
+    document.getElementById('rTaxi').innerHTML='¥'+rental.toLocaleString()+(parts.length?'<div class="val-sub">'+parts.join('・')+'</div>':'');
+    const th=document.getElementById('taxiRideHint');if(th&&tx)th.innerHTML=`${tx.area.name}の運賃（初乗り${tx.area.initM/1000}kmまで${tx.area.initYen}円・${tx.area.stepM}mごと${tx.area.stepYen}円・時速10km以下は${Math.floor(tx.area.slowSec/60)}分${tx.area.slowSec%60}秒ごと${tx.area.stepYen}円）で、${tx.km.toFixed(1)}kmを走ったとした概算です。22〜5時は2割増、9,000円を超えた分は1割引（遠距離割引）。迎車料金・待ち時間は含みません。高速料金は別にかかります。`;}
+  else if(timesOn){rental=timesRentalCost();document.getElementById('rGas').textContent='¥'+rental.toLocaleString();if(gl)gl.textContent='レンタカー';
     const th=document.getElementById('timesHint');if(th)th.textContent=`${TIMES_RANK_LBL[timesRank]}・${timesNight?'ナイトパック':(timesHours+'時間')}／${Math.round(lastDistanceKm||0)}km → レンタカー¥${rental.toLocaleString()}（燃料・基本保険込。車両保険¥${TIMES_INSURANCE}別）`;}
   else{if(eff>0&&price>0){liters=Math.max(0,lastDistanceKm-fer.km)/eff;gas=Math.round(liters*price);}
     if(rentOn){rental=rentFee||0;if(gl)gl.textContent='レンタカー＋ガソリン';document.getElementById('rGas').innerHTML='¥'+(rental+gas).toLocaleString()+'<div class="val-sub">うちレンタル¥'+rental.toLocaleString()+'<br>'+liters.toFixed(1)+' L</div>';}
     else{if(gl)gl.textContent='ガソリン代';document.getElementById('rGas').innerHTML=(eff>0&&price>0)?'¥'+gas.toLocaleString()+'<div class="val-sub">'+liters.toFixed(1)+' L</div>':'–';}}
-  const other=timesOn?TIMES_INSURANCE:(parseFloat(document.getElementById('otherCost').value)||0);const t=calcToll();const nk=parseFloat(document.getElementById('tollKm').value)||0;
-  const vehicleTotal=(timesOn?rental:gas+(rentOn?rental:0))+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
+  const other=timesOn?TIMES_INSURANCE:taxiRideOn?0:(parseFloat(document.getElementById('otherCost').value)||0);const t=calcToll();const nk=parseFloat(document.getElementById('tollKm').value)||0;
+  const vehicleTotal=(timesOn||taxiRideOn?rental:gas+(rentOn?rental:0))+t.toll+other;                  // 車両費用計（燃料/レンタカー＋高速＋保険/その他）
   const grand=vehicleTotal;                                              // 総予算
   const totalDisc=(t.longDisc||0)+(t.timeDisc||0)+(t.shuDisc||0);const listPrice=t.toll+totalDisc;
   document.getElementById('rToll').innerHTML='¥'+t.toll.toLocaleString()+(totalDisc>0?`<div style="font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted)">定価¥${listPrice.toLocaleString()} <span style="color:#2f9e44">−¥${totalDisc.toLocaleString()}${Math.round(totalDisc/listPrice*100)>=1?'('+Math.round(totalDisc/listPrice*100)+'%off)':''}</span></div>`:'');
@@ -6637,7 +6703,7 @@ function updateCost(){
   document.getElementById('rNote').innerHTML=fer.km>0?`<b style="color:var(--fg);">フェリー区間を含みます</b>（${fer.names.length?escapeHtml(fer.names.join('・'))+'・':''}約${Math.round(fer.km)}km・約${fmtDuration(fer.sec)}）。フェリーの運賃は費用に含まれず、ガソリン代はフェリー区間を除いて計算しています。所要時間は運航ダイヤによって大きく変わります。`:'';   // ふだんは説明文を出さない（消費量はガソリン代の下に表示）
   // 折りたたみ中でも現在の設定が一目で分かるチップ
   const chip=document.getElementById('cdChip');
-  if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=`（${rentOn?'レンタカー・':''}${(rentOn&&vehType==='mid')?'準中型':vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
+  if(chip){const vl={kei:'軽',normal:'普通',mid:'中型',large:'大型',xl:'特大'}[vehType]||'';chip.textContent=taxiRideOn?`（タクシー利用${splitN>1?('・'+splitN+'人割り勘'):''}）`:`（${rentOn?'レンタカー・':''}${(rentOn&&vehType==='mid')?'準中型':vl}車・${fuelLabel(fuelType)}¥${price||'-'}/L・${eff||'-'}km/L${splitN>1?('・'+splitN+'人割り勘'):''}）`;}
   if(typeof updateTimeModeUI==='function')updateTimeModeUI(); // 到着モードの逆算出発時刻を更新
   renderItinerary();result.classList.add('show');
   try{if(window.roadWx)roadWx.schedule();}catch(e){}   // 走行注意（凍結・積雪の目安）：出発時刻・滞在の変更にも追従
@@ -6922,14 +6988,15 @@ function exportSchedule(){
   }
   // 費用（自家用車ver.＝OFF ／ タイムズver.＝ON）
   const price=parseFloat(document.getElementById('price').value)||0,eff=parseFloat(document.getElementById('eff').value)||0;
-  const liters=eff>0?lastDistanceKm/eff:0,gas=(eff>0&&price>0)?Math.round(liters*price):0;
-  const t=calcToll(),otherIn=parseFloat(document.getElementById('otherCost').value)||0;
+  const txF=taxiRideOn?routeTaxiFare():null;   // タクシー利用：燃料・保険は使わない
+  const liters=(eff>0&&!txF)?Math.max(0,lastDistanceKm-ferryInfo().km)/eff:0,gas=(eff>0&&price>0&&!txF)?Math.round(liters*price):0;   // フェリー区間はガソリン代に入れない
+  const t=calcToll(),otherIn=txF?0:(parseFloat(document.getElementById('otherCost').value)||0);
   const rental=timesOn?timesRentalCost():0, ins=timesOn?TIMES_INSURANCE:otherIn;
   // 車両以外の費用（食費・宿泊費など）は、入力のタブを廃止したので空欄で出す（行程表の上で直接記入できる）
   const foodUnit=0,foodN=0,foodTot=0,lodge=0,sight=0,reserve=0,transMisc=0;
   const nonVeh=foodTot+lodge+sight+reserve+transMisc;
   const rentX=(!timesOn&&rentOn)?(rentFee||0):0;
-  const travelCost=(timesOn?rental:gas+rentX)+t.toll+ins+nonVeh;
+  const travelCost=(timesOn?rental:gas+rentX+(txF?txF.fare:0))+t.toll+ins+nonVeh;
   const splitN=Math.max(1,parseInt(document.getElementById('splitN').value)||1);
   const endClock=(ptClock[points.length-1]||{}).arr||dep;
   const wd='日月火水木金土',fmtDate=d=>(d.getMonth()+1)+'/'+d.getDate()+'('+wd[d.getDay()]+')';
@@ -6953,13 +7020,14 @@ function exportSchedule(){
     +'<tr><td class="k">1人当たり予算（'+splitN+'人）</td><td class="sum" id="budgetPer">'+yen(Math.ceil(travelCost/splitN))+'</td></tr></table>';
   // ドライブ版の予算表：車にかかる費用（燃料またはレンタカー・有料道路・保険）とキロ程だけ。合計は .cst を足す（保険は空欄なら記入できる）
   const bc=(k,v,sub)=>'<div class="bc"><span class="k">'+k+'</span>'+v+(sub?'<span class="cost-sub">'+sub+'</span>':'')+'</div>';
-  const costT=(RAIL&&window.railBudgetHtml)?window.railBudgetHtml(bc,yen,splitN):'<div class="bg-h">BUDGET</div><div class="bgrid"'+(rentX>0?' style="grid-template-columns:repeat(5,1fr)"':'')+'>'
+  const costT=(RAIL&&window.railBudgetHtml)?window.railBudgetHtml(bc,yen,splitN):'<div class="bg-h">BUDGET</div><div class="bgrid"'+(rentX>0||txF?' style="grid-template-columns:repeat(5,1fr)"':'')+'>'
     +bc('キロ程','<span class="bv km">'+lastDistanceKm.toFixed(1)+' km</span>')
-    +(timesOn?bc('レンタカー予算','<span class="bv cst">'+yen(rental)+'</span>',TIMES_RANK_LBL[timesRank]+'・'+(timesNight?'ナイトパック':(timesHours+'時間')))
+    +(txF?bc('燃料予算','<span class="bv">ー</span>')+bc('タクシー料金','<span class="bv cst">'+yen(txF.fare)+'</span>','概算（'+txF.area.short+'・迎車料金なし）')
+     :timesOn?bc('レンタカー予算','<span class="bv cst">'+yen(rental)+'</span>',TIMES_RANK_LBL[timesRank]+'・'+(timesNight?'ナイトパック':(timesHours+'時間')))
              :bc('燃料予算','<span class="bv cst">'+yen(gas)+'</span>',(price||'-')+'円/L・'+(eff||'-')+'km/L（'+liters.toFixed(1)+'L）'))
     +(rentX>0?bc('レンタカー予算','<span class="bv cst">'+yen(rentX)+'</span>','その他レンタカー'):'')
     +bc('交通費','<span class="bv cst">'+yen(t.toll)+'</span>')
-    +bc('保険料金',timesOn?'<span class="bv cst">¥500</span>':'<span class="bv ce cst" contenteditable="true">'+(otherIn>0?yen(otherIn):'')+'</span>')
+    +bc('保険料金',timesOn?'<span class="bv cst">¥500</span>':txF?'<span class="bv">ー</span>':'<span class="bv ce cst" contenteditable="true">'+(otherIn>0?yen(otherIn):'')+'</span>')
     +'</div><div class="btot"><span class="k">予算総額</span><span class="sum" id="budgetTotal">'+yen(travelCost)+'</span></div>'
     +'<div class="bper"><span class="k">1人当たり予算（'+splitN+'人）</span><span class="sum" id="budgetPer">'+yen(Math.ceil(travelCost/splitN))+'</span></div>';
   const cssOld='*{box-sizing:border-box;}'
@@ -7044,7 +7112,7 @@ function exportSchedule(){
     +'<div id="doc"></div>'
     +(T?'<div class="hint">タイトル・期間・車両・保険料金・右のメモ欄は、クリックして直接記入できます（保険料金を入れると予算総額が自動計算）。<br>メモ欄は空けたまま印刷すれば手書き用の方眼になります。予算表は必ず1枚目の下部に配置されます。用紙（A4/B5）を選んで「印刷 / PDF保存」してください。<br>下の「書き込み」で、用紙に手書き（ペン・マーカー）・テキスト・付箋・写真を重ねられます。印刷にもそのまま出ます（この画面を閉じると消えます）。</div>'
        :'<div class="hint">タイトル・期間・車両・費用の空欄はクリックして直接記入できます（食費・宿泊費などを入れると予算総額が自動計算）。右の1/3は手書きメモ用の白紙です。予算表は必ず1枚目の下部に配置されます。用紙(A4/B5)を選んで「印刷 / PDF保存」してください。</div>')
-    +(T?'<script src="'+escapeHtml(new URL('sched-anno.js?v=1',location.href).href)+'"><\/script>':'')   /* 手書き・付箋・写真の書き込み */
+    +(T?'<script src="'+escapeHtml(new URL('sched-anno.js?v=2',location.href).href)+'"><\/script>':'')   /* 手書き・付箋・写真の書き込み */
     +'<script>'+SCRIPT+'<\/script>'
     +'</body></html>';
   const w=window.open('','_blank');
@@ -7372,8 +7440,8 @@ window.pinColorPick=function(id,btn){const p=savedPins.find(x=>x.id===id);if(!p)
 window.delPin=function(id){infoWindow.close();removeSavedPin(id);showStatus('ピンを削除しました',false);hideStatusLater();};
 // ルートタブで地図上のピン情報を 出発地/経由地/目的地 に割り当てる（ポップアップ内に表示）
 function routeActionsHtml(lat,lng,name){const e=encodeURIComponent(name||'');return `<div class="route-act"><span class="ra-lab">このピンをルートに：</span><button onclick="window.routeUse(${lat},${lng},'${e}','start')">出発地</button><button onclick="window.routeUse(${lat},${lng},'${e}','via')">経由地</button><button onclick="window.routeUse(${lat},${lng},'${e}','end')">目的地</button></div>`;}
-// 距離円＋到達圏 ボタン（各ポップアップ共通。距離円はレイヤー名に施設名を使うので name を渡す）
-function circleIsoBtns(lat,lng,name){const e=encodeURIComponent(name||'');return `<button onclick="window.buffer(${lat},${lng},'${e}')">距離円</button><button onclick="window.isoAt(${lat},${lng})">到達圏</button>`;}
+// 距離円＋アイソクロンマップ ボタン（各ポップアップ共通。距離円はレイヤー名に施設名を使うので name を渡す）
+function circleIsoBtns(lat,lng,name){const e=encodeURIComponent(name||'');return `<button onclick="window.buffer(${lat},${lng},'${e}')">距離円</button><button onclick="window.isoAt(${lat},${lng})">アイソクロンマップ</button>`;}
 window.routeUse=function(lat,lng,enc,role){if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');const p={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null,stay:0};if(role==='start')points.unshift(p);else if(points.length===0){p.role='dest';points.push(p);}else if(role==='via')points.splice(points.length-1,0,p);else if(lonePending()){p.role='dest';points[0]=p;}else points.push(p);   /* 地点が無いときの経由地・目的地は「目的地」として置く（出発地のピンにしない）。目的地だけのときに目的地を選び直したら置き換え */infoWindow.close();removeTempPin();renderPoints();if(points.length>=2)computeRoute();else map.panTo({lat:p.lat,lng:p.lng});const rn=lonePending()?'目的地':(points.indexOf(p)===0?'出発地':{start:'出発地',via:'経由地',end:'目的地'}[role]);showStatus((p.label||'地点')+' を'+rn+'に設定'+(lonePending()?'（出発地は検索・地図ダブルタップ・現在地で追加）':''),false);hideStatusLater();};
 window.routeTo=function(lat,lng,enc){if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');addPoint(lat,lng,enc?decodeURIComponent(enc):null);infoWindow.close();};
 window.addFav2=function(enc,lat,lng){addFav(decodeURIComponent(enc),lat,lng);};
@@ -7420,7 +7488,7 @@ document.getElementById('geoBtn').onclick=doGeocode;
 if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='追跡（タクシーメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
   f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
 function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet.classList.contains('open')&&!routeSheet.classList.contains('collapsed'))?(innerHeight<=520?{top:70,right:70,bottom:30,left:routeSheet.offsetWidth+30}:{top:110,right:90,bottom:50,left:430}):60;}   // 横長のスマホはパネルの幅に合わせる
-// 上から下りているパネル（カスタム・到達圏・観光特集）に隠れないよう、地図を合わせるときの余白を求める（左に避けるか上に避けるか、広く見える方）
+// 上から下りているパネル（カスタム・アイソクロンマップ・観光特集）に隠れないよう、地図を合わせるときの余白を求める（左に避けるか上に避けるか、広く見える方）
 // 全国に散らばる地点（温泉街・スキー場・空港・新幹線の駅）に合わせる。スマホ版は引きすぎない（世界地図のようになっていた）：
 // 本州を中心に北海道〜九州が見える倍率（5）で止め、上のパネルに隠れない所に置く
 function fitNation(b){
@@ -7537,7 +7605,7 @@ document.getElementById('clearAllBtn').onclick=clearAllObjects;
   function loop(){tick();setTimeout(loop,1000-((Date.now()+offsetMs)%1000)+8);}   // 秒の変わり目の直後に描く（1秒ずつ取りこぼさない）
   loop();sync();setInterval(sync,600000);})();
 // ===== ドライブ版：時計の横に「現在地の今日の天気」（Open-Meteo：鍵不要・CORS可）=====
-// 現在地を取得するたび（現在地・追跡・到達圏やルートの「現在地」・緊急避難）と、ページを開いたときに取り直す。
+// 現在地を取得するたび（現在地・追跡・アイソクロンマップやルートの「現在地」・緊急避難）と、ページを開いたときに取り直す。
 // ページを開いたときは、位置情報が許可済みならその場で現在地を取り、まだなら前回取得した現在地（約1km単位でこの端末に記憶）で出す。
 // 追跡中の連続した測位では、10分たつか3km以上動いたときだけ取り直す（測位のたびに問い合わせない）
 const LWX_KEY='tabi_wx_pos';
@@ -7698,7 +7766,7 @@ document.getElementById('settleBtn').onclick=()=>{const p=document.getElementByI
 // ===== 画像出力：表示中の地図をそのまま画像にして保存 =====
 // 地図（#map）の中身だけを html2canvas で描き写す。タブ・ボタン・検索バー・時計・凡例・黒帯は地図の外なので写らない。
 // 地図の中の操作ボタン（拡大縮小・全画面・ストリートビュー・キーボード ショートカット）と吹き出しは除き、
-// 表示中のルート・地点・保存ピン・行程・到達圏・距離円・雨雲などはそのまま写す。Google のロゴと「地図データ ©Google」は地図の出典として残す
+// 表示中のルート・地点・保存ピン・行程・アイソクロンマップ・距離円・雨雲などはそのまま写す。Google のロゴと「地図データ ©Google」は地図の出典として残す
 const H2C_URL='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
 let h2cP=null;
 function h2cLoad(){
@@ -7779,21 +7847,26 @@ document.getElementById('eff').addEventListener('input',updateCost);
 // タイムズカー料金計算プラグイン
 function updateTimesUI(){
   const on=timesOn;
+  {const xb=document.getElementById('taxiRideBtn');if(xb){xb.classList.toggle('on',taxiRideOn);xb.textContent=taxiRideOn?'タクシー利用：ON':'タクシー利用';}
+   const xp=document.getElementById('taxiRidePanel');if(xp)xp.style.display=taxiRideOn?'block':'none';
+   document.querySelectorAll('#taxiRideArea button').forEach(b=>b.classList.toggle('on',b.dataset.a===taxiCfg.area));}
   {const rb=document.getElementById('rentBtn');if(rb){rb.classList.toggle('on',rentOn);rb.textContent=rentOn?'その他レンタカー：ON':'その他レンタカー';}
    const rp=document.getElementById('rentPanel');if(rp)rp.style.display=rentOn?'block':'none';
    const mb=document.querySelector('#vehSeg button[data-v="mid"]');if(mb)mb.textContent=rentOn?'準中型':'中型';}   /* 準中型の車は高速料金の区分が中型 */
   const tb=document.getElementById('timesBtn');tb.classList.toggle('on',on);tb.textContent=on?'タイムズカー料金計算：ON':'タイムズカー料金計算';
   document.getElementById('timesPanel').style.display=on?'block':'none';
-  document.getElementById('fuelSec').style.display=on?'none':'block';           // 油種・ガソリン単価を非表示
-  document.querySelectorAll('#vehSeg button').forEach(b=>{const v=b.dataset.v,allow=on?(v==='normal'||v==='kei'):rentOn?(v==='normal'||v==='kei'||v==='mid'):true;b.style.display=allow?'':'none';}); // タイムズ＝普通/軽のみ・その他レンタカー＝軽/普通/準中型
-  if((on&&vehType!=='normal'&&vehType!=='kei')||(rentOn&&vehType!=='normal'&&vehType!=='kei'&&vehType!=='mid')){vehType='normal';document.querySelectorAll('#vehSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='normal'));}
+  document.getElementById('fuelSec').style.display=(on||taxiRideOn)?'none':'block';   // タイムズ・タクシーは油種・単価を使わない           // 油種・ガソリン単価を非表示
+  document.querySelectorAll('#vehSeg button').forEach(b=>{const v=b.dataset.v,allow=taxiRideOn?v==='normal':on?(v==='normal'||v==='kei'):rentOn?(v==='normal'||v==='kei'||v==='mid'):true;b.style.display=allow?'':'none';}); // タイムズ＝普通/軽のみ・その他レンタカー＝軽/普通/準中型
+  if((taxiRideOn&&vehType!=='normal')||(on&&vehType!=='normal'&&vehType!=='kei')||(rentOn&&vehType!=='normal'&&vehType!=='kei'&&vehType!=='mid')){vehType='normal';document.querySelectorAll('#vehSeg button').forEach(b=>b.classList.toggle('on',b.dataset.v==='normal'));}
   const oc=document.getElementById('otherCost');                               // 車両保険は500固定・操作不可
-  if(on){if(oc.dataset.prev===undefined)oc.dataset.prev=oc.value;oc.value='500';oc.disabled=true;oc.style.opacity='0.55';}
+  if(on||taxiRideOn){if(oc.dataset.prev===undefined)oc.dataset.prev=oc.value;oc.value=on?'500':'';oc.disabled=true;oc.style.opacity='0.55';}
   else{oc.disabled=false;oc.style.opacity='';if(oc.dataset.prev!==undefined){oc.value=oc.dataset.prev;delete oc.dataset.prev;}}
 }
-document.getElementById('rentBtn').onclick=()=>{rentOn=!rentOn;if(rentOn)timesOn=false;updateTimesUI();updateCost();persistState();showStatus(rentOn?'その他レンタカー ON（レンタル代を入力。ガソリン代・高速料金は別に計算）':'その他レンタカー OFF',false);hideStatusLater();};
+document.getElementById('taxiRideBtn').onclick=()=>{taxiRideOn=!taxiRideOn;if(taxiRideOn){timesOn=false;rentOn=false;}updateTimesUI();updateCost();persistState();showStatus(taxiRideOn?'タクシー利用 ON（このルートをタクシーで走ったときの運賃の概算。高速料金は別）':'タクシー利用 OFF',false);hideStatusLater();};
+document.getElementById('taxiRideArea').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!TAXI_AREAS[b.dataset.a])return;taxiCfg.area=b.dataset.a;taxiSave();try{taxiCalc();taxiRender();}catch(_){}updateTimesUI();updateCost();});   // 地域はタクシーメーターと共通
+document.getElementById('rentBtn').onclick=()=>{rentOn=!rentOn;if(rentOn){timesOn=false;taxiRideOn=false;}updateTimesUI();updateCost();persistState();showStatus(rentOn?'その他レンタカー ON（レンタル代を入力。ガソリン代・高速料金は別に計算）':'その他レンタカー OFF',false);hideStatusLater();};
 document.getElementById('rentFee').addEventListener('input',()=>{rentFee=Math.max(0,parseFloat(document.getElementById('rentFee').value)||0);updateCost();persistState();});
-document.getElementById('timesBtn').onclick=()=>{timesOn=!timesOn;if(timesOn)rentOn=false;updateTimesUI();updateCost();persistState();showStatus(timesOn?'タイムズカー料金計算 ON（油種/単価は非表示・車種は普通/軽・保険¥500固定）':'タイムズカー料金計算 OFF',false);hideStatusLater();};
+document.getElementById('timesBtn').onclick=()=>{timesOn=!timesOn;if(timesOn){rentOn=false;taxiRideOn=false;}updateTimesUI();updateCost();persistState();showStatus(timesOn?'タイムズカー料金計算 ON（油種/単価は非表示・車種は普通/軽・保険¥500固定）':'タイムズカー料金計算 OFF',false);hideStatusLater();};
 document.getElementById('timesRankSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;timesRank=b.dataset.r;[...e.currentTarget.children].forEach(x=>x.classList.toggle('on',x===b));updateCost();persistState();});
 document.getElementById('timesHrs').addEventListener('input',()=>{timesHours=parseFloat(document.getElementById('timesHrs').value)||0;updateCost();persistState();});
 document.getElementById('timesNightChk').addEventListener('change',e=>{timesNight=e.target.checked;updateCost();persistState();});
@@ -7801,7 +7874,7 @@ updateTimesUI();
 document.getElementById('otherCost').addEventListener('input',updateCost);
 document.getElementById('splitN').addEventListener('input',updateCost);   // 人数は割り勘パネルで変える（隠し欄）
 // 高速距離・近郊区間は自動判定のみ（閲覧専用）。tollKmAuto は常に true を維持
-document.getElementById('depTime').addEventListener('change',()=>{depTimeManual=true;updateCost();});
+document.getElementById('depTime').addEventListener('change',()=>{depTimeManual=true;updateCost();if(lpOn)updateMapOverlayInfo();});   // 光害マップON中は月の満ち欠けを出発日に合わせる
 document.getElementById('depNowBtn').onclick=setDepNow;
 // 出発時刻／到着時刻の切替（到着モードは最終目的地の到着時刻から出発を逆算）
 function updateTimeModeUI(){
@@ -7962,7 +8035,7 @@ function openWxPref(prefName){
 }
 const WXM_KEY='tabi_wxmode_on';
 const WX_STYLE={fillColor:'#1c7ed6',fillOpacity:0.01,strokeColor:'#1c7ed6',strokeWeight:0.5,strokeOpacity:0,zIndex:1};   // 押せる範囲だけ（線は「都道府県の境界」の極細線が描く）
-// 都道府県の区切りは、ルート・到達圏のタブを開いている間は押せないようにする（地図を押して地点を置く操作を受け取らない）
+// 都道府県の区切りは、ルート・アイソクロンマップのタブを開いている間は押せないようにする（地図を押して地点を置く操作を受け取らない）
 function wxClickSync(){if(wxData)wxData.revertStyle();if(wxData)wxData.setStyle(Object.assign({},WX_STYLE,{clickable:!(activeTab==='route'||activeTab==='iso'||activeTab==='edit')}));}
 function toggleWeatherMode(quiet){
   quiet=quiet===true;
@@ -10210,7 +10283,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=8"><\/script><script src="img-export.js?v=21"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=9"><\/script><script src="img-export.js?v=21"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
