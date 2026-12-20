@@ -166,7 +166,7 @@ async function pvRun(tok){
   try{
     await h2cLoad();let cv;
     if(st.mode==='view'){const el=$('map');if(live.length)await sleep(250);const sc=Math.min(1,560/Math.max(1,el.clientWidth));
-      cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});}
+      cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});stampView(cv,sc);}
     else cv=await renderBase(520);
     if(tok!==pvTok||result)return;
     if(st.mode!=='view'&&seaOn()&&st.sea==='clear'){const c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;const x=c2.getContext('2d'),s=8;
@@ -221,6 +221,7 @@ async function captureView(){   // 外したものは画面を開いている間
     await waitImgs(el,4000);
     const sc=Math.min(window.devicePixelRatio||1,2);
     const cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});
+    stampView(cv,sc);
     return await canvasBlob(cv);
   }
 }
@@ -365,6 +366,31 @@ function cityLabels(L,px,unit,list,big){   // 点＋都市名（大きい順に�
 }
 const loadPlaces=()=>placesP||(placesP=fetch('jp-places.json?v=1').then(r=>{if(!r.ok)throw new Error('places');return r.json();}).catch(e=>{placesP=null;throw e;}));
 const wx=lng=>(lng+180)/360,wy=lat=>{const s=Math.sin(lat*Math.PI/180);return .5-Math.log((1+s)/(1-s))/(4*Math.PI);};
+/* 縮尺・方位（右下に極小で）
+   mpp＝画像1画素あたりの実距離（m）、u＝大きさの単位（画面の1px相当）、rot＝北の向き（度・時計回り） */
+function scaleNorth(ctx,W,H,mpp,u,o){
+  if(!(mpp>0&&isFinite(mpp)))return;o=o||{};
+  const maxM=52*u*mpp,p=Math.pow(10,Math.floor(Math.log10(maxM)));let m=p;for(const k of [5,2,1])if(k*p<=maxM){m=k*p;break;}
+  const len=m/mpp,lab=m>=1000?(m/1000).toLocaleString('ja-JP')+' km':m+' m';
+  const fs=7.5*u,pad=3*u,nw=8*u,gap=5*u;
+  ctx.save();ctx.font=`700 ${fs}px ${FONT}`;const tw=ctx.measureText(lab).width,bw=Math.max(len,tw);
+  const pw=pad+bw+gap+nw+pad,ph=pad+fs+1.5*u+2.6*u+pad,x0=W-(o.right!=null?o.right:6*u)-pw,y0=H-(o.bottom!=null?o.bottom:6*u)-ph,r=2.5*u;
+  ctx.beginPath();ctx.moveTo(x0+r,y0);ctx.arcTo(x0+pw,y0,x0+pw,y0+ph,r);ctx.arcTo(x0+pw,y0+ph,x0,y0+ph,r);ctx.arcTo(x0,y0+ph,x0,y0,r);ctx.arcTo(x0,y0,x0+pw,y0,r);ctx.closePath();
+  ctx.fillStyle='rgba(255,255,255,.82)';ctx.fill();
+  const ink='#1d2025',bx=x0+pad+(bw-len)/2,by=y0+pad+fs+1.5*u,bh=2.6*u;
+  ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(lab,bx+len/2,y0+pad);
+  ctx.fillRect(bx,by,len/2,bh);ctx.lineWidth=Math.max(1,.8*u);ctx.strokeStyle=ink;ctx.strokeRect(bx,by,len,bh);
+  // 方位（北）：N と矢じり。地図が回っていれば一緒に回す
+  ctx.translate(x0+pw-pad-nw/2,y0+ph/2);ctx.rotate((o.rot||0)*Math.PI/180);
+  const hh=ph/2-pad*.6;ctx.font=`800 ${6.5*u}px ${FONT}`;ctx.textBaseline='top';ctx.fillText('N',0,-hh);
+  const t=-hh+6.8*u,b=hh,w=3*u;
+  ctx.beginPath();ctx.moveTo(0,t);ctx.lineTo(-w,b);ctx.lineTo(0,b-1.6*u);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(0,t);ctx.lineTo(w,b);ctx.lineTo(0,b-1.6*u);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=Math.max(1,.6*u);ctx.lineJoin='round';ctx.stroke();
+  ctx.restore();}
+// 表示中の地図の縮尺（1px あたり m）と回転
+function viewScale(){const c=map.getCenter(),z=map.getZoom();const h=(map.getHeading&&map.getHeading())||0;
+  return {mpp:156543.03392*Math.cos(c.lat()*Math.PI/180)/Math.pow(2,z),rot:-h};}
+function stampView(cv,sc){try{const v=viewScale();scaleNorth(cv.getContext('2d'),cv.width,cv.height,v.mpp/sc,sc,{rot:v.rot,bottom:18*sc,right:6*sc});}catch(e){}}
 const FONT='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif';
 function styleFor(base){
   const off=[{elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit.station',stylers:[{visibility:'off'}]}];
@@ -409,7 +435,7 @@ async function shootMap(b,outW,outH,base,reuse){
       }catch(e){mk=null;}
       if(mk&&mk.width===cv.width&&mk.height===cv.height)clearSeaMask(cv,mk,st.sea);else clearSea(cv,st.sea);   // 見本が撮れなかったときは従来の色で見分ける方法
     }
-    return {cv,px};
+    return {cv,px,sc:scale};
   }finally{if(!reuse)div.remove();}
 }
 // 地名を描く（重なったら位置をずらす・置けなければ省く）
@@ -486,6 +512,8 @@ async function renderBase(pv){   // pv＝プレビューの長辺（px）。な�
   else{prefLabels(L,A.px,unit,false,PREF.filter(p=>inBox(p[1],p[2],mb)));townLabels(L,A.px,unit,places,mb);}
   // 出典（地名を描いたとき）
   if(!all){ctx.save();const fs=Math.round(20*unit);ctx.font=`500 ${fs}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';const s='地名 © OpenStreetMap contributors';ctx.lineWidth=fs*.3;ctx.strokeStyle=base==='sat'?'rgba(0,0,0,.7)':'rgba(255,255,255,.9)';ctx.lineJoin='round';ctx.strokeText(s,24*unit,H-Math.round(72*unit));ctx.fillStyle=base==='sat'?'#fff':'#3a3f47';ctx.fillText(s,24*unit,H-Math.round(72*unit));ctx.restore();}
+  {const la=(mb[0]+mb[2])/2,lo=(mb[1]+mb[3])/2,d=A.px(la,lo+1)[0]-A.px(la,lo)[0];   // 縮尺は地図の中ほどの緯度で
+    if(d>0)scaleNorth(ctx,W,H,111320*Math.cos(la*Math.PI/180)/d,2.4*unit,{right:24*unit,bottom:16*(A.sc||1)+8*unit});}
   if(st.color==='mono')gray(out);
   return out;
 }
