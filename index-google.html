@@ -4245,7 +4245,7 @@ function renderAltSelector(){
 // タクシー利用：このルートをタクシーで走ったとした運賃（タクシーメーターと同じ運賃表・地域）。
 // 低速の時間＝渋滞で延びた分（交通情報ありの所要時間−なしの所要時間）。深夜割増は22〜5時に走る時間の割合で距離・時間の進みを1.2倍。フェリー区間は除く。迎車料金は入れない
 function routeTaxiFare(){
-  if(lastDistanceKm==null)return null;const A=taxiArea(),km=Math.max(0,lastDistanceKm-ferryInfo().km),drive=Math.max(0,(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)||0);
+  if(lastDistanceKm==null)return null;try{taxiCfg;}catch(e){return null;}const A=taxiArea(),km=Math.max(0,lastDistanceKm-ferryInfo().km),drive=Math.max(0,(lastTrafficSec!=null?lastTrafficSec:lastDurationSec)||0);
   const slowSec=(lastTrafficSec!=null&&lastGBaseSec!=null)?Math.max(0,lastTrafficSec-lastGBaseSec):0,dep=getEffDep();let ns=0;
   for(let x=0;x<drive;x+=60){const h=new Date(dep.getTime()+x*1000).getHours();if(h>=22||h<5)ns+=Math.min(60,drive-x);}
   const nf=drive>0?ns/drive:0,base=km*1000+slowSec/A.slowSec*A.stepM,adv=base*(1+nf*(TAXI_NIGHT_MUL-1));
@@ -7849,7 +7849,7 @@ function updateTimesUI(){
   const on=timesOn;
   {const xb=document.getElementById('taxiRideBtn');if(xb){xb.classList.toggle('on',taxiRideOn);xb.textContent=taxiRideOn?'タクシー利用：ON':'タクシー利用';}
    const xp=document.getElementById('taxiRidePanel');if(xp)xp.style.display=taxiRideOn?'block':'none';
-   document.querySelectorAll('#taxiRideArea button').forEach(b=>b.classList.toggle('on',b.dataset.a===taxiCfg.area));}
+   try{const ar=taxiCfg.area;document.querySelectorAll('#taxiRideArea button').forEach(b=>b.classList.toggle('on',b.dataset.a===ar));}catch(e){}}   // 起動直後はタクシーメーターの設定がまだ無い（後で読み込む）
   {const rb=document.getElementById('rentBtn');if(rb){rb.classList.toggle('on',rentOn);rb.textContent=rentOn?'その他レンタカー：ON':'その他レンタカー';}
    const rp=document.getElementById('rentPanel');if(rp)rp.style.display=rentOn?'block':'none';
    const mb=document.querySelector('#vehSeg button[data-v="mid"]');if(mb)mb.textContent=rentOn?'準中型':'中型';}   /* 準中型の車は高速料金の区分が中型 */
@@ -10248,7 +10248,7 @@ function taxiToggleEnabled(){
   hideStatusLater();
 }
 (function(){
-  taxiLoad();
+  taxiLoad();try{updateTimesUI();if(taxiRideOn&&lastDistanceKm!=null)updateCost();}catch(e){}   // タクシー利用の地域ボタン・料金を設定の読み込み後に合わせる
   if(FEST){taxiOn=false;const tm=document.getElementById('tmTaxi');if(tm)tm.remove();const mt=document.getElementById('taxiMeter');if(mt)mt.remove();return;}   // 本祭支援ツールではタクシーメーターを使わない
   const el=document.getElementById('taxiMeter');if(!el)return;
   taxiBuildTbl();
