@@ -391,7 +391,21 @@ function scaleNorth(ctx,W,H,mpp,u,o){
 // 表示中の地図の縮尺（1px あたり m）と回転
 function viewScale(){const c=map.getCenter(),z=map.getZoom();const h=(map.getHeading&&map.getHeading())||0;
   return {mpp:156543.03392*Math.cos(c.lat()*Math.PI/180)/Math.pow(2,z),rot:-h};}
-function stampView(cv,sc){try{const v=viewScale();scaleNorth(cv.getContext('2d'),cv.width,cv.height,v.mpp/sc,sc,{rot:v.rot,bottom:18*sc,right:6*sc});}catch(e){}}
+function stampView(cv,sc){try{const v=viewScale();scaleNorth(cv.getContext('2d'),cv.width,cv.height,v.mpp/sc,sc,{rot:v.rot,bottom:18*sc,right:6*sc});}catch(e){}
+  try{credit(cv.getContext('2d'),cv.width,cv.height,sc,logoAt($('map'),sc));}catch(e){}}
+/* クレジット（左下に極小で）：黒地に白字で「たびマップ」と出力した日時。Google のロゴの右隣に置く */
+function logoAt(root,sc){   // 地図の左下にある Google のロゴの位置（画像の画素で）
+  try{const im=root&&root.querySelector('img[alt="Google"]');if(!im)return null;const r=im.getBoundingClientRect(),R=root.getBoundingClientRect();
+    if(!(r.width>0&&r.height>0))return null;return {left:(r.right-R.left)*sc+4*sc,midB:(R.bottom-(r.top+r.bottom)/2)*sc};}catch(e){return null;}}
+function credit(ctx,W,H,u,o){
+  o=o||{};const d=new Date(),z=n=>String(n).padStart(2,'0');
+  const s='たびマップ  '+d.getFullYear()+'/'+z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());
+  const fs=5.5*u,px=2*u,py=1.1*u;
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font=`600 ${fs}px ${FONT}`;
+  const w=ctx.measureText(s).width+px*2,h=fs+py*2,x=o.left!=null?o.left:6*u,y=o.midB!=null?H-o.midB-h/2:H-(o.bottom!=null?o.bottom:6*u)-h;
+  ctx.fillStyle='rgba(0,0,0,.82)';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(s,x+px,y+h/2+.3*u);
+  ctx.restore();}
 const FONT='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif';
 function styleFor(base){
   const off=[{elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit.station',stylers:[{visibility:'off'}]}];
@@ -436,7 +450,7 @@ async function shootMap(b,outW,outH,base,reuse){
       }catch(e){mk=null;}
       if(mk&&mk.width===cv.width&&mk.height===cv.height)clearSeaMask(cv,mk,st.sea);else clearSea(cv,st.sea);   // 見本が撮れなかったときは従来の色で見分ける方法
     }
-    return {cv,px,sc:scale};
+    return {cv,px,sc:scale,logo:logoAt(div,scale)};
   }finally{if(!reuse)div.remove();}
 }
 // 地名を描く（重なったら位置をずらす・置けなければ省く）
@@ -515,6 +529,7 @@ async function renderBase(pv){   // pv＝プレビューの長辺（px）。な�
   if(!all){ctx.save();const fs=Math.round(20*unit);ctx.font=`500 ${fs}px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='bottom';const s='地名 © OpenStreetMap contributors';ctx.lineWidth=fs*.3;ctx.strokeStyle=base==='sat'?'rgba(0,0,0,.7)':'rgba(255,255,255,.9)';ctx.lineJoin='round';ctx.strokeText(s,24*unit,H-Math.round(72*unit));ctx.fillStyle=base==='sat'?'#fff':'#3a3f47';ctx.fillText(s,24*unit,H-Math.round(72*unit));ctx.restore();}
   {const la=(mb[0]+mb[2])/2,lo=(mb[1]+mb[3])/2,d=A.px(la,lo+1)[0]-A.px(la,lo)[0];   // 縮尺は地図の中ほどの緯度で
     if(d>0)scaleNorth(ctx,W,H,111320*Math.cos(la*Math.PI/180)/d,2.4*unit,{right:24*unit,bottom:16*(A.sc||1)+8*unit});}
+  {const g=A.logo,k=W/A.cv.width;credit(ctx,W,H,2.4*unit,g?{left:g.left*k,midB:g.midB*k}:{left:24*unit,bottom:16*(A.sc||1)+8*unit});}
   if(st.color==='mono')gray(out);
   return out;
 }
