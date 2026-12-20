@@ -60,6 +60,14 @@ let penMenu=false,penMode=null,penLast='thin',penCol='#ff3b30',mkCol='#ffcc00',e
 let hist=[],hp=-1;
 const els=new Map(),urls=new Map();   // 部品のid -> 要素 ／ 写真のid -> 表示用のURL
 const get=id=>items.find(x=>x.id===id)||null;
+/* 複数選択：Shift を押しながら押すと足す（もう一度押すと外す）。msel＝選んでいるもの全部（2つ以上のときだけ使う。sel はその中で最後に選んだもの） */
+let msel=new Set();
+function grp(){   // まとめて選んでいるもの（2つ以上）。なければ null
+  if(!sel||msel.size<2||!msel.has(sel)){msel.clear();return null;}
+  for(const id of [...msel])if(!get(id))msel.delete(id);
+  if(msel.size<2||!msel.has(sel)){msel.clear();return null;}
+  return [...msel].map(get);}
+const selIds=()=>{const g=grp();return g?g.map(i=>i.id):(sel&&get(sel)?[sel]:[]);};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- 写真の置き場（IndexedDB） ---------- */
@@ -164,7 +172,9 @@ function layout(){if(!box||!proj())return;items.forEach(place);frame();}
 /* ---------- 選択枠とつまみ ---------- */
 const HANDLES={shape:['nw','ne','sw','se','n','s','e','w'],note:['nw','ne','sw','se','n','s','e','w'],photo:['nw','ne','sw','se'],draw:['nw','ne','sw','se'],text:['nw','ne','sw','se','e','w']};
 function frame(){
-  if(!selEl)return;const it=sel&&get(sel);
+  if(!selEl)return;const g=on?grp():null;els.forEach((e,id)=>e.classList.toggle('me-ms',!!g&&msel.has(id)));
+  if(g){selEl.style.display='none';selEl.dataset.k='';return;}
+  const it=sel&&get(sel);
   if(!on||!it||!it.vis||!els.get(it.id)||els.get(it.id).style.display==='none'){selEl.style.display='none';selEl.dataset.k='';return;}
   const s=scaleOf(it),W=it.w*s,H=it._h*s,p=toPx(it);
   let hs=isLine(it)?['p1','p2']:(isIcon(it)?['nw','ne','sw','se']:HANDLES[it.t]).filter(h=>h.length===2||(h==='n'||h==='s'?W>=54:H>=54||it.t==='text'));   // 文字は小さくても左右のつまみ（幅だけ変える）を出す
@@ -185,9 +195,18 @@ function bindItem(el,id){
   el.addEventListener('pointerdown',e=>{
     if(editing===id||e.button>0||!e.isPrimary)return;
     const it=get(id);if(!it||(!on&&!FREE(it.t)))return;e.preventDefault();e.stopPropagation();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();
-    if(on)select(id);else{if(editing)endText();freeSel=id;}const p=toPx(it);
-    drag(el,e,(dx,dy)=>{const m=get(id);if(!m)return;setPx(m,p.x+dx,p.y+dy);place(m);frame();},moved=>{
+    let ids=[id],unsel=false;const sh=on&&e.shiftKey,g0=on?grp():null;
+    if(sh){if(editing)endText();
+      if((g0&&msel.has(id))||(!g0&&sel===id)){unsel=true;ids=g0?[...msel]:[id];}   // 選んであるものは、動かさずに離したら外す（動かせばまとめて移動）
+      else{const base=g0?[...msel]:(sel&&get(sel)?[sel]:[]);msel=new Set(base.concat(id));sel=id;pal=null;shMenu=false;phMenu=false;frame();panel();ids=selIds();}}
+    else if(g0&&msel.has(id))ids=[...msel];   // まとめて選んだものの1つをつかむと、全部一緒に動く
+    else if(on)select(id);else{if(editing)endText();freeSel=id;}
+    const p0=ids.map(i=>{const m=get(i);return [m,toPx(m)];});
+    drag(el,e,(dx,dy)=>{p0.forEach(([m,p])=>{if(get(m.id)){setPx(m,p.x+dx,p.y+dy);place(m);}});frame();},moved=>{
       if(moved){tapId=null;commit();return;}
+      if(unsel){tapId=null;if(g0){msel.delete(id);if(sel===id)sel=[...msel].pop()||null;if(msel.size<2)msel.clear();}else sel=null;pal=null;frame();panel();return;}
+      if(sh)return;
+      if(g0&&msel.has(id)){msel.clear();select(id);}   // Shift なしで押しただけなら、それ1つの選択に戻す
       const now=Date.now();if(tapId===id&&now-tapT<400){tapId=null;startText(id);}else{tapId=id;tapT=now;}});
   });
 }
@@ -353,14 +372,19 @@ function penOff(){penMenu=false;if(penMode){penMode=null;drawId=null;capSync();}
 /* ---------- 選んだものの操作 ---------- */
 function mod(fn){const it=sel&&get(sel);if(!it)return;fn(it);paint(it);place(it);frame();}
 function remove(id){endText();const it=get(id);if(!it)return;items=items.filter(x=>x!==it);if(sel===id)sel=null;rebuild();commit();panel();}
-function dup(){endText();const it=sel&&get(sel);if(!it)return;const n=Object.assign(JSON.parse(JSON.stringify(it)),{id:uid()}),p=toPx(it);setPx(n,p.x+18,p.y+18);items.push(n);sel=n.id;rebuild();commit();}
+function dup(){endText();const ids=selIds();if(!ids.length)return;const nw=ids.map(id=>{const it=get(id),n=Object.assign(JSON.parse(JSON.stringify(it)),{id:uid()}),p=toPx(it);setPx(n,p.x+18,p.y+18);items.push(n);return n.id;});
+  sel=nw[nw.length-1];msel=nw.length>1?new Set(nw):new Set();rebuild();commit();}
+function removeSel(){const ids=selIds();if(ids.length<2){if(sel)remove(sel);return;}endText();items=items.filter(x=>!ids.includes(x.id));sel=null;msel.clear();rebuild();commit();panel();say(ids.length+'個を削除しました（「元に戻す」で戻せます）');}
 /* ---------- コピー・貼り付け（置いたものごと） ----------
    ⌘/Ctrl+C で選んでいるもの（タブを閉じているときは最後に触った文字・付箋）を覚え、⌘/Ctrl+V でマウスの位置に貼る。
    パネルの「コピー」「貼り付け」でも同じ（スマホ用。貼る場所は元の隣、元が画面の外なら見えている地図の中ほど）。
    コピーした文字は端末のクリップボードにも入れる。ほかで文字をコピーしてから貼ったときは、その文字を新しいテキストとして置く */
 let clip=null,clipText='',freeSel=null,lastPt=null,pasteWait=null;
-const copyTarget=()=>on?(sel&&get(sel)):(freeSel&&get(freeSel));
-function copyItem(it){if(!it)return;readText();clip=JSON.stringify(it);clipText=(FREE(it.t)&&it.text.trim())||nameOf(it);
+const copyTarget=()=>{if(on){const g=grp();if(g)return g;}return on?(sel&&get(sel)):(freeSel&&get(freeSel));};
+const clipName=c=>Array.isArray(c)?c.length+'個':nameOf(c);
+function copyItem(it){if(!it)return;readText();clip=JSON.stringify(it);
+  clipText=Array.isArray(it)?it.filter(x=>FREE(x.t)&&x.text.trim()).map(x=>x.text.trim()).join('\n')||clipName(it):(FREE(it.t)&&it.text.trim())||nameOf(it);
+  if(Array.isArray(it)){try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(clipText).catch(()=>{});}catch(e){}say('コピーしました（'+it.length+'個）');panel();return;}
   try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(clipText).catch(()=>{});}catch(e){}
   say('コピーしました（'+nameOf(it)+'）');panel();}
 function pastePx(src,mouse){
@@ -371,7 +395,12 @@ function pastePx(src,mouse){
     if(c.x>20&&c.y>20&&c.x<m.width-20&&c.y<m.height-20){const d=P.fromLatLngToDivPixel(ll);return {x:d.x+22,y:d.y+22};}}
   return centerPx();}
 function pasteClip(mouse){
-  if(!clip||!proj())return;endText();const n=Object.assign(JSON.parse(clip),{id:uid(),vis:true}),p=pastePx(n,mouse);
+  if(!clip||!proj())return;endText();const src=JSON.parse(clip);
+  if(Array.isArray(src)){   // まとめてコピーしたもの：並びを保ったまま、1つめを貼る場所に合わせて置く
+    const p=pastePx(src[0],mouse),o=toPx(src[0]),nw=src.map(x=>{const n=Object.assign(JSON.parse(JSON.stringify(x)),{id:uid(),vis:true}),q=toPx(x);setPx(n,q.x+p.x-o.x,q.y+p.y-o.y);items.push(n);return n;});
+    if(on){sel=nw[nw.length-1].id;msel=new Set(nw.map(n=>n.id));pal=null;}ensureOv();rebuild();commit();if(on){frame();panel();}
+    clip=JSON.stringify(nw);say('貼り付けました（'+nw.length+'個）');return;}
+  const n=Object.assign(src,{id:uid(),vis:true}),p=pastePx(n,mouse);
   setPx(n,p.x,p.y);items.push(n);if(on){sel=n.id;pal=null;}ensureOv();rebuild();commit();if(on){frame();panel();}
   clip=JSON.stringify(n);   // 続けて貼ると、さらに隣へずらして置く
   say('貼り付けました（'+nameOf(n)+'）');}
@@ -397,7 +426,7 @@ function resizeMode(){mod(it=>{const s=scaleOf(it),z=Math.round((map.getZoom()||
 /* ---------- パネル ---------- */
 const FOLD='<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',UNFOLD='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function panel(){
-  const p=$('editPanel');if(!p||!on)return;const it=sel&&get(sel);
+  const p=$('editPanel');if(!p||!on)return;const G=grp(),it=G?null:sel&&get(sel);
   p.classList.toggle('mini',mini);
   if(mini){p.innerHTML=`<button type="button" class="me-unfold" data-a="mini" title="パネルを広げる">${UNFOLD}<span>マップの編集${penMode?'（'+({thin:'細いペン',thick:'太いペン',marker:'マーカー',eraser:'消しゴム'}[penMode]||'ペン')+'）':''}</span><b>広げる</b></button>`;return;}
   const tool=(k,l)=>`<button type="button" class="me-tool${(k==='shape'&&shMenu)||(k==='photo'&&phMenu)||(k==='draw'&&penMenu)?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
@@ -430,8 +459,9 @@ function panel(){
     else if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
   }
-  if(clip&&!shMenu&&!phMenu&&!penMenu){let cn='';try{cn=nameOf(JSON.parse(clip));}catch(e){}h+=`<div class="me-row me-clip"><button type="button" class="me-tb" data-a="paste" title="貼り付け（⌘/Ctrl+V）">${IC.copy}貼り付け</button><span class="me-lab">${esc(cn)}</span></div>`;}
-  if(!it&&!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。文字と付箋は、このタブを閉じていても動かせます。「コピー」で覚え、「貼り付け」で置けます（PCは ⌘/Ctrl+C・V）。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
+  if(G)h+=`<div class="me-row me-props"><b class="me-lab me-cnt">${G.length}個を選択中</b><button type="button" class="me-tb" data-a="copy" title="コピー（⌘/Ctrl+C）">コピー</button><button type="button" class="me-tb" data-a="unsel">選択を解除</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="まとめて複製" title="まとめて複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="まとめて削除" title="まとめて削除">${IC.del}</button></span></div><div class="me-hint">ドラッグや矢印キーで、まとめて動かせます。Shift を押しながら押すと、選択に足す・外すができます。</div>`;
+  if(clip&&!shMenu&&!phMenu&&!penMenu){let cn='';try{cn=clipName(JSON.parse(clip));}catch(e){}h+=`<div class="me-row me-clip"><button type="button" class="me-tb" data-a="paste" title="貼り付け（⌘/Ctrl+V）">${IC.copy}貼り付け</button><span class="me-lab">${esc(cn)}</span></div>`;}
+  if(!it&&!G&&!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。PCは Shift を押しながら押すと、複数選んでまとめて動かせます。文字と付箋は、このタブを閉じていても動かせます。「コピー」で覚え、「貼り付け」で置けます（PCは ⌘/Ctrl+C・V）。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
   h+=`<button type="button" class="me-fold" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
   const op=$('meOp');if(op){op.oninput=()=>mod(i=>{i.op=Math.round((1-op.value/100)*100)/100;});op.onchange=()=>commit();}
@@ -453,7 +483,7 @@ function onPanel(e){
     draw(){endText();shMenu=false;phMenu=false;if(penMenu){penOff();panel();}else{penMenu=true;setPen(penLast);}},undo:()=>step(-1),redo:()=>step(1),
     penclr(){const n=items.filter(i=>i.t==='draw').length;if(!n)return;items=items.filter(i=>i.t!=='draw');if(sel&&!get(sel))sel=null;drawId=null;rebuild();commit();panel();say('手書きを'+n+'個消しました（「元に戻す」で戻せます）');},
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
-    mini(){mini=!mini;panel();},copy(){copyItem(sel&&get(sel));},paste(){pasteClip(false);},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
+    mini(){mini=!mini;panel();},copy(){copyItem(copyTarget());},unsel(){msel.clear();select(null);},paste(){pasteClip(false);},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del:removeSel};
   if(A[d.a])A[d.a]();
 }
 function onKey(e){
@@ -462,8 +492,9 @@ function onKey(e){
   const c=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();let hit=true;
   if(c&&k==='z')step(e.shiftKey?1:-1);else if(c&&k==='y')step(1);
   else if(!sel)hit=false;
-  else if(k==='delete'||k==='backspace')remove(sel);else if(k==='escape')select(null);else if(c&&k==='d')dup();
-  else if(k.startsWith('arrow')){const s=e.shiftKey?10:1,it=get(sel),p=toPx(it);setPx(it,p.x+(k==='arrowright'?s:k==='arrowleft'?-s:0),p.y+(k==='arrowdown'?s:k==='arrowup'?-s:0));place(it);frame();commit();}
+  else if(k==='delete'||k==='backspace')removeSel();else if(k==='escape'){msel.clear();select(null);}else if(c&&k==='d')dup();
+  else if(k.startsWith('arrow')){const s=e.shiftKey?10:1,dx=k==='arrowright'?s:k==='arrowleft'?-s:0,dy=k==='arrowdown'?s:k==='arrowup'?-s:0;
+    selIds().forEach(id=>{const it=get(id),p=toPx(it);setPx(it,p.x+dx,p.y+dy);place(it);});frame();commit();}
   else hit=false;
   if(hit){e.preventDefault();e.stopPropagation();}
 }
@@ -530,6 +561,7 @@ const css=document.createElement('style');css.textContent=`
 .me-photo{box-shadow:0 2px 10px rgba(0,0,0,.3);background:rgba(142,142,147,.35);overflow:hidden;}.me-photo.fr-w{border:5px solid #fff;}.me-photo.fr-k{border:5px solid #1c1c1e;}.me-photo img{display:block;width:100%;height:100%;max-width:none;}
 .me-noimg{display:flex;height:100%;align-items:center;justify-content:center;font-size:11px;color:#fff;text-align:center;}
 .me-sel{position:absolute;display:none;box-sizing:border-box;pointer-events:none;outline:1.5px solid #0a84ff;outline-offset:1px;transform-origin:50% 50%;}.me-sel.ln{outline:none;}
+.me-it.me-ms{outline:1.5px dashed #0a84ff;outline-offset:2px;}.me-cnt{font-weight:700;color:var(--fg);white-space:nowrap;}
 .me-h{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:auto;touch-action:none;}
 .me-h::after{content:"";position:absolute;left:9px;top:9px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #0a84ff,0 1px 4px rgba(0,0,0,.35);}
 .h-nw,.h-w,.h-sw,.h-p1{left:0;}.h-n,.h-s,.h-rot{left:50%;}.h-ne,.h-e,.h-se,.h-p2{left:100%;}.h-nw,.h-n,.h-ne{top:0;}.h-w,.h-e,.h-p1,.h-p2{top:50%;}.h-sw,.h-s,.h-se{top:100%;}
