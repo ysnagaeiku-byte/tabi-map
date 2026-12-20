@@ -2,7 +2,7 @@
    ボタンを押すと、何を写すかを選ぶ画面を開く。
    ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・アイソクロンマップ・距離円を、
      まとめて／1つずつ、写す・写さないを選べる。選ばなかったものは写す間だけ隠して、終わったら元に戻す。
-   ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（300dpi相当、A3は約280dpi）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
+   ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（72〜450dpi・初期300dpi。スマホは約1550万画素まで）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
      全国＝政令指定都市・東京と地方の大都市（人口順の大きさ）＋都道府県名（極小）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
    ・スマホは作った画像を共有シートに渡す（「画像を保存」で写真に入る）。パソコンはそのまま保存する。 */
 (function(){
@@ -12,9 +12,12 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;'
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 const K='tabi_imgx';
-let st={mode:'view',base:'map',regs:['all'],orient:'auto',paper:'A4',color:'color',sea:'clear'};   // sea：地図だけ×標準のときの外海（keep=そのまま／white=白／clear=透明）
+let st={mode:'view',base:'map',regs:['all'],orient:'auto',paper:'A4',color:'color',sea:'clear',dpiV:Math.round(Math.min(window.devicePixelRatio||1,2)*96),dpiB:300,fmt:'png'};   // dpiV＝表示中の地図（画面の1px＝1/96インチとして）、dpiB＝地図だけ   // sea：地図だけ×標準のときの外海（keep=そのまま／white=白／clear=透明）
 try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'));}catch(e){}
-const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient,paper:st.paper,color:st.color,sea:st.sea}));}catch(e){}};
+const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient,paper:st.paper,color:st.color,sea:st.sea,dpiV:st.dpiV,dpiB:st.dpiB,fmt:st.fmt}));}catch(e){}};
+const DPI_MIN=72,DPI_MAX=450,PX_MAX=TOUCH?15.5e6:40e6;   // スマホのブラウザが扱える画像の大きさに収める
+const clampDpi=v=>Math.max(DPI_MIN,Math.min(DPI_MAX,Math.round(+v)||300));
+st.dpiV=clampDpi(st.dpiV);st.dpiB=clampDpi(st.dpiB);if(st.fmt!=='jpg')st.fmt='png';
 let cat=[],offSet=new Set(),openG=new Set(),busy=false,result=null,live=[],pvTok=0,pvTimer=null;
 
 /* ---------- 地図の上にあるものの一覧 ---------- */
@@ -79,6 +82,9 @@ function ensureUi(){
 .ix-chips button{height:34px;padding:0 13px;border:none;border-radius:10px;background:var(--fill,rgba(118,118,128,.12));color:var(--fg);font:inherit;font-size:13px;font-weight:600;cursor:pointer;}
 .ix-chips button.on{background:var(--accent,#0a84ff);color:#fff;}
 .ix-chips .ix-all{min-width:72px;}
+.ix-dpi{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ix-dpi label{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--muted);margin-left:2px;}
+.ix-dpi input{width:64px;height:34px;box-sizing:border-box;border:none;border-radius:10px;background:var(--fill,rgba(118,118,128,.12));color:var(--fg);font:inherit;font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;padding:0 4px;}
 .ix-foot{padding:12px 18px calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;border-top:.5px solid var(--sep,var(--line));}
 .ix-foot button{flex:1;height:46px;border:none;border-radius:12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;white-space:nowrap;padding:0 8px;}
 @media(max-width:420px){.ix-foot button{font-size:14px;}.ix-foot .ix-go{flex:1.3;}}
@@ -122,6 +128,7 @@ function render(){
         if(ex&&n>1)h+='<div class="ix-items">'+g.items.map((it,i)=>`<label class="ix-row"><input type="checkbox" data-g="${esc(g.key)}" data-i="${i}"${itemOn(g,i)?' checked':''}><span>${esc(it.name)}</span></label>`).join('')+'</div>';
         h+='</div>';});
       h+='</div>';});
+    h+=outUi();
   }else{
     const seg=(k,arr)=>'<div class="ix-chips">'+arr.map(([v,l])=>`<button type="button" data-${k}="${v}" class="${st[k]===v?'on':''}">${l}</button>`).join('')+'</div>';
     h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['white','白地図'],['sat','航空写真']]);
@@ -130,6 +137,7 @@ function render(){
     h+='<div class="ix-sh">向き</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
     h+='<div class="ix-sh">色</div>'+seg('color',[['color','カラー'],['mono','白黒']]);
     if(st.base==='map')h+='<div class="ix-sh">海</div>'+seg('sea',[['clear','透明'],['white','白'],['keep','そのまま']]);
+    h+=outUi();
     h+='<div class="ix-note">'+(st.regs.includes('all')?'政令指定都市と大きな都市の名前を入れ、都道府県名は小さく添えます。南西諸島は右下の枠に入ります。':'都道府県名と市町村名を入れます。人口の多い順に、文字が重ならない範囲で入れます。')+'</div>';
   }
   body.innerHTML=h;
@@ -137,6 +145,19 @@ function render(){
   foot.innerHTML='<button class="ix-go" id="ixGo"'+(busy?' disabled':'')+'>'+(busy?'作成中…':'画像を作る')+'</button>';
   $('ixGo').onclick=run;
 }
+// 解像度と形式（どちらのモードでも）
+function outSize(){
+  if(st.mode==='view'){const el=$('map'),w=el?el.clientWidth:0,h=el?el.clientHeight:0;let sc=st.dpiV/96;if(w*h*sc*sc>PX_MAX)sc=Math.sqrt(PX_MAX/(w*h));return {W:Math.round(w*sc),H:Math.round(h*sc),dpi:Math.round(sc*96),sc};}
+  const p=paperSize();return {W:p.W,H:p.H,dpi:Math.round(p.dpi)};}
+function outUi(){
+  const k=st.mode==='view'?'dpiV':'dpiB',v=st[k],o=outSize();
+  let h='<div class="ix-sh">解像度</div><div class="ix-dpi"><div class="ix-chips">'+[72,150,300,450].map(d=>`<button type="button" data-dpi="${d}" class="${v===d?'on':''}">${d}</button>`).join('')+'</div>'
+    +`<label><input type="number" id="ixDpi" min="${DPI_MIN}" max="${DPI_MAX}" step="1" inputmode="numeric" value="${v}" aria-label="解像度（dpi）">dpi</label></div>`;
+  h+='<div class="ix-sh">形式</div><div class="ix-chips">'+[['png','PNG'],['jpg','JPG']].map(([f,l])=>`<button type="button" data-fmt="${f}" class="${st.fmt===f?'on':''}">${l}</button>`).join('')+'</div>';
+  const notes=[`${o.W.toLocaleString()} × ${o.H.toLocaleString()} px`+(st.mode==='view'?'':`（${st.paper}・${o.dpi}dpi）`)];
+  if(o.dpi<v)notes.push(`この端末で扱える大きさに合わせて ${o.dpi}dpi にします`);
+  if(st.fmt==='jpg'&&seaOn()&&st.sea==='clear')notes.push('JPG は透明にできないため、海は白になります');
+  return h+'<div class="ix-note">'+notes.join('。')+'</div>';}
 function onBody(e){
   const t=e.target;if(busy)return;
   if(e.type==='click'){
@@ -147,12 +168,15 @@ function onBody(e){
     else if(b.dataset.paper){st.paper=b.dataset.paper;}
     else if(b.dataset.color){st.color=b.dataset.color;}
     else if(b.dataset.sea){st.sea=b.dataset.sea;}
+    else if(b.dataset.dpi){st[st.mode==='view'?'dpiV':'dpiB']=clampDpi(b.dataset.dpi);saveSt();render();return;}
+    else if(b.dataset.fmt){st.fmt=b.dataset.fmt;saveSt();render();pv();return;}
     else if(b.dataset.reg){const k=b.dataset.reg;
       if(k==='all')st.regs=['all'];
       else{let a=st.regs.filter(x=>x!=='all');a=a.includes(k)?a.filter(x=>x!==k):a.concat(k);st.regs=a.length?a:['all'];}}
     else return;
     saveSt();render();pv();return;
   }
+  if(t.id==='ixDpi'){if(e.type!=='change')return;st[st.mode==='view'?'dpiV':'dpiB']=clampDpi(t.value);saveSt();render();return;}
   if(t.matches('input[data-g]')){const g=cat.find(x=>x.key===t.dataset.g);if(!g)return;
     if(t.dataset.i!=null){const k=g.key+'#'+t.dataset.i;t.checked?offSet.delete(k):offSet.add(k);}
     else g.items.forEach((_,i)=>{const k=g.key+'#'+i;t.checked?offSet.delete(k):offSet.add(k);});
@@ -169,7 +193,7 @@ async function pvRun(tok){
       cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});stampView(cv,sc);}
     else cv=await renderBase(520);
     if(tok!==pvTok||result)return;
-    if(st.mode!=='view'&&seaOn()&&st.sea==='clear'){const c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;const x=c2.getContext('2d'),s=8;
+    if(st.mode!=='view'&&seaOn()&&st.sea==='clear'&&st.fmt==='png'){const c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;const x=c2.getContext('2d'),s=8;
       for(let yy=0;yy<c2.height;yy+=s)for(let xx=0;xx<c2.width;xx+=s){x.fillStyle=((xx+yy)/s)%2?'#e6e8eb':'#ffffff';x.fillRect(xx,yy,s,s);}x.drawImage(cv,0,0);cv=c2;}   // 透明はプレビューだけ市松模様で見せる
     const im=new Image();im.alt='プレビュー';im.src=cv.toDataURL('image/jpeg',.85);await im.decode().catch(()=>{});
     if(tok!==pvTok)return;box.classList.toggle('vw',st.mode==='view');box.innerHTML='<span>更新中</span>';box.insertBefore(im,box.firstChild);
@@ -198,12 +222,32 @@ async function run(){
   if(busy)return;busy=true;pvTok++;clearTimeout(pvTimer);render();showStatus('画像を作っています…',true);
   try{
     await h2cLoad();
-    let blob;if(st.mode==='view')blob=await captureView();else{const cv=await renderBase();blob=await (st.base==='sat'?canvasBlob(cv,'image/jpeg',.9):canvasBlob(cv));}
+    let blob;if(st.mode==='view')blob=await captureView();else{const cv=await renderBase();blob=await encode(cv,paperSize().dpi);}
     showStatus('画像ができました',false);hideStatusLater();
     busy=false;await deliver(blob,'tabimap_'+(st.mode==='view'?'':'map_')+stamp()+(blob.type==='image/jpeg'?'.jpg':'.png'));
   }catch(e){console.warn('imgx',e);busy=false;showStatus('画像を作れませんでした（通信を確かめて、もう一度お試しください）',false);hideStatusLater();render();}
   busy=false;
 }
+// PNG／JPG にする。解像度（dpi）をファイルに書き込む（印刷やWordで用紙の大きさどおりに出るように）
+async function encode(cv,dpi){
+  if(st.fmt==='jpg'){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0);   // JPG は透明にできないので白の上に重ねる
+    return setDpi(await canvasBlob(c,'image/jpeg',.92),dpi);}
+  return setDpi(await canvasBlob(cv),dpi);}
+async function setDpi(blob,dpi){
+  try{dpi=Math.round(dpi);const b=new Uint8Array(await blob.arrayBuffer());
+    if(blob.type==='image/jpeg'){   // JFIF の密度（単位＝インチ）
+      if(b[2]===0xFF&&b[3]===0xE0&&b[6]===0x4A&&b[7]===0x46&&b[8]===0x49&&b[9]===0x46){b[13]=1;b[14]=dpi>>8;b[15]=dpi&255;b[16]=dpi>>8;b[17]=dpi&255;return new Blob([b],{type:blob.type});}
+      return blob;}
+    // PNG：IHDR の後ろに pHYs を入れる（すでにあれば入れ替える）
+    const ppm=Math.round(dpi/0.0254),dv=new DataView(b.buffer);let o=8,phys=-1,end=0;
+    while(o<b.length){const len=dv.getUint32(o),ty=String.fromCharCode(b[o+4],b[o+5],b[o+6],b[o+7]);if(ty==='IHDR')end=o+12+len;if(ty==='pHYs'){phys=o;break;}if(ty==='IDAT')break;o+=12+len;}
+    const ch=new Uint8Array(21),cv2=new DataView(ch.buffer);cv2.setUint32(0,9);ch.set([0x70,0x48,0x59,0x73],4);cv2.setUint32(8,ppm);cv2.setUint32(12,ppm);ch[16]=1;cv2.setUint32(17,crc32(ch.subarray(4,17)));
+    const out=phys>=0?[b.subarray(0,phys),ch,b.subarray(phys+21)]:[b.subarray(0,end),ch,b.subarray(end)];
+    return new Blob(out,{type:'image/png'});
+  }catch(e){return blob;}}
+let CRC=null;
+function crc32(a){if(!CRC){CRC=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0;}}
+  let c=0xFFFFFFFF;for(let i=0;i<a.length;i++)c=CRC[(c^a[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
 const canvasBlob=(cv,type,q)=>new Promise((ok,ng)=>cv.toBlob(b=>b?ok(b):ng(new Error('blob')),type||'image/png',q));
 // 地図の区画（画像）がそろうまで待つ：読み込み済みの枚数が1秒ほど増えなくなったら終わり（読めない画像が混じっても待ち続けない）
 async function settleTiles(el,ms){const t0=Date.now();let last=-1,ok=0;
@@ -219,10 +263,10 @@ async function captureView(){   // 外したものは画面を開いている間
     if(live.length)await sleep(450);
     if(imgMoving)await new Promise(r=>{google.maps.event.addListenerOnce(map,'idle',r);setTimeout(r,4000);});
     await waitImgs(el,4000);
-    const sc=Math.min(window.devicePixelRatio||1,2);
+    const sc=outSize().sc;
     const cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});
     stampView(cv,sc);
-    return await canvasBlob(cv);
+    return await encode(cv,sc*96);
   }
 }
 
@@ -482,15 +526,18 @@ function labeler(ctx,W,H,base,unit){
 const PAPER={B5:[182,257],A4:[210,297],A3:[297,420]};   // mm（B5はJIS）
 function gray(cv){const c=cv.getContext('2d'),d=c.getImageData(0,0,cv.width,cv.height),a=d.data;
   for(let i=0;i<a.length;i+=4){const y=a[i]*.299+a[i+1]*.587+a[i+2]*.114;a[i]=a[i+1]=a[i+2]=y;}c.putImageData(d,0,0);}
-async function renderBase(pv){   // pv＝プレビューの長辺（px）。なければ本番の大きさ
+// 用紙と解像度から、出力する画像の大きさ（画素）を決める
+function paperSize(){
   const regs=st.regs.includes('all')?['all']:st.regs.slice(),all=regs[0]==='all';
   const withOki=all||regs.includes('okinawa'),onlyOki=!all&&regs.length===1&&regs[0]==='okinawa',inset=withOki&&!onlyOki;
   const main=all?NATION:onlyOki?RB.okinawa:regs.filter(k=>k!=='okinawa').map(k=>RB[k]).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]);
   const bw=wx(main[3])-wx(main[1]),bh=wy(main[0])-wy(main[2]);
   const land=st.orient==='land'||(st.orient==='auto'&&(all||bw>=bh*.98));   // 全国は横向き（日本列島が斜めに長く、縦だと周りの陸地ばかり広がる）
-  const mm=PAPER[st.paper]||PAPER.A4;let dpi=300;const px0=mm.map(v=>v/25.4*dpi);
-  if(px0[0]*px0[1]>15.5e6)dpi*=Math.sqrt(15.5e6/(px0[0]*px0[1]));   // スマホのブラウザが扱える画像の大きさに収める（A3は約280dpi）
-  let W=Math.round((land?mm[1]:mm[0])/25.4*dpi),H=Math.round((land?mm[0]:mm[1])/25.4*dpi);
+  const mm=PAPER[st.paper]||PAPER.A4;let dpi=st.dpiB;const px0=mm.map(v=>v/25.4*dpi);
+  if(px0[0]*px0[1]>PX_MAX)dpi*=Math.sqrt(PX_MAX/(px0[0]*px0[1]));   // 端末で扱える画像の大きさに収める
+  return {all,inset,onlyOki,main,land,mm,dpi,W:Math.round((land?mm[1]:mm[0])/25.4*dpi),H:Math.round((land?mm[0]:mm[1])/25.4*dpi)};}
+async function renderBase(pv){   // pv＝プレビューの長辺（px）。なければ本番の大きさ
+  const P=paperSize(),{all,inset,onlyOki,main,land,mm,dpi}=P;let {W,H}=P;const regs=st.regs.includes('all')?['all']:st.regs.slice();
   const ps=pv?pv/Math.max(W,H):1;W=Math.round(W*ps);H=Math.round(H*ps);
   const unit=dpi/300*ps,nk=Math.pow(mm[0]/210,.7),base=st.base;   // 文字は紙の上で同じ大きさ（都道府県名だけ紙に合わせて少し大きく）
   const say=t=>{if(!pv)showStatus(t,true);};
