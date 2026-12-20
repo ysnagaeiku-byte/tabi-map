@@ -7327,6 +7327,13 @@ function addPinFull(o){
   pin.marker=makePinMarker(pin);savedPins.push(pin);
   if(pin.label&&pin.label.on&&pin.visible)pinLabels[pin.id]=makePinLabel(pin);
   return pin;}
+// 同じ座標のピンがすでにあるときは、足りない色・メモ・地名ラベルを受け取った内容で補う（前に取り込んだピンにラベルが付かないままにならないように）
+function fillPinFrom(o){
+  const p=savedPins.find(q=>Math.abs(q.lat-o.lat)<1e-6&&Math.abs(q.lng-o.lng)<1e-6);if(!p)return false;let ch=false;
+  if(!p.color&&o.color){p.color=o.color;if(p.marker)p.marker.setIcon(pinHaloIcon(p.color));ch=true;}
+  if(!p.note&&o.note){p.note=o.note;ch=true;}
+  if(!(p.label&&p.label.on)&&o.label&&o.label.on){p.label=o.label;removePinLabel(p.id);if(p.visible!==false)pinLabels[p.id]=makePinLabel(p);ch=true;}
+  return ch;}
 const pinPlain=p=>({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub||'',color:p.color||null,note:p.note||'',label:p.label||null});
 function removeSavedPin(id){const i=savedPins.findIndex(p=>p.id===id);if(i<0)return;if(savedPins[i].marker)savedPins[i].marker.setMap(null);removePinLabel(id);savedPins.splice(i,1);persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();}
 function toggleSavedPinVisible(id){const p=savedPins.find(x=>x.id===id);if(!p)return;p.visible=!p.visible;if(p.marker)p.marker.setMap(p.visible?map:null);if(pinLabels[id])pinLabels[id].setMap(p.visible?map:null);persistPins();renderLayerPanel();}
@@ -7349,7 +7356,7 @@ function saveCurrentPinsAsGroup(){
   if(activeTab==='custom')buildCustomPanel();
   showStatus(`「${name}」に ${savedPins.length}件のピンを保存しました`,false);hideStatusLater();
 }
-function drawPinGroup(idx){const g=getPinGroups()[idx];if(!g)return;if(festDeny('pins','この配布版ではピンを保存できません'))return;let n=0;g.pins.forEach(p=>{if(addPinFull(Object.assign({},p,{visible:true})))n++;});
+function drawPinGroup(idx){const g=getPinGroups()[idx];if(!g)return;if(festDeny('pins','この配布版ではピンを保存できません'))return;let n=0;let up=0;g.pins.forEach(p=>{if(addPinFull(Object.assign({},p,{visible:true})))n++;else if(fillPinFrom(p))up++;});if(up&&!n)persistPins();
   if(n){persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();}
   if(g.pins.length){const b=new google.maps.LatLngBounds();g.pins.forEach(p=>b.extend({lat:p.lat,lng:p.lng}));if(!b.isEmpty())map.fitBounds(b,80);}
   showStatus(`「${g.name}」のピンを描画しました`,false);hideStatusLater();}
@@ -7418,14 +7425,16 @@ async function shareImportRun(){
     if(!confirm('共有データを取り込みます（既存に追加）。\nピン '+np+'件 / ピン集合 '+ng+'件 / 保存レイヤー '+nl+'件'+(data.current?' / 共有元の地図':'')+'\nよろしいですか？'))return;
     const added=await mergeSharedData(data);
     if(added.currentId&&confirm('共有元の地図（テキスト・ピンの強調表示・ルートなど一式）を、いまの地図に表示しますか？\n（あとから 設定→「保存したレイヤー」でも読み込めます）'))await loadLayerSet(added.currentId);
-    shareMsg('取り込みました：ピン+'+added.pins+' / ピン集合+'+added.groups+' / レイヤー+'+added.layers);
+    shareMsg('取り込みました：ピン+'+added.pins+(added.updated?'（既存'+added.updated+'件にラベル等を反映）':'')+' / ピン集合+'+added.groups+' / レイヤー+'+added.layers);
+    if(added.old)alert('送った側の端末のアプリが古い版のため、地名ラベルやテキストが含まれていません。\n送る側でページを再読み込みしてから、もう一度コードを発行してください。');
     showStatus('共有データを取り込みました（ピン+'+added.pins+'・ピン集合+'+added.groups+'・レイヤー+'+added.layers+'）',false);hideStatusLater();
   }catch(e){shareMsg('読み込み失敗：'+e.message,false);}
 }
 async function mergeSharedData(data){
   let ap=0,ag=0,al=0;
   // ピン：同座標は重複としてスキップ（色/メモも保持）
-  (data.pins||[]).forEach(o=>{if(addPinFull(o))ap++;});   // 色・メモ・地名ラベル（強調表示）・表示状態も
+  let up=0;(data.pins||[]).forEach(o=>{if(addPinFull(o))ap++;else if(o&&o.lat!=null&&fillPinFrom(o))up++;});   // 色・メモ・地名ラベル（強調表示）・表示状態も
+  if(up)persistPins();
   if(ap)persistPins();
   // ピン集合：同名はスキップ
   const groups=getPinGroups(),gn=new Set(groups.map(g=>g.name));
@@ -7445,7 +7454,7 @@ async function mergeSharedData(data){
   }
   renderLayerPanel();if(typeof renderSettlePanel==='function')renderSettlePanel();if(activeTab==='custom')buildCustomPanel();
   if(typeof renderLayerSets==='function'){try{renderLayerSets();}catch(e){}}
-  return {pins:ap,groups:ag,layers:al,currentId};
+  return {pins:ap,groups:ag,layers:al,currentId,updated:up,old:!(data.v>=2)};
 }
 function openKeptPopup(m){const i=m._info,e=encodeURIComponent(i.name||'');
   const sp=i.id!=null?savedPins.find(p=>p.id===i.id):null;
