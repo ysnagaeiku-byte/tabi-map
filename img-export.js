@@ -373,7 +373,8 @@ function scaleNorth(ctx,W,H,mpp,u,o){
   const maxM=52*u*mpp,p=Math.pow(10,Math.floor(Math.log10(maxM)));let m=p;for(const k of [5,2,1])if(k*p<=maxM){m=k*p;break;}
   const len=m/mpp,lab=m>=1000?(m/1000).toLocaleString('ja-JP')+' km':m+' m';
   const fs=7.5*u,pad=3*u,nw=8*u,gap=5*u;
-  ctx.save();ctx.font=`700 ${fs}px ${FONT}`;const tw=ctx.measureText(lab).width,bw=Math.max(len,tw);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);   // html2canvas は拡大の設定を残したまま返すので、元に戻してから描く
+  ctx.font=`700 ${fs}px ${FONT}`;const tw=ctx.measureText(lab).width,bw=Math.max(len,tw);
   const pw=pad+bw+gap+nw+pad,ph=pad+fs+1.5*u+2.6*u+pad,x0=W-(o.right!=null?o.right:6*u)-pw,y0=H-(o.bottom!=null?o.bottom:6*u)-ph,r=2.5*u;
   ctx.beginPath();ctx.moveTo(x0+r,y0);ctx.arcTo(x0+pw,y0,x0+pw,y0+ph,r);ctx.arcTo(x0+pw,y0+ph,x0,y0+ph,r);ctx.arcTo(x0,y0+ph,x0,y0,r);ctx.arcTo(x0,y0,x0+pw,y0,r);ctx.closePath();
   ctx.fillStyle='rgba(255,255,255,.82)';ctx.fill();
