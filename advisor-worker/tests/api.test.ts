@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { handle, jstDay, MODEL, type CallModel, type Env } from "../src/app";
-import { SYSTEM_PROMPT } from "../src/prompt";
+import { OFF_TOPIC_TEXT, SYSTEM_PROMPT } from "../src/prompt";
+import { TOPIC_SYSTEM } from "../src/topic";
 import { TOOLS } from "../src/tools";
 import { KEY_A, KEY_B, ORIGIN_BAD, ORIGIN_PROD } from "./fixtures";
 
@@ -23,13 +24,22 @@ function fakeMessage(over: Partial<Anthropic.Message> = {}): Anthropic.Message {
   } as Anthropic.Message;
 }
 
-function recorder(msg: Anthropic.Message = fakeMessage()) {
+// calls：本番の問い合わせ／topicCalls：目的外の判定（verdict を返す）
+function recorder(msg: Anthropic.Message = fakeMessage(), verdict = "OK") {
   const calls: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  const topicCalls: Anthropic.MessageCreateParamsNonStreaming[] = [];
   const fn: CallModel = async (p) => {
+    if (p.system === TOPIC_SYSTEM) {
+      topicCalls.push(p);
+      return fakeMessage({
+        content: [{ type: "text", text: verdict, citations: null }],
+        usage: { input_tokens: 100, output_tokens: 2, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } as Anthropic.Usage,
+      });
+    }
     calls.push(p);
     return msg;
   };
-  return { calls, fn };
+  return { calls, topicCalls, fn };
 }
 
 const USER = { role: "user", content: "<context>\ncurrent_datetime: 2026-12-13T09:10+09:00\n</context>\n温泉に行きたい" };
@@ -51,7 +61,7 @@ beforeEach(async () => {
 describe("認証", () => {
   it("key モードでキーなしは 401", async () => {
     const r = recorder();
-    const res = await handle(post({ messages: [USER] }, { origin: ORIGIN_PROD }), E(), NOW, r.fn);
+    const res = await handle(post({ messages: [USER] }, { origin: ORIGIN_PROD }), E({ ACCESS_MODE: "key" }), NOW, r.fn);
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: "key_required" });
     expect(r.calls.length).toBe(0);
@@ -110,9 +120,9 @@ describe("中継", () => {
     expect(row?.day).toBe("2026-12-13");
     expect(row?.subject).toBe("key:家族");
     expect(row?.requests).toBe(1);
-    expect(row?.input_tokens).toBe(1000);
-    expect(row?.output_tokens).toBe(200);
-    expect(row?.cost_micro_usd).toBe(200); // 1000×0.1 + 200×0.5
+    expect(row?.input_tokens).toBe(1100); // 本番1000＋判定100
+    expect(row?.output_tokens).toBe(202);
+    expect(row?.cost_micro_usd).toBe(211); // 1000×0.1 + 200×0.5 ＋ 判定（100×0.1 + 2×0.5）
     expect(jstDay(Date.UTC(2026, 11, 12, 15, 0))).toBe("2026-12-13");
   });
 
@@ -132,6 +142,49 @@ describe("中継", () => {
     const res = await handle(post({ messages }, { key: KEY_A }), E(), NOW, r.fn);
     expect(res.status).toBe(200);
     expect(r.calls[0].messages).toEqual(messages);
+    expect(r.topicCalls.length).toBe(0); // ツール結果の往復は判定しない
+  });
+});
+
+describe("目的外利用の防止", () => {
+  it("旅行と関係ない相談は、本番のモデルを呼ばずに決まった返答を返す", async () => {
+    const r = recorder(fakeMessage(), "NG");
+    const msg = { role: "user", content: "<context>\ncurrent_datetime: 2026-12-13T09:10+09:00\n</context>\nPythonでソートのコードを書いて" };
+    const res = await handle(post({ messages: [msg] }, { key: KEY_A }), E(), NOW, r.fn);
+    expect(res.status).toBe(200);
+    const j = (await res.json()) as { content: { type: string; text: string }[]; stop_reason: string; off_topic: boolean };
+    expect(j.off_topic).toBe(true);
+    expect(j.stop_reason).toBe("end_turn");
+    expect(j.content).toEqual([{ type: "text", text: OFF_TOPIC_TEXT }]);
+    expect(r.calls.length).toBe(0);
+    expect(r.topicCalls.length).toBe(1);
+    // 判定には <context> を外した本文だけを渡す
+    const sent = JSON.stringify(r.topicCalls[0].messages);
+    expect(sent).toContain("Pythonでソートのコードを書いて");
+    expect(sent).not.toContain("current_datetime");
+    const row = await env.DB.prepare("SELECT requests FROM usage").first<{ requests: number }>();
+    expect(row?.requests).toBe(1); // 回数には数える
+  });
+
+  it("続きの短い返事は、直前の回答と一緒に判定する", async () => {
+    const r = recorder();
+    const messages = [USER, { role: "assistant", content: [{ type: "text", text: "①箱根湯寮をご提案します" }] }, { role: "user", content: "①を外して" }];
+    const res = await handle(post({ messages }, { key: KEY_A }), E(), NOW, r.fn);
+    expect(res.status).toBe(200);
+    expect(r.calls.length).toBe(1);
+    expect(JSON.stringify(r.topicCalls[0].messages)).toContain("箱根湯寮");
+  });
+
+  it("判定に失敗しても、本番の問い合わせは行う", async () => {
+    const calls: unknown[] = [];
+    const fn: CallModel = async (p) => {
+      if (p.system === TOPIC_SYSTEM) throw new Anthropic.APIConnectionError({ message: "x" });
+      calls.push(p);
+      return fakeMessage();
+    };
+    const res = await handle(post({ messages: [USER] }, { key: KEY_A }), E(), NOW, fn);
+    expect(res.status).toBe(200);
+    expect(calls.length).toBe(1);
   });
 });
 
@@ -196,8 +249,8 @@ describe("上限", () => {
   });
 
   it("/api/v1/me は今日の回数と上限を返す", async () => {
-    await handle(post({ messages: [USER] }, { key: KEY_A }), E(), NOW, recorder().fn);
-    const res = await handle(new Request(BASE + "/api/v1/me", { headers: { Authorization: "Bearer " + KEY_A } }), E(), NOW);
+    await handle(post({ messages: [USER] }, { key: KEY_A }), E({ ACCESS_MODE: "key" }), NOW, recorder().fn);
+    const res = await handle(new Request(BASE + "/api/v1/me", { headers: { Authorization: "Bearer " + KEY_A } }), E({ ACCESS_MODE: "key" }), NOW);
     expect(await res.json()).toEqual({ mode: "key", auth: "key", label: "自分", used: 1, limit: 300, budgetLeft: true });
   });
 });

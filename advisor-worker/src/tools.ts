@@ -94,7 +94,7 @@ export const TOOLS: Anthropic.Tool[] = [
       "アプリの行程を編集し、ルートを計算し直して、新しい行程と行程表を返す。operations は上から順に適用し、index はその時点の行程の番号（0が出発地）。" +
       "途中の操作が1つでも失敗したら、行程は変えずにエラーを返す。ユーザーは画面の「元に戻す」で編集前に戻せる。\n" +
       "op の種類：\n" +
-      "- add：place_id の場所を追加。position（挿入する番号）を省略すると末尾。role は via（経由地）か dest（目的地）。stay_minutes で滞在時間\n" +
+      "- add：place_id の場所を追加。position（挿入する番号）を省略すると末尾。role は via（経由地）・dest（目的地）・lodge（宿泊地：ここで1泊し、翌朝9時に出発。stay_minutes は付けない）。stay_minutes で滞在時間\n" +
       "- remove：index の地点を外す\n" +
       "- move：index の地点を position へ移す\n" +
       "- set_stay：index の地点の滞在時間を stay_minutes にする（0〜600）\n" +
@@ -116,7 +116,7 @@ export const TOOLS: Anthropic.Tool[] = [
               place_id: { type: "string" },
               index: { type: "integer", minimum: 0 },
               position: { type: "integer", minimum: 0 },
-              role: { type: "string", enum: ["via", "dest"] },
+              role: { type: "string", enum: ["via", "dest", "lodge"] },
               stay_minutes: { type: "integer", minimum: 0, maximum: 600 },
               datetime: { type: "string", description: "YYYY-MM-DDTHH:MM（日本時間）" },
               time_mode: { type: "string", enum: ["depart", "arrive"] },

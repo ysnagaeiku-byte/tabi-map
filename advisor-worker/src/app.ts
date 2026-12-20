@@ -2,6 +2,8 @@
 //
 //   POST    /api/v1/advise   会話（messages）を受け取り、Claude（Haiku）に1回問い合わせて応答をそのまま返す。
 //                            ツールの実行と会話の続き（tool_result）は端末側が行う。
+//                            新しい相談文は、先に旅行・おでかけと関係あるかを小さく判定し（topic.ts）、
+//                            明らかに関係なければ本番のモデルを呼ばずに決まった返答（off_topic: true）を返す。
 //   GET     /api/v1/me       このキー（または端末）の今日の利用回数と上限
 //   OPTIONS /api/v1/*        許可した Origin のプリフライトだけ 204
 //   GET     /health          稼働の真偽だけ
@@ -12,7 +14,8 @@
 // 秘密値（ANTHROPIC_API_KEY・ACCESS_KEYS_JSON・IP_HASH_SALT）は Worker Secret にだけ置く。キー・会話の中身・IPはログに出さない。
 
 import Anthropic from "@anthropic-ai/sdk";
-import { SYSTEM_PROMPT } from "./prompt";
+import { OFF_TOPIC_TEXT, SYSTEM_PROMPT } from "./prompt";
+import { checkTopic } from "./topic";
 import { TOOLS } from "./tools";
 import { validateMessages, ValidationError } from "./validate";
 
@@ -295,6 +298,28 @@ export async function handle(req: Request, env: Env, now: number, callModel: Cal
   if (Math.random() < 0.02) {
     // 40日より前の集計は消す（日付が主キーの先頭なので範囲削除で済む）
     await env.DB.prepare("DELETE FROM usage WHERE day < ?1").bind(jstDay(now - 40 * 86400_000)).run();
+  }
+
+  // 目的外利用の防止：旅行・おでかけと明らかに関係ない相談には答えない（判定に失敗したら通す）
+  try {
+    const t = await checkTopic(messages, MODEL, (p) => callModel(p, env));
+    if (t.usage) await addTokens(env, day, sub.id, t.usage);
+    if (!t.allowed) {
+      logResult("advise", "off_topic", { auth: sub.kind });
+      return json(
+        200,
+        {
+          content: [{ type: "text", text: OFF_TOPIC_TEXT }],
+          stop_reason: "end_turn",
+          stop_details: null,
+          off_topic: true,
+          remaining: Math.max(0, sub.limit - u.requests - 1),
+        },
+        ch,
+      );
+    }
+  } catch {
+    logResult("advise", "topic_check_failed");
   }
 
   const effort = EFFORTS.has(env.EFFORT ?? "") ? (env.EFFORT as "low" | "medium" | "high") : "low";

@@ -1,6 +1,6 @@
 /* たびマップ 旅行アドバイザー（AI相談）
    検索バーの「AI」から開く。Claude（Haiku）への問い合わせは中継の Worker（advisor-worker/）を通し、APIキーは端末に置かない。
-   ツール（施設検索・所要時間・ピン・行程の編集）はこの端末で実行する。会話・ピンは localStorage（tabi_ai_conv）に残す。
+   ツール（施設検索・所要時間・ピン・行程の編集）はこの端末で実行する。会話・ピンはページを開いている間だけ持ち、再読み込みすると初期画面（旅のコンセプト選び）に戻る。
    ドライブ版（Google版）だけで動く。本祭支援ツール（?m=senshu）・鉄道マップ（?m=rail）では何もしない。 */
 (function(){
 'use strict';
@@ -28,8 +28,9 @@ const apiBase=()=>{let a='';try{a=localStorage.getItem(LS_API)||'';}catch(e){}re
 let S={msgs:[],reg:{},pins:[],view:[],concept:null};   // concept：最初に選ぶ旅のコンセプト（日帰り/宿泊・重視したいもの）
 let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];let pendingCards=null;
 const PHOTO_KEEP_MS=30*86400000;   // 写真（Googleの施設写真のURL）は30日を過ぎたら出さない
-function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}localStorage.setItem(LS_CONV,JSON.stringify(S));}catch(e){}}
-function load(){try{const o=JSON.parse(localStorage.getItem(LS_CONV)||'null');if(o&&Array.isArray(o.msgs)){S={msgs:o.msgs,reg:o.reg||{},pins:o.pins||[],view:o.view||[],concept:o.concept||null};}}catch(e){}}
+// 会話は端末に保存しない（再読み込み・更新で初期画面に戻す）。長くなりすぎたときだけ、ここから新しい相談として続ける
+function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}}catch(e){}}
+function dropOld(){try{localStorage.removeItem(LS_CONV);}catch(e){}}   // 以前の版が残した会話の記録を消す
 
 /* ---------- 見た目 ---------- */
 const css=document.createElement('style');css.textContent=`
@@ -196,7 +197,7 @@ function render(){
   if(!getKey()&&!OPEN_TO_ALL){log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
   if(!busy&&(cDraft||(!S.concept&&!S.view.length))){if(!cDraft)cDraft=cNew();log.innerHTML=cFormHtml();cBind(log);log.scrollTop=0;const sb=$('aiSend');if(sb)sb.disabled=!S.concept;return;}
   const cs=S.concept?`<div class="ai-cs"><div><b>旅のコンセプト</b>：${esc(cSummary(S.concept))}</div><button type="button" id="aiCpEdit"${busy?' disabled':''}>変更</button></div>`:'';
-  if(!S.view.length&&!busy){log.innerHTML=cs+'<div class="ai-a">行き先のご提案、行程づくりをお手伝いします！行程の編集も可能です。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
+  if(!S.view.length&&!busy){log.innerHTML=cs+'<div class="ai-a">行き先のご提案から行程づくりまで、お手伝いいたします。「箱根で日帰り旅行を組んで」のようにお送りいただければ、ルートまでお作りします。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
     log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));const e=$('aiCpEdit');if(e)e.onclick=()=>{cDraft=cNew();render();};const sb=$('aiSend');if(sb)sb.disabled=false;return;}
   log.innerHTML=cs+S.view.map(v=>{
     if(v.k==='u')return `<div class="ai-u">${esc(v.t)}</div>`;
@@ -274,6 +275,8 @@ async function ask(text){
     for(let i=0;i<MAX_LOOP;i++){
       const r=await callApi();
       const content=Array.isArray(r.content)?r.content:[];
+      if(r.off_topic){   // 旅行と関係ない相談：決まった返答だけを出し、会話には残さない
+        S.msgs.length=mark;const t=content.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();if(t)add({k:'a',t});break;}
       S.msgs.push({role:'assistant',content});
       const txt=content.filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
       if(txt)add({k:'a',t:txt});
@@ -445,13 +448,13 @@ async function editItinerary(inp){
     const inRange=(k,len)=>Number.isInteger(k)&&k>=0&&k<len;
     switch(o.op){
       case 'add':{const p=resolvePlace(o.place_id);if(!p)return fail(i,'place_id が分かりません（search_places で取得したもの、existing_pins のもの、または "origin" を使ってください）');
-        const np={lat:+(+p.lat).toFixed(6),lng:+(+p.lng).toFixed(6),label:p.name,stay:Math.max(0,Math.min(600,parseInt(o.stay_minutes,10)||0))};if(o.role==='via'||o.role==='dest')np.role=o.role;
+        const np={lat:+(+p.lat).toFixed(6),lng:+(+p.lng).toFixed(6),label:p.name,stay:Math.max(0,Math.min(600,parseInt(o.stay_minutes,10)||0))};if(o.role==='via'||o.role==='dest'||o.role==='lodge')np.role=o.role;if(np.role==='lodge')np.stay=0;   // 宿泊地は翌朝9時発（本体の既定）
         const at=Number.isInteger(pos)?Math.max(0,Math.min(work.length,pos)):work.length;work.splice(at,0,np);
-        items.push(`${np.label}を${at===0?'出発地':'行程の'+at+'番目'}に追加`+(np.stay?`（滞在${np.stay}分）`:''));break;}
+        items.push(`${np.label}を${at===0?'出発地':np.role==='lodge'?'宿泊地として行程の'+at+'番目':'行程の'+at+'番目'}に追加`+(np.stay?`（滞在${np.stay}分）`:''));break;}
       case 'remove':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');const [x]=work.splice(idx,1);items.push(nm(x)+'を外す');break;}
       case 'move':{if(!inRange(idx,work.length)||!Number.isInteger(pos)||pos<0||pos>=work.length)return fail(i,'index か position が範囲外です');const [x]=work.splice(idx,1);work.splice(pos,0,x);items.push(`${nm(x)}を${pos}番目へ移動`);break;}
       case 'set_stay':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');const m=parseInt(o.stay_minutes,10);if(!(m>=0&&m<=600))return fail(i,'stay_minutes は0〜600');work[idx].stay=m;work[idx].depOv=null;items.push(`${nm(work[idx])}の滞在を${m}分に`);break;}
-      case 'set_role':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');if(o.role!=='via'&&o.role!=='dest')return fail(i,'role は via か dest');work[idx].role=o.role;items.push(`${nm(work[idx])}を${o.role==='via'?'経由地':'目的地'}に`);break;}
+      case 'set_role':{if(!inRange(idx,work.length))return fail(i,'index が行程の範囲外です');if(o.role!=='via'&&o.role!=='dest'&&o.role!=='lodge')return fail(i,'role は via・dest・lodge のどれか');work[idx].role=o.role;if(o.role==='lodge'){work[idx].stay=0;work[idx].depOv=null;}items.push(`${nm(work[idx])}を${o.role==='via'?'経由地':o.role==='lodge'?'宿泊地':'目的地'}に`);break;}
       case 'set_time':{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(o.datetime||''));if(!m)return fail(i,'datetime は YYYY-MM-DDTHH:MM');
         if(o.time_mode&&o.time_mode!=='depart'&&o.time_mode!=='arrive')return fail(i,'time_mode は depart か arrive');
         dep=o.datetime;if(o.time_mode)mode=o.time_mode;timeSet=true;items.push(`${mode==='arrive'?'到着':'出発'}を${+m[2]}/${+m[3]} ${m[4]}:${m[5]}に`);break;}
@@ -475,7 +478,7 @@ function undo(u){const s=undos[u];if(!s||busy)return;delete undos[u];restore(s);
 
 /* ---------- 起動 ---------- */
 function boot(){
-  load();buildUi();
+  dropOld();buildUi();
   // 地図ができたらピンを描き直す
   (function wait(n){if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.Marker){drawPins();return;}if(n<200)setTimeout(()=>wait(n+1),150);})(0);
 }
