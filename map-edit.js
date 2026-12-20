@@ -83,10 +83,13 @@ function db(){if(!dbP)dbP=new Promise((ok,ng)=>{const r=indexedDB.open('tabi_edi
 function tx(mode,fn){return db().then(d=>new Promise((ok,ng)=>{const t=d.transaction('img',mode),rq=fn(t.objectStore('img'));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=t.onabort=()=>ng(t.error||new Error('idb'));}));}
 const imgPut=(id,blob)=>tx('readwrite',s=>s.put({id,blob}));
 const imgGet=id=>tx('readonly',s=>s.get(id));
+const dataCache=new Map();   // 写真の data URL（コピーのとき、その場でクリップボードに入れるため先に作っておく）
+const cacheData=(id,b)=>{if(dataCache.has(id))return;const r=new FileReader();r.onload=()=>dataCache.set(id,r.result);r.readAsDataURL(b);};
 const usedImgs=()=>new Set(items.filter(i=>i.t==='photo').map(i=>i.img));
 async function imgUrls(){   // 表示に要る写真を読み出してURLにする
   for(const id of usedImgs()){if(urls.has(id))continue;
-    try{const r=await imgGet(id);if(r&&r.blob){urls.set(id,URL.createObjectURL(r.blob));items.filter(i=>i.img===id).forEach(paint);}}catch(e){}}}
+    try{const r=await imgGet(id);if(r&&r.blob){urls.set(id,URL.createObjectURL(r.blob));items.filter(i=>i.img===id).forEach(paint);cacheData(id,r.blob);}}catch(e){}}
+  for(const id of usedImgs())if(!dataCache.has(id))imgGet(id).then(r=>{if(r&&r.blob)cacheData(id,r.blob);}).catch(()=>{});}
 async function imgSweep(){   // 起動時に、どこからも使われていない写真を片付ける
   try{const keys=await tx('readonly',s=>s.getAllKeys()),u=usedImgs(),dead=(keys||[]).filter(k=>!u.has(k));if(dead.length)await tx('readwrite',s=>{dead.forEach(k=>s.delete(k));});}catch(e){}}
 
@@ -290,7 +293,7 @@ async function shrink(file){
 async function addPhotos(files,at){
   if(!files.length)return;const over=files.length>PHOTO_MAX;files=files.slice(0,PHOTO_MAX);showStatus('写真を読み込んでいます…',true);let ok=0,bad=0,full=false;
   for(const f of files){try{const p=await shrink(f),id=uid();try{await imgPut(id,p.blob);}catch(e){full=true;throw e;}
-      urls.set(id,URL.createObjectURL(p.blob));const k=Math.min(220/p.w,220/p.h),it=add({t:'photo',img:id,w:p.w*k,h:p.h*k,fr:phFr});if(!it)throw new Error('map');if(at){setPx(it,at.x+ok*20,at.y+ok*20);place(it);frame();}ok++;}catch(e){bad++;}}
+      urls.set(id,URL.createObjectURL(p.blob));cacheData(id,p.blob);const k=Math.min(220/p.w,220/p.h),it=add({t:'photo',img:id,w:p.w*k,h:p.h*k,fr:phFr});if(!it)throw new Error('map');if(at){setPx(it,at.x+ok*20,at.y+ok*20);place(it);frame();}ok++;}catch(e){bad++;}}
   if(ok)commit();
   say(full?'端末の空き容量が足りず、写真を保存できませんでした':bad?bad+'枚は読み込めませんでした（対応していない形式の可能性があります）':over?'一度に追加できるのは'+PHOTO_MAX+'枚までです（'+ok+'枚を追加しました）':'写真を'+ok+'枚追加しました');
 }
@@ -400,25 +403,27 @@ function copyItem(it){if(!it)return;readText();clip=JSON.stringify(it);clipCid=u
 const blobData=b=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ng(r.error);r.readAsDataURL(b);});
 async function toPng(b){if(b.type==='image/png')return b;const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);
   return await new Promise((ok,ng)=>c.toBlob(x=>x?ok(x):ng(new Error('png')),'image/png'));}finally{URL.revokeObjectURL(u);}}
-async function richHtml(arr,cid){
+function richHtml(arr,cid){
   const P=proj(),pos=x=>{try{return P.fromLatLngToDivPixel(new google.maps.LatLng(x.lat,x.lng));}catch(e){return {x:0,y:0};}};
   const list=arr.slice().sort((a,b)=>{const p=pos(a),q=pos(b);return Math.abs(p.y-q.y)>8?p.y-q.y:p.x-q.x;});   // 上から順に（同じ高さなら左から）
   let h='';const seen=new Set();
   for(const x of list){
     if(FREE(x.t)&&x.text.trim()){const bg=x.fill&&x.fill!=='none'?`background:${x.fill};padding:2px 6px;`:'';
       h+=`<p style="margin:0 0 6px;color:${x.col};font-weight:${x.b?700:400};font-size:${Math.round(x.fs)}px;${bg}font-family:${(FONTS[x.ff]||FONTS.sans).css.replace(/"/g,"'")}">${esc(x.text).replace(/\n/g,'<br>')}</p>`;}
-    else if(x.t==='photo'&&x.img&&!seen.has(x.img)){seen.add(x.img);try{const r=await imgGet(x.img);if(r&&r.blob)h+=`<p style="margin:0 0 6px"><img data-tmid="${esc(x.img)}" src="${await blobData(r.blob)}" width="${Math.round(x.w)}" alt=""></p>`;}catch(e){}}
+    else if(x.t==='photo'&&x.img&&!seen.has(x.img)&&dataCache.has(x.img)){seen.add(x.img);h+=`<p style="margin:0 0 6px"><img data-tmid="${esc(x.img)}" src="${dataCache.get(x.img)}" width="${Math.round(x.w)}" alt=""></p>`;}
   }
   return `<div data-tabimap="${esc(JSON.stringify({v:1,cid,items:arr}))}">${h}</div>`;}
 async function writeClip(arr,text,cid){
-  const C=navigator.clipboard;if(!C)return;
-  if(window.ClipboardItem&&C.write){
-    const ph=arr.find(x=>x.t==='photo'&&x.img),html=richHtml(arr,cid);
-    const mk=img=>{const o={'text/plain':new Blob([text],{type:'text/plain'}),'text/html':html.then(h=>new Blob([h],{type:'text/html'}))};
-      if(img)o['image/png']=imgGet(ph.img).then(r=>toPng(r.blob));return new ClipboardItem(o);};
-    if(ph){try{await C.write([mk(true)]);return;}catch(e){}}   // 写真を含むときは、画像としても入れる（入れられない端末は HTML だけ）
-    try{await C.write([mk(false)]);return;}catch(e){}}
-  try{await C.writeText(text);}catch(e){}}
+  const html=richHtml(arr,cid),ph=arr.find(x=>x.t==='photo'&&x.img),C=navigator.clipboard;let ok=false;
+  // まず、その場でコピーの操作として入れる（どのブラウザでも使える。文字と HTML）
+  const h=e=>{try{e.clipboardData.setData('text/plain',text);e.clipboardData.setData('text/html',html);e.preventDefault();ok=true;}catch(_){}};
+  document.addEventListener('copy',h,true);try{document.execCommand('copy');}catch(e){}document.removeEventListener('copy',h,true);
+  // 写真を含むときは、使える端末では画像としても入れる（画像だけを受け付けるアプリ向け）
+  if(C&&C.write&&window.ClipboardItem&&(ph||!ok)){
+    const o={'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})};
+    if(ph)o['image/png']=imgGet(ph.img).then(r=>toPng(r.blob));
+    try{await C.write([new ClipboardItem(o)]);return;}catch(e){}}
+  if(!ok&&C&&C.writeText){try{await C.writeText(text);}catch(e){}}}
 // クリップボードの HTML から、たびマップの中身を取り出す（なければ null）
 function readPayload(html){
   if(!html||html.indexOf('data-tabimap')<0)return null;
@@ -430,7 +435,7 @@ async function importPayload(p,text){   // ほかのタブ・前に開いたペ�
   for(const x of list){
     if(x.t==='photo'){let has=false;try{has=!!(await imgGet(x.img));}catch(e){}
       if(!has){const u=p.imgs&&p.imgs[x.img];if(!u||!/^data:image\//.test(u))continue;
-        try{const b=await (await fetch(u)).blob(),nid=uid();await imgPut(nid,b);urls.set(nid,URL.createObjectURL(b));list.forEach(y=>{if(y.img===x.img&&y!==x)y.img=nid;});x.img=nid;}catch(e){continue;}}}
+        try{const b=await (await fetch(u)).blob(),nid=uid();await imgPut(nid,b);urls.set(nid,URL.createObjectURL(b));dataCache.set(nid,u);list.forEach(y=>{if(y.img===x.img&&y!==x)y.img=nid;});x.img=nid;}catch(e){continue;}}}
     keep.push(x);}
   if(!keep.length){say('貼り付けられるものがありませんでした');return;}
   clip=JSON.stringify(keep.length===1?keep[0]:keep);clipCid=p.cid||uid();clipText=text||clipName(keep);pasteClip(true);imgUrls();}
