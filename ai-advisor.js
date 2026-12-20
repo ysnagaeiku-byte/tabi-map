@@ -360,7 +360,7 @@ function searchPlaces(inp){return new Promise(res=>{
       const ph=p.photos&&p.photos[0];if(ph&&ph.getUrl)try{S.reg[p.place_id].photo=ph.getUrl({maxWidth:480});S.reg[p.place_id].attr=photoAttr(ph.html_attributions);}catch(e){}   // 写真は画面のカードにだけ使う（AIには渡さない）
       const o={place_id:p.place_id,name:p.name,address:(p.formatted_address||'').replace(/^日本、?〒?[\d-]*\s*/,''),lat:r4(lat),lng:r4(lng),business_status:p.business_status||'UNKNOWN'};
       if(p.rating)o.rating=p.rating;if(p.user_ratings_total)o.ratings_count=p.user_ratings_total;
-      if(p.types)o.types=p.types.filter(t=>t!=='point_of_interest'&&t!=='establishment').slice(0,3);
+      if(p.types){const PRI=['lodging','campground','rv_park','spa','tourist_attraction','park','museum','restaurant'],k=t=>{const i=PRI.indexOf(t);return i<0?99:i;};o.types=p.types.filter(t=>t!=='point_of_interest'&&t!=='establishment').sort((a,b)=>k(a)-k(b)).slice(0,5);}   // 宿泊施設などの大事な種類が切り捨てられないよう先に並べる
       if(ctxOrigin)o.straight_km_from_origin=Math.round(straightKm(ctxOrigin,{lat,lng})*10)/10;
       return o;})});
   });});}
