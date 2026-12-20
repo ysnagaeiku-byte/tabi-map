@@ -185,7 +185,7 @@ function bindItem(el,id){
   el.addEventListener('pointerdown',e=>{
     if(editing===id||e.button>0||!e.isPrimary)return;
     const it=get(id);if(!it||(!on&&!FREE(it.t)))return;e.preventDefault();e.stopPropagation();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();
-    if(on)select(id);else if(editing)endText();const p=toPx(it);
+    if(on)select(id);else{if(editing)endText();freeSel=id;}const p=toPx(it);
     drag(el,e,(dx,dy)=>{const m=get(id);if(!m)return;setPx(m,p.x+dx,p.y+dy);place(m);frame();},moved=>{
       if(moved){tapId=null;commit();return;}
       const now=Date.now();if(tapId===id&&now-tapT<400){tapId=null;startText(id);}else{tapId=id;tapT=now;}});
@@ -354,6 +354,43 @@ function penOff(){penMenu=false;if(penMode){penMode=null;drawId=null;capSync();}
 function mod(fn){const it=sel&&get(sel);if(!it)return;fn(it);paint(it);place(it);frame();}
 function remove(id){endText();const it=get(id);if(!it)return;items=items.filter(x=>x!==it);if(sel===id)sel=null;rebuild();commit();panel();}
 function dup(){endText();const it=sel&&get(sel);if(!it)return;const n=Object.assign(JSON.parse(JSON.stringify(it)),{id:uid()}),p=toPx(it);setPx(n,p.x+18,p.y+18);items.push(n);sel=n.id;rebuild();commit();}
+/* ---------- コピー・貼り付け（置いたものごと） ----------
+   ⌘/Ctrl+C で選んでいるもの（タブを閉じているときは最後に触った文字・付箋）を覚え、⌘/Ctrl+V でマウスの位置に貼る。
+   パネルの「コピー」「貼り付け」でも同じ（スマホ用。貼る場所は元の隣、元が画面の外なら見えている地図の中ほど）。
+   コピーした文字は端末のクリップボードにも入れる。ほかで文字をコピーしてから貼ったときは、その文字を新しいテキストとして置く */
+let clip=null,clipText='',freeSel=null,lastPt=null,pasteWait=null;
+const copyTarget=()=>on?(sel&&get(sel)):(freeSel&&get(freeSel));
+function copyItem(it){if(!it)return;readText();clip=JSON.stringify(it);clipText=(FREE(it.t)&&it.text.trim())||nameOf(it);
+  try{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(clipText).catch(()=>{});}catch(e){}
+  say('コピーしました（'+nameOf(it)+'）');panel();}
+function pastePx(src,mouse){
+  const P=proj(),m=map.getDiv().getBoundingClientRect();
+  if(mouse&&lastPt&&Date.now()-lastPt.t<120000&&lastPt.x>=m.left&&lastPt.x<=m.right&&lastPt.y>=m.top&&lastPt.y<=m.bottom)
+    return P.fromLatLngToDivPixel(P.fromContainerPixelToLatLng(new google.maps.Point(lastPt.x-m.left,lastPt.y-m.top)));
+  if(src&&isFinite(src.lat)){const ll=new google.maps.LatLng(src.lat,src.lng),c=P.fromLatLngToContainerPixel(ll);
+    if(c.x>20&&c.y>20&&c.x<m.width-20&&c.y<m.height-20){const d=P.fromLatLngToDivPixel(ll);return {x:d.x+22,y:d.y+22};}}
+  return centerPx();}
+function pasteClip(mouse){
+  if(!clip||!proj())return;endText();const n=Object.assign(JSON.parse(clip),{id:uid(),vis:true}),p=pastePx(n,mouse);
+  setPx(n,p.x,p.y);items.push(n);if(on){sel=n.id;pal=null;}ensureOv();rebuild();commit();if(on){frame();panel();}
+  clip=JSON.stringify(n);   // 続けて貼ると、さらに隣へずらして置く
+  say('貼り付けました（'+nameOf(n)+'）');}
+function pasteText(t){const it=add({t:'text',w:Math.min(260,Math.max(60,t.length*15)),h:22,fs:15,b:true,al:'center',col:mapIsDark()?'#ffffff':'#1c1c1e',text:t.slice(0,500)});if(!it)return;
+  const p=pastePx(null,true);setPx(it,p.x,p.y);place(it);frame();commit();panel();say('文字を貼り付けました');}
+function onCopyKey(e){   // keydown（キャプチャ）から：処理したら true
+  const tg=e.target;if(editing||e.isComposing||e.altKey||!(e.metaKey||e.ctrlKey))return false;
+  if(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]'))return false;
+  const k=e.key.toLowerCase();
+  if(k==='c'){const it=copyTarget(),g=getSelection();if(!it||(g&&!g.isCollapsed&&String(g).trim()))return false;copyItem(it);e.preventDefault();e.stopPropagation();return true;}
+  if(k==='v'&&(clip||on)){clearTimeout(pasteWait);pasteWait=setTimeout(()=>{pasteWait=null;if(clip)pasteClip(true);},150);return true;}   // 中身は paste で受け取る（来なければ覚えたものを貼る）
+  return false;}
+function onPaste(e){
+  const tg=e.target;if(editing||(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]'))){clearTimeout(pasteWait);pasteWait=null;return;}
+  if(!pasteWait&&!on)return;clearTimeout(pasteWait);pasteWait=null;
+  const t=((e.clipboardData&&e.clipboardData.getData('text/plain'))||'').trim();
+  if(clip&&(!t||t===clipText)){e.preventDefault();pasteClip(true);return;}
+  if(t&&on){e.preventDefault();pasteText(t);return;}
+  if(clip&&!t){e.preventDefault();pasteClip(true);}}
 function order(front){const it=sel&&get(sel);if(!it)return;items=items.filter(x=>x!==it);front?items.push(it):items.unshift(it);rebuild();commit();}
 function resizeMode(){mod(it=>{const s=scaleOf(it),z=Math.round((map.getZoom()||12)*100)/100;['w','h','fs','sw'].forEach(k=>it[k]*=s);it.z=z;it.sm=it.sm==='map'?'auto':'map';});commit();}   // 今の見た目の大きさのまま切り替える
 
@@ -386,12 +423,15 @@ function panel(){
     if(it.t==='photo')r+='<span class="me-segp"><b>枠</b>'+[['','なし'],['w','白'],['k','黒']].map(([k,l])=>`<button type="button" class="${it.fr===k?'on':''}" data-fr="${k}">${l}</button>`).join('')+'</span>';
     if(editing!==it.id)r+=`<label class="me-op">透明度<input type="range" min="0" max="90" step="5" value="${Math.round((1-it.op)*100)}" id="meOp" aria-label="透明度"></label>`;
     r+=`<button type="button" class="me-tb${it.sm==='map'?' on':''}" data-a="sm" title="オン：地図を拡大・縮小すると同じ割合で伸び縮みする／オフ：読みやすい大きさを保つ">地図に合わせて拡大</button>`;
+    r+=`<button type="button" class="me-tb" data-a="copy" title="コピー（⌘/Ctrl+C）">コピー</button>`;
     r+=`<button type="button" class="me-ib" data-a="front" aria-label="いちばん前へ" title="いちばん前へ">${IC.front}</button><button type="button" class="me-ib" data-a="back" aria-label="いちばん後ろへ" title="いちばん後ろへ">${IC.back}</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="複製" title="複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="削除" title="削除">${IC.del}</button></span>`;
     h+='<div class="me-row me-props">'+r+'</div>';
     if(pal==='ff')h+='<div class="me-row me-fonts">'+Object.keys(FONTS).map(k=>{useFont(k);return `<button type="button" class="me-tb${(it.ff||'sans')===k?' on':''}" data-ff="${k}" style="font-family:${FONTS[k].css.replace(/"/g,"'")}">${FONTS[k].l}</button>`;}).join('')+'</div>';
     else if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
-  }else if(!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。文字と付箋は、このタブを閉じていても動かせます。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
+  }
+  if(clip&&!shMenu&&!phMenu&&!penMenu){let cn='';try{cn=nameOf(JSON.parse(clip));}catch(e){}h+=`<div class="me-row me-clip"><button type="button" class="me-tb" data-a="paste" title="貼り付け（⌘/Ctrl+V）">${IC.copy}貼り付け</button><span class="me-lab">${esc(cn)}</span></div>`;}
+  if(!it&&!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。文字と付箋は、このタブを閉じていても動かせます。「コピー」で覚え、「貼り付け」で置けます（PCは ⌘/Ctrl+C・V）。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
   h+=`<button type="button" class="me-fold" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
   const op=$('meOp');if(op){op.oninput=()=>mod(i=>{i.op=Math.round((1-op.value/100)*100)/100;});op.onchange=()=>commit();}
@@ -413,10 +453,11 @@ function onPanel(e){
     draw(){endText();shMenu=false;phMenu=false;if(penMenu){penOff();panel();}else{penMenu=true;setPen(penLast);}},undo:()=>step(-1),redo:()=>step(1),
     penclr(){const n=items.filter(i=>i.t==='draw').length;if(!n)return;items=items.filter(i=>i.t!=='draw');if(sel&&!get(sel))sel=null;drawId=null;rebuild();commit();panel();say('手書きを'+n+'個消しました（「元に戻す」で戻せます）');},
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
-    mini(){mini=!mini;panel();},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
+    mini(){mini=!mini;panel();},copy(){copyItem(sel&&get(sel));},paste(){pasteClip(false);},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
   if(A[d.a])A[d.a]();
 }
 function onKey(e){
+  if(onCopyKey(e))return;
   if(!on||editing||e.isComposing)return;if(penMode&&e.key==='Escape'){setPen(null);e.preventDefault();return;}const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
   const c=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();let hit=true;
   if(c&&k==='z')step(e.shiftKey?1:-1);else if(c&&k==='y')step(1);
@@ -520,8 +561,9 @@ window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>item
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){
     const p=$('editPanel');p.addEventListener('click',onPanel);p.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});   // ボタンを押しても文字の入力を続けられるように
-    document.addEventListener('keydown',onKey,true);
-    map.addListener('click',()=>{if(on||editing)endText();if(on){shMenu=false;select(null);}});map.addListener('dragstart',()=>{if(on)endText();});map.addListener('bounds_changed',()=>{drawId=null;});
+    document.addEventListener('keydown',onKey,true);document.addEventListener('paste',onPaste,true);
+    map.getDiv().addEventListener('pointermove',e=>{if(e.pointerType==='mouse')lastPt={x:e.clientX,y:e.clientY,t:Date.now()};},{passive:true});
+    map.addListener('click',()=>{freeSel=null;if(on||editing)endText();if(on){shMenu=false;select(null);}});map.addListener('dragstart',()=>{if(on)endText();});map.addListener('bounds_changed',()=>{drawId=null;});
     let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]');}catch(e){}
     items=clean(a);hist=[JSON.stringify(items)];hp=0;if(items.length){ensureOv();imgUrls();renderLayerPanel();}imgSweep();
     buildTabs();if(activeTab==='edit')open();return;}
