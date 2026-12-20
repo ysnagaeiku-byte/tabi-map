@@ -101,7 +101,7 @@ export const TOOLS: Anthropic.Tool[] = [
       "- set_role：index の地点の役割を role にする\n" +
       "- set_time：datetime（YYYY-MM-DDTHH:MM、日本時間）と time_mode（depart＝出発時刻、arrive＝最後の目的地への到着時刻）を設定\n" +
       "- clear：行程を空にする\n" +
-      "place_id には search_places・existing_pins の place_id か、\"origin\"（<context> の origin）を使う。",
+      "place_id には search_places・existing_pins・saved_pins の place_id か、\"origin\"（<context> の origin）を使う。",
     input_schema: {
       type: "object",
       properties: {

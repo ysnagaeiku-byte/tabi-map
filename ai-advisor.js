@@ -245,7 +245,21 @@ async function buildContext(){
   if(b&&google.maps.geometry){rad=Math.max(1,Math.round(google.maps.geometry.spherical.computeDistanceBetween(c,b.getNorthEast())/1000));}
   const it=itinLines();
   const pins=S.pins.length?S.pins.map(p=>`${circ(p.number)} ${p.name}（place_id: ${p.place_id}）`).join('\n  '):'なし';
-  return `<context>\ncurrent_datetime: ${jstIso(new Date())}\n${cContext()}origin: ${ctxOrigin.name}（${r4(ctxOrigin.lat)}, ${r4(ctxOrigin.lng)}）［${ctxOrigin.src}］\nmap_view: 中心（${r4(c.lat())}, ${r4(c.lng())}）半径約${rad}km\nitinerary: ${it.length===1?it[0]:'\n  '+it.join('\n  ')}\nexisting_pins: ${S.pins.length?'\n  '+pins:'なし'}\n</context>\n`;
+  const sp=savedPinLines();
+  return `<context>\ncurrent_datetime: ${jstIso(new Date())}\n${cContext()}origin: ${ctxOrigin.name}（${r4(ctxOrigin.lat)}, ${r4(ctxOrigin.lng)}）［${ctxOrigin.src}］\nmap_view: 中心（${r4(c.lat())}, ${r4(c.lng())}）半径約${rad}km\nitinerary: ${it.length===1?it[0]:'\n  '+it.join('\n  ')}\nexisting_pins: ${S.pins.length?'\n  '+pins:'なし'}\nsaved_pins: ${sp.length?'\n  '+sp.join('\n  '):'なし'}\n</context>\n`;
+}
+// ユーザーが地図に保存しているピン（tabi_pins・表示中のものだけ）。place_id「pin_…」で行程・所要時間・ピンにも使えるよう S.reg に入れる
+const SAVED_MAX=30;
+function savedPinLines(){
+  if(typeof savedPins==='undefined'||!Array.isArray(savedPins))return [];
+  const vis=savedPins.filter(p=>p&&p.visible!==false&&isFinite(p.lat)&&isFinite(p.lng));
+  const cut=(v,n)=>String(v||'').replace(/[\s<>]+/g,' ').trim().slice(0,n);
+  const out=vis.slice(0,SAVED_MAX).map(p=>{
+    const id='pin_'+String(p.id).replace(/[^\w-]/g,'').slice(0,24),lb=cut(typeof labelText==='function'?labelText(p):p.name,30)||'地点',nm=cut(p.name,30);
+    S.reg[id]={place_id:id,name:lb,lat:+p.lat,lng:+p.lng,addr:cut(p.sub,60)};
+    return `${lb}${nm&&nm!==lb?'（名称：'+nm+'）':''}｜${cut(p.sub,30)||'住所なし'}｜${r4(+p.lat)}, ${r4(+p.lng)}${p.note?'｜メモ：'+cut(p.note,30):''}（place_id: ${id}）`;});
+  if(vis.length>SAVED_MAX)out.push(`ほか${vis.length-SAVED_MAX}件（省略）`);
+  return out;
 }
 function circ(n){return n>=1&&n<=20?String.fromCharCode(0x245F+n):'('+n+')';}
 

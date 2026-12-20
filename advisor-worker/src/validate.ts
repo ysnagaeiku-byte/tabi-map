@@ -7,7 +7,7 @@ import { TOOL_NAMES } from "./tools";
 export class ValidationError extends Error {}
 
 export const MAX_MESSAGES = 120;
-export const MAX_USER_TEXT = 6000; // <context> ブロックを含む1回の相談文
+export const MAX_USER_TEXT = 10000; // <context> ブロック（保存ピン最大30件を含む）を含む1回の相談文
 export const MAX_TOOL_RESULT = 20000; // ツール結果1件（行程表を含む）
 
 const USER_BLOCKS = new Set(["text", "tool_result"]);
