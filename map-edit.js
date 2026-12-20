@@ -54,6 +54,8 @@ const isLine=it=>it.t==='shape'&&(it.sh==='line'||it.sh==='arrow');
 
 let items=[],sel=null,on=false,ov=null,box=null,selEl=null,editing=null,pal=null,shMenu=false,phMenu=false,phFr='w',expanded=true,nAdd=0;
 // 手書き：penMenu＝ペンの段を開いている／penMode＝使っている道具（null＝地図を動かせる）／drawId＝いま書き足している手書き（地図を動かすと新しい手書きになる）
+let mini=false;   // パネルをたたんだ（細い帯だけ）
+const FREE=t=>t==='text'||t==='note';   // 文字と付箋は、編集タブを開いていなくても動かせる・書き換えられる
 let penMenu=false,penMode=null,penLast='thin',penCol='#ff3b30',mkCol='#ffcc00',eraseBig=false,drawId=null,cap=null;
 let hist=[],hp=-1;
 const els=new Map(),urls=new Map();   // 部品のid -> 要素 ／ 写真のid -> 表示用のURL
@@ -181,9 +183,9 @@ function drag(el,e,move,done){   // 指・マウスを離すまで追う
 }
 function bindItem(el,id){
   el.addEventListener('pointerdown',e=>{
-    if(!on||editing===id||e.button>0||!e.isPrimary)return;
-    const it=get(id);if(!it)return;e.preventDefault();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();
-    select(id);const p=toPx(it);
+    if(editing===id||e.button>0||!e.isPrimary)return;
+    const it=get(id);if(!it||(!on&&!FREE(it.t)))return;e.preventDefault();e.stopPropagation();if(document.activeElement&&document.activeElement.blur&&document.activeElement!==document.body)document.activeElement.blur();
+    if(on)select(id);else if(editing)endText();const p=toPx(it);
     drag(el,e,(dx,dy)=>{const m=get(id);if(!m)return;setPx(m,p.x+dx,p.y+dy);place(m);frame();},moved=>{
       if(moved){tapId=null;commit();return;}
       const now=Date.now();if(tapId===id&&now-tapT<400){tapId=null;startText(id);}else{tapId=id;tapT=now;}});
@@ -356,8 +358,11 @@ function order(front){const it=sel&&get(sel);if(!it)return;items=items.filter(x=
 function resizeMode(){mod(it=>{const s=scaleOf(it),z=Math.round((map.getZoom()||12)*100)/100;['w','h','fs','sw'].forEach(k=>it[k]*=s);it.z=z;it.sm=it.sm==='map'?'auto':'map';});commit();}   // 今の見た目の大きさのまま切り替える
 
 /* ---------- パネル ---------- */
+const FOLD='<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',UNFOLD='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function panel(){
   const p=$('editPanel');if(!p||!on)return;const it=sel&&get(sel);
+  p.classList.toggle('mini',mini);
+  if(mini){p.innerHTML=`<button type="button" class="me-unfold" data-a="mini" title="パネルを広げる">${UNFOLD}<span>マップの編集${penMode?'（'+({thin:'細いペン',thick:'太いペン',marker:'マーカー',eraser:'消しゴム'}[penMode]||'ペン')+'）':''}</span><b>広げる</b></button>`;return;}
   const tool=(k,l)=>`<button type="button" class="me-tool${(k==='shape'&&shMenu)||(k==='photo'&&phMenu)||(k==='draw'&&penMenu)?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
   let h=`<div class="me-row me-tools">${tool('text','テキスト')}${tool('note','付箋')}${tool('shape','図形')}${tool('photo','写真')}${tool('draw','ペン')}<span class="me-sp"></span><button type="button" class="me-ib" data-a="undo" aria-label="元に戻す" title="元に戻す"${hp<=0?' disabled':''}>${IC.undo}</button><button type="button" class="me-ib" data-a="redo" aria-label="やり直す" title="やり直す"${hp>=hist.length-1?' disabled':''}>${IC.redo}</button></div>`;
   if(shMenu)h+='<div class="me-row me-shapes">'+SHAPES.map(([k,l])=>{const ln=k==='line'||k==='arrow';return (k==='inn'?'<span class="me-lab">アイコン</span>':'')+`<button type="button" class="me-shp" data-sh="${k}" title="${l}" aria-label="${l}"><span>${shapeSvg({sh:k,w:24,h:k==='rect'||k==='round'?18:24,stroke:'#8e8e93',sw:ln?2.4:2,fill:'none'})}</span></button>`;}).join('')+'</div>';
@@ -386,7 +391,8 @@ function panel(){
     if(pal==='ff')h+='<div class="me-row me-fonts">'+Object.keys(FONTS).map(k=>{useFont(k);return `<button type="button" class="me-tb${(it.ff||'sans')===k?' on':''}" data-ff="${k}" style="font-family:${FONTS[k].css.replace(/"/g,"'")}">${FONTS[k].l}</button>`;}).join('')+'</div>';
     else if(pal){const cur=it[pal],cs=pal==='fill'&&it.t==='note'?NOTES:COLORS;
       h+='<div class="me-row me-pal">'+((pal==='fill'&&it.t!=='note')||(pal==='stroke'&&!ln)?`<button type="button" class="me-c no${cur==='none'?' on':''}" data-c="none" aria-label="なし" title="なし"></button>`:'')+cs.map(c=>`<button type="button" class="me-c${cur===c?' on':''}" data-c="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')+(editing===it.id?'':`<label class="me-c me-cus" title="ほかの色"><input type="color" id="meCol" value="${isCol(cur)?cur:'#007aff'}" aria-label="ほかの色"></label>`)+'</div>';}
-  }else if(!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
+  }else if(!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。文字と付箋は、このタブを閉じていても動かせます。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
+  h+=`<button type="button" class="me-fold" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
   const op=$('meOp');if(op){op.oninput=()=>mod(i=>{i.op=Math.round((1-op.value/100)*100)/100;});op.onchange=()=>commit();}
   const mc=$('meCol');if(mc){mc.oninput=()=>mod(i=>{i[pal]=mc.value;});mc.onchange=()=>commit();}
@@ -407,7 +413,7 @@ function onPanel(e){
     draw(){endText();shMenu=false;phMenu=false;if(penMenu){penOff();panel();}else{penMenu=true;setPen(penLast);}},undo:()=>step(-1),redo:()=>step(1),
     penclr(){const n=items.filter(i=>i.t==='draw').length;if(!n)return;items=items.filter(i=>i.t!=='draw');if(sel&&!get(sel))sel=null;drawId=null;rebuild();commit();panel();say('手書きを'+n+'個消しました（「元に戻す」で戻せます）');},
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
-    sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
+    mini(){mini=!mini;panel();},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del(){if(sel)remove(sel);}};
   if(A[d.a])A[d.a]();
 }
 function onKey(e){
@@ -420,8 +426,8 @@ function onKey(e){
   else hit=false;
   if(hit){e.preventDefault();e.stopPropagation();}
 }
-function open(){on=true;ensureOv();if(box)box.classList.add('on');$('editPanel').classList.add('open');closeInfo();panel();layout();}
-function close(){if(!on)return;endText();penOff();on=false;sel=null;pal=null;shMenu=false;if(box)box.classList.remove('on');$('editPanel').classList.remove('open');frame();}
+function open(){on=true;mini=false;ensureOv();if(box)box.classList.add('on');$('editPanel').classList.add('open');closeInfo();panel();layout();}
+function close(){if(!on)return;endText();penOff();on=false;sel=null;pal=null;shMenu=false;if(box)box.classList.remove('on');const ep=$('editPanel');ep.classList.remove('open');ep.classList.remove('mini');mini=false;frame();}
 
 /* ---------- レイヤー ---------- */
 const nameOf=it=>it.t==='draw'?'手書き':it.t==='shape'?(ICONS[it.sh]?'アイコン：':'図形：')+SH_NAME[it.sh]:it.t==='photo'?'写真':(it.t==='note'?'付箋：':'テキスト：')+((it.text||'').replace(/\s+/g,' ').trim().slice(0,18)||'（空）');
@@ -475,7 +481,7 @@ const css=document.createElement('style');css.textContent=`
 .me-hint{font-size:12px;line-height:1.5;color:var(--muted);padding:6px 4px 1px;}
 .me-layer{position:absolute;left:0;top:0;width:0;height:0;}
 .me-it{position:absolute;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transform-origin:50% 50%;}
-.me-layer.on .me-it{pointer-events:auto;cursor:move;touch-action:none;}
+.me-layer.on .me-it,.me-layer .me-text,.me-layer .me-note{pointer-events:auto;cursor:move;touch-action:none;}
 .me-it.ed{cursor:text;user-select:text;-webkit-user-select:text;}
 .me-tx{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.35em;outline:none;}.me-it.ed .me-tx{user-select:text;-webkit-user-select:text;touch-action:auto;}
 .me-note{box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.2);}
@@ -499,6 +505,10 @@ const css=document.createElement('style');css.textContent=`
 .me-er{position:absolute;left:-99px;top:0;display:none;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.35);background:rgba(255,255,255,.18);pointer-events:none;}
 .me-cap.er .me-er{display:block;}
 .me-fix{display:flex;gap:2px;}
+#editPanel .me-fold{display:flex;align-items:center;justify-content:center;width:100%;height:16px;margin:5px 0 -4px;border-radius:8px;color:var(--muted);}#editPanel .me-fold:hover{background:var(--fill);}#editPanel .me-fold svg{width:18px;height:18px;}
+#editPanel.mini{display:none;padding:3px;border-radius:999px;width:max-content;max-width:calc(100vw - 24px);}#editPanel.open.mini{display:block;}
+#editPanel .me-unfold{display:flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 9px;border-radius:999px;font-size:12.5px;font-weight:700;}#editPanel .me-unfold svg{width:16px;height:16px;color:var(--c-edit);}
+#editPanel .me-unfold b{font-weight:700;color:#fff;background:var(--c-edit);border-radius:999px;padding:3px 10px;}
 @media(min-width:601px){.me-props{flex-wrap:wrap;overflow:visible;}.me-fix{margin-left:auto;}}
 @media(max-width:600px){.me-fix{position:sticky;right:0;margin-left:auto;padding-left:4px;background:var(--p-bg,var(--panel));border-radius:10px;box-shadow:-8px 0 8px -4px var(--p-bg,transparent);}
 #editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:44px;padding:5px 4px;}#editPanel .me-pen{padding:0 7px 0 5px;gap:3px;font-size:11.5px;}#editPanel .me-pen svg{width:17px;height:17px;}.me-pens{gap:4px;}}
@@ -511,7 +521,7 @@ window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>item
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){
     const p=$('editPanel');p.addEventListener('click',onPanel);p.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});   // ボタンを押しても文字の入力を続けられるように
     document.addEventListener('keydown',onKey,true);
-    map.addListener('click',()=>{if(on){endText();shMenu=false;select(null);}});map.addListener('dragstart',()=>{if(on)endText();});map.addListener('bounds_changed',()=>{drawId=null;});
+    map.addListener('click',()=>{if(on||editing)endText();if(on){shMenu=false;select(null);}});map.addListener('dragstart',()=>{if(on)endText();});map.addListener('bounds_changed',()=>{drawId=null;});
     let a=[];try{a=JSON.parse(localStorage.getItem(K)||'[]');}catch(e){}
     items=clean(a);hist=[JSON.stringify(items)];hp=0;if(items.length){ensureOv();imgUrls();renderLayerPanel();}imgSweep();
     buildTabs();if(activeTab==='edit')open();return;}
