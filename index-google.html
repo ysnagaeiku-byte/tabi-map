@@ -2213,7 +2213,7 @@
     <div id="shareCodeBox" class="share-code-box"></div>
     <div class="share-row"><input id="shareCodeInput" class="share-code-in" placeholder="共有コード（例 K7M2QP）" autocomplete="off" maxlength="8" /><button class="set-save ghost share-imp" id="shareImport">読込</button></div>
     <div class="set-msg" id="shareMsg"></div>
-    <div class="set-help">保存ピン・ピン集合・保存レイヤーを、共有コードで別端末に引き継げます。片方で「共有」→表示されたコードを、もう片方で入力→「読込」（既存に<b>追加</b>）。</div>
+    <div class="set-help">保存ピン・ピン集合・保存レイヤーと<b>いまの地図</b>（テキスト・付箋・図形・写真、ピンの色・メモ・地名ラベル、ルート・距離円・軌跡）を、共有コードで別端末に引き継げます。片方で「共有」→表示されたコードを、もう片方で入力→「読込」（既存に<b>追加</b>）。</div>
   </div>
 </div></div>
 
@@ -3267,7 +3267,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=10';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=11';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -7319,6 +7319,15 @@ function addSavedPin(o){ // {name,lat,lng,sub} → 常設ピンを追加（同�
   const pin={id:Date.now()+Math.floor(Math.random()*1000),name:o.name||'地点',lat:o.lat,lng:o.lng,sub:o.sub||'',visible:true};
   pin.marker=makePinMarker(pin);savedPins.push(pin);persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();return pin;
 }
+// 色・メモ・地名ラベル（強調表示）・表示状態を含めてピンを足す（同じ座標のピンがあれば足さない）。persist はまとめて呼ぶ側で
+function addPinFull(o){
+  if(o.lat==null||o.lng==null)return null;
+  if(savedPins.some(p=>Math.abs(p.lat-o.lat)<1e-6&&Math.abs(p.lng-o.lng)<1e-6))return null;
+  const pin={id:Date.now()+Math.floor(Math.random()*1e6),name:o.name||'地点',lat:o.lat,lng:o.lng,sub:o.sub||'',visible:o.visible!==false,color:o.color||null,note:o.note||'',label:o.label||null};
+  pin.marker=makePinMarker(pin);savedPins.push(pin);
+  if(pin.label&&pin.label.on&&pin.visible)pinLabels[pin.id]=makePinLabel(pin);
+  return pin;}
+const pinPlain=p=>({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub||'',color:p.color||null,note:p.note||'',label:p.label||null});
 function removeSavedPin(id){const i=savedPins.findIndex(p=>p.id===id);if(i<0)return;if(savedPins[i].marker)savedPins[i].marker.setMap(null);removePinLabel(id);savedPins.splice(i,1);persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();}
 function toggleSavedPinVisible(id){const p=savedPins.find(x=>x.id===id);if(!p)return;p.visible=!p.visible;if(p.marker)p.marker.setMap(p.visible?map:null);if(pinLabels[id])pinLabels[id].setMap(p.visible?map:null);persistPins();renderLayerPanel();}
 function clearSavedPins(){savedPins.forEach(p=>{if(p.marker)p.marker.setMap(null);removePinLabel(p.id);});savedPins.length=0;persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();}
@@ -7336,11 +7345,12 @@ function saveCurrentPinsAsGroup(){
   const def='ピン集合 '+(getPinGroups().length+1);
   const name=(prompt('このピン一式に名前を付けて保存します。\n（例：友達の最寄り駅）',def)||'').trim();
   if(!name)return;
-  const g=getPinGroups();g.push({name,pins:savedPins.map(p=>({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub||''}))});savePinGroups(g);
+  const g=getPinGroups();g.push({name,pins:savedPins.map(pinPlain)});savePinGroups(g);   // 色・メモ・地名ラベルも一緒に
   if(activeTab==='custom')buildCustomPanel();
   showStatus(`「${name}」に ${savedPins.length}件のピンを保存しました`,false);hideStatusLater();
 }
-function drawPinGroup(idx){const g=getPinGroups()[idx];if(!g)return;let n=0;g.pins.forEach(p=>{if(addSavedPin({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub}))n++;});
+function drawPinGroup(idx){const g=getPinGroups()[idx];if(!g)return;if(festDeny('pins','この配布版ではピンを保存できません'))return;let n=0;g.pins.forEach(p=>{if(addPinFull(Object.assign({},p,{visible:true})))n++;});
+  if(n){persistPins();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();}
   if(g.pins.length){const b=new google.maps.LatLngBounds();g.pins.forEach(p=>b.extend({lat:p.lat,lng:p.lng}));if(!b.isEmpty())map.fitBounds(b,80);}
   showStatus(`「${g.name}」のピンを描画しました`,false);hideStatusLater();}
 function deletePinGroup(idx){const g=getPinGroups();if(!g[idx])return;if(!confirm(`保存済みピン「${g[idx].name}」を削除します（地図上のピンは消えません）`))return;g.splice(idx,1);savePinGroups(g);if(activeTab==='custom')buildCustomPanel();}
@@ -7358,12 +7368,23 @@ function shareDbUrl(){
 }
 function genShareCode(){const A='23456789ABCDEFGHJKMNPQRSTUVWXYZ';let s='';for(let i=0;i<6;i++)s+=A[Math.floor(Math.random()*A.length)];return s;} // 紛らわしい文字(0/1/I/L/O)を除いた6桁
 function shareMsg(t,ok){const m=document.getElementById('shareMsg');if(m){m.textContent=t;m.style.color=(ok===false)?'#e03131':'var(--open)';}}
+// 写真（Blob）は JSON に入らないので、送るときは data URL に、受け取ったら Blob に戻す
+const blobToUrl=b=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ng(r.error);r.readAsDataURL(b);});
+async function editsOut(e){if(!e||!e.items)return null;const imgs=[];for(const g of e.imgs||[]){try{imgs.push({id:g.id,url:g.blob instanceof Blob?await blobToUrl(g.blob):g.url});}catch(_){}}return {items:e.items,imgs};}
+async function editsIn(e){if(!e||!e.items)return null;const imgs=[];for(const g of e.imgs||[]){try{if(g.url){const b=await (await fetch(g.url)).blob();imgs.push({id:g.id,blob:b});}}catch(_){}}return {items:e.items,imgs};}
+async function setOut(s){const o={name:s.name,at:s.at||null,routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]};
+  if(s.tracks&&s.tracks.length)o.tracks=s.tracks;const e=await editsOut(s.edits);if(e)o.edits=e;return o;}   // 軌跡・マップの編集（テキスト・付箋・図形・写真）も
 async function buildSharePayload(){
   let layerSets=[];try{layerSets=await getLayerSets();}catch(e){layerSets=[];}
-  return {v:1,app:'tabi-map',created:new Date().toISOString(),
-    pins:savedPins.map(p=>({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub||'',color:p.color||null,note:p.note||''})),
+  const sets=[];for(const s of layerSets||[])sets.push(await setOut(s));
+  // いまの地図（保存していないルート・距離円・軌跡・マップの編集も）を1件の保存レイヤーとして同梱
+  let current=null;try{const cur=serializeCurrentLayer(),tr=window.trackLog?trackLog.serialize():[],ed=window.mapEdit&&mapEdit.count()?await mapEdit.pack():null;
+    if(cur.routes.length||cur.pins.length||cur.buffers.length||tr.length||ed){const d=new Date(),z=n=>String(n).padStart(2,'0');
+      current=await setOut({name:'共有元の地図（'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+'）',at:d.toISOString(),routes:cur.routes,pins:cur.pins,buffers:cur.buffers,tracks:tr,edits:ed});}}catch(e){current=null;}
+  return {v:2,app:'tabi-map',created:new Date().toISOString(),
+    pins:savedPins.map(p=>Object.assign(pinPlain(p),{visible:p.visible!==false})),
     pinGroups:getPinGroups(),
-    layerSets:(layerSets||[]).map(s=>({name:s.name,at:s.at||null,routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]}))};
+    layerSets:sets,current};
 }
 async function sharePublish(){
   const db=shareDbUrl();
@@ -7373,13 +7394,13 @@ async function sharePublish(){
   try{
     const payload=await buildSharePayload();
     const body=JSON.stringify(payload);
-    if(body.length>4500000){shareMsg('データが大きすぎます（保存レイヤーを整理してから再試行）',false);return;}
+    if(body.length>9500000){shareMsg('データが大きすぎます（写真や保存レイヤーを減らしてから再試行）',false);return;}
     const code=genShareCode();
     const res=await fetch(db+'/shares/'+code+'.json',{method:'PUT',body});
     if(!res.ok){const t=await res.text().catch(()=>'');throw new Error('HTTP '+res.status+(t?(' '+t.slice(0,120)):''));}
     if(box){box.innerHTML='<div class="code">'+code+'</div><div class="code-cap">別端末で同じURLを登録し、このコードを入力→「読込」（タップでコピー）</div>';
       const codeEl=box.querySelector('.code');if(codeEl)codeEl.onclick=()=>{try{navigator.clipboard.writeText(code);shareMsg('コードをコピーしました：'+code);}catch(e){shareMsg('コード：'+code);}};}
-    shareMsg('発行しました：'+code+'（ピン'+payload.pins.length+'・ピン集合'+payload.pinGroups.length+'・レイヤー'+payload.layerSets.length+'）');
+    shareMsg('発行しました：'+code+'（ピン'+payload.pins.length+'・ピン集合'+payload.pinGroups.length+'・レイヤー'+payload.layerSets.length+(payload.current?'・いまの地図':'')+'）');
   }catch(e){shareMsg('アップロード失敗：'+e.message+'（URL/ルールをご確認ください）',false);}
 }
 async function shareImportRun(){
@@ -7394,8 +7415,9 @@ async function shareImportRun(){
     const data=await res.json();
     if(!data||typeof data!=='object'){shareMsg('コードが見つかりませんでした：'+raw,false);return;}
     const np=(data.pins||[]).length,ng=(data.pinGroups||[]).length,nl=(data.layerSets||[]).length;
-    if(!confirm('共有データを取り込みます（既存に追加）。\nピン '+np+'件 / ピン集合 '+ng+'件 / 保存レイヤー '+nl+'件\nよろしいですか？'))return;
+    if(!confirm('共有データを取り込みます（既存に追加）。\nピン '+np+'件 / ピン集合 '+ng+'件 / 保存レイヤー '+nl+'件'+(data.current?' / 共有元の地図':'')+'\nよろしいですか？'))return;
     const added=await mergeSharedData(data);
+    if(added.currentId&&confirm('共有元の地図（テキスト・ピンの強調表示・ルートなど一式）を、いまの地図に表示しますか？\n（あとから 設定→「保存したレイヤー」でも読み込めます）'))await loadLayerSet(added.currentId);
     shareMsg('取り込みました：ピン+'+added.pins+' / ピン集合+'+added.groups+' / レイヤー+'+added.layers);
     showStatus('共有データを取り込みました（ピン+'+added.pins+'・ピン集合+'+added.groups+'・レイヤー+'+added.layers+'）',false);hideStatusLater();
   }catch(e){shareMsg('読み込み失敗：'+e.message,false);}
@@ -7403,29 +7425,27 @@ async function shareImportRun(){
 async function mergeSharedData(data){
   let ap=0,ag=0,al=0;
   // ピン：同座標は重複としてスキップ（色/メモも保持）
-  (data.pins||[]).forEach(o=>{
-    if(o.lat==null||o.lng==null)return;
-    if(savedPins.some(p=>Math.abs(p.lat-o.lat)<1e-6&&Math.abs(p.lng-o.lng)<1e-6))return;
-    const pin={id:Date.now()+Math.floor(Math.random()*1e6),name:o.name||'地点',lat:o.lat,lng:o.lng,sub:o.sub||'',visible:true,color:o.color||null,note:o.note||''};
-    pin.marker=makePinMarker(pin);savedPins.push(pin);ap++;
-  });
+  (data.pins||[]).forEach(o=>{if(addPinFull(o))ap++;});   // 色・メモ・地名ラベル（強調表示）・表示状態も
   if(ap)persistPins();
   // ピン集合：同名はスキップ
   const groups=getPinGroups(),gn=new Set(groups.map(g=>g.name));
-  (data.pinGroups||[]).forEach(g=>{if(g&&g.name&&!gn.has(g.name)){groups.push({name:g.name,pins:(g.pins||[]).map(p=>({name:p.name,lat:p.lat,lng:p.lng,sub:p.sub||''}))});gn.add(g.name);ag++;}});
+  (data.pinGroups||[]).forEach(g=>{if(g&&g.name&&!gn.has(g.name)){groups.push({name:g.name,pins:(g.pins||[]).map(pinPlain)});gn.add(g.name);ag++;}});
   if(ag)savePinGroups(groups);
   // 保存レイヤー：同名+同時刻はスキップ、新IDで追加（上限考慮）
   let existing=[];try{existing=await getLayerSets();}catch(e){existing=[];}
   const key=s=>s.name+'|'+(s.at||''),have=new Set(existing.map(key));let count=existing.length;
-  for(const s of (data.layerSets||[])){
+  let currentId=null;
+  for(const s of (data.layerSets||[]).concat(data.current?[Object.assign({},data.current,{_cur:true})]:[])){
     if(count>=MAX_LAYER_SETS)break;
     if(!s||!s.name||have.has(key(s)))continue;
     const set={id:Date.now()+Math.floor(Math.random()*1e6),name:s.name,at:s.at||new Date().toISOString(),routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]};
-    try{await idbPut(set);have.add(key(s));count++;al++;}catch(e){}
+    if(s.tracks&&s.tracks.length)set.tracks=s.tracks;
+    try{const e=await editsIn(s.edits);if(e)set.edits=e;}catch(e){}   // マップの編集（写真は Blob に戻す）
+    try{await idbPut(set);have.add(key(s));count++;al++;if(s._cur)currentId=set.id;}catch(e){}
   }
   renderLayerPanel();if(typeof renderSettlePanel==='function')renderSettlePanel();if(activeTab==='custom')buildCustomPanel();
   if(typeof renderLayerSets==='function'){try{renderLayerSets();}catch(e){}}
-  return {pins:ap,groups:ag,layers:al};
+  return {pins:ap,groups:ag,layers:al,currentId};
 }
 function openKeptPopup(m){const i=m._info,e=encodeURIComponent(i.name||'');
   const sp=i.id!=null?savedPins.find(p=>p.id===i.id):null;
