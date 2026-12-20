@@ -1945,7 +1945,7 @@
   html.sp #spMark{display:block;position:fixed;left:10px;bottom:calc(var(--tmoff) + 27px + env(safe-area-inset-bottom));z-index:999;font-size:8px;font-weight:600;letter-spacing:.06em;color:var(--muted);opacity:.7;pointer-events:none;}
   html.sp body:has(#routeSheet.open:not(.side)) #spMark{display:none;}
   /* カスタム：小さめにして地図を広く見せる */
-  html.sp:not(.fest) #customPanel{max-height:min(38vh,320px);padding:7px 9px;gap:5px;margin:6px 8px 0;border-radius:16px;}
+  html.sp:not(.fest) #customPanel{max-height:min(31vh,250px);padding:7px 9px;gap:5px;margin:6px 8px 0;border-radius:16px;}
   html.sp:not(.fest) #customPanel .c-sec{gap:5px;}
   html.sp:not(.fest) #customPanel .c-sec+.c-sec{padding-top:6px;margin-top:0;}
   html.sp:not(.fest) #customPanel .c-sec-t{font-size:9.5px;margin-bottom:-1px;}
@@ -7425,7 +7425,8 @@ function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet
 // 本州を中心に北海道〜九州が見える倍率（5）で止め、上のパネルに隠れない所に置く
 function fitNation(b){
   if(!isSp()){map.fitBounds(b,visFitPad(40));return;}
-  const pad=visFitPad(20),c=b.getCenter(),lat=Math.max(33.5,Math.min(38.5,c.lat())),lng=Math.max(133,Math.min(140.5,c.lng()));
+  const pad=visFitPad(14),c=b.getCenter(),lat=Math.max(35,Math.min(38.5,c.lat())),lng=Math.max(133,Math.min(140.5,c.lng()));
+  pad.bottom=Math.max(pad.bottom,90);   // 下の「現在地へ」「このエリアを検索」の分
   map.setZoom(5);map.setCenter({lat,lng});const dy=(pad.top-pad.bottom)/2;if(Math.abs(dy)>4)map.panBy(0,-dy);
 }
 function visFitPad(base){base=base||40;const W=innerWidth,H=innerHeight;let pad={top:base,right:base,bottom:base,left:base};
@@ -10209,7 +10210,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=7"><\/script><script src="img-export.js?v=21"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=12"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=8"><\/script><script src="img-export.js?v=21"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

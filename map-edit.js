@@ -483,7 +483,7 @@ const css=document.createElement('style');css.textContent=`
 .me-fix{display:flex;gap:2px;}
 @media(min-width:601px){.me-props{flex-wrap:wrap;overflow:visible;}.me-fix{margin-left:auto;}}
 @media(max-width:600px){.me-fix{position:sticky;right:0;margin-left:auto;padding-left:4px;background:var(--p-bg,var(--panel));border-radius:10px;box-shadow:-8px 0 8px -4px var(--p-bg,transparent);}
-#editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:44px;padding:5px 4px;}#editPanel .me-pen{padding:0 9px 0 6px;font-size:12px;}}
+#editPanel{margin:6px 8px 0;padding:6px 8px;}#editPanel .me-tool{min-width:44px;padding:5px 4px;}#editPanel .me-pen{padding:0 7px 0 5px;gap:3px;font-size:11.5px;}#editPanel .me-pen svg{width:17px;height:17px;}.me-pens{gap:4px;}}
 `;document.head.appendChild(css);
 
 function clearAll(){endText();items=[];sel=null;rebuild();commit();}   // 「すべて消去」ボタン：置いたものを全部消す
