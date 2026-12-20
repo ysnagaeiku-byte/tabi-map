@@ -167,11 +167,11 @@ function frame(){
   if(!selEl)return;const it=sel&&get(sel);
   if(!on||!it||!it.vis||!els.get(it.id)||els.get(it.id).style.display==='none'){selEl.style.display='none';selEl.dataset.k='';return;}
   const s=scaleOf(it),W=it.w*s,H=it._h*s,p=toPx(it);
-  let hs=isLine(it)?['p1','p2']:(isIcon(it)?['nw','ne','sw','se']:HANDLES[it.t]).filter(h=>h.length===2||(h==='n'||h==='s'?W>=54:H>=54));
+  let hs=isLine(it)?['p1','p2']:(isIcon(it)?['nw','ne','sw','se']:HANDLES[it.t]).filter(h=>h.length===2||(h==='n'||h==='s'?W>=54:H>=54||it.t==='text'));   // 文字は小さくても左右のつまみ（幅だけ変える）を出す
   if(editing===it.id)hs=[];else if(!isLine(it))hs=hs.concat('rot');
   const key=it.id+hs.join();if(selEl.dataset.k!==key){selEl.dataset.k=key;selEl.innerHTML=hs.map(h=>`<i class="me-h h-${h}" data-h="${h}"></i>`).join('');selEl.querySelectorAll('.me-h').forEach(bindHandle);}
   Object.assign(selEl.style,{display:'block',left:p.x-W/2+'px',top:p.y-H/2+'px',width:W+'px',height:H+'px',transform:`rotate(${it.r}deg)`,zIndex:items.length+5});
-  selEl.classList.toggle('ln',isLine(it));
+  selEl.classList.toggle('ln',isLine(it));selEl.classList.toggle('sm',it.t==='text'&&H<54);   // 低い文字は左右のつまみを外側へ出し、四隅と重ならないように
 }
 function select(id){if(editing&&editing!==id)endText();if(sel!==id){pal=null;shMenu=false;phMenu=false;}sel=id;frame();panel();}
 let tapT=0,tapId=null;
@@ -535,6 +535,7 @@ const css=document.createElement('style');css.textContent=`
 .h-nw,.h-w,.h-sw,.h-p1{left:0;}.h-n,.h-s,.h-rot{left:50%;}.h-ne,.h-e,.h-se,.h-p2{left:100%;}.h-nw,.h-n,.h-ne{top:0;}.h-w,.h-e,.h-p1,.h-p2{top:50%;}.h-sw,.h-s,.h-se{top:100%;}
 .h-n::after,.h-s::after{width:18px;height:7px;left:6px;top:11.5px;border-radius:4px;}.h-e::after,.h-w::after{width:7px;height:18px;left:11.5px;top:6px;border-radius:4px;}
 .h-nw,.h-se{cursor:nwse-resize;}.h-ne,.h-sw{cursor:nesw-resize;}.h-n,.h-s{cursor:ns-resize;}.h-e,.h-w{cursor:ew-resize;}.h-p1,.h-p2{cursor:crosshair;}
+.me-sel.sm .h-e{margin-left:11px;}.me-sel.sm .h-w{margin-left:-41px;}.me-sel.sm .h-e::after,.me-sel.sm .h-w::after{height:16px;top:7px;}
 .h-rot{top:-30px;cursor:grab;}.h-rot::after{background:#0a84ff;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.35);}
 #editPanel .me-pen{display:flex;align-items:center;gap:5px;height:34px;padding:0 11px 0 8px;border-radius:10px;background:var(--fill);font-size:12.5px;font-weight:600;white-space:nowrap;}
 #editPanel .me-pen.on{background:var(--c-edit);color:#fff;}
