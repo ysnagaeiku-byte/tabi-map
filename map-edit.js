@@ -476,10 +476,20 @@ function onCopyKey(e){   // keydown（キャプチャ）から：処理したら
   if(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]'))return false;
   const k=e.key.toLowerCase();
   if(k==='c'){const it=copyTarget(),g=getSelection();if(!it||(g&&!g.isCollapsed&&String(g).trim()))return false;copyItem(it);e.preventDefault();e.stopPropagation();return true;}
-  if(k==='v'&&(clip||on)){clearTimeout(pasteWait);pasteWait=setTimeout(()=>{pasteWait=null;if(clip)pasteClip(true);},150);return true;}   // 中身は paste で受け取る（来なければ覚えたものを貼る）
+  if(k==='v'&&(clip||on)){clearTimeout(pasteWait);pasteWait=setTimeout(()=>{pasteWait=null;catchOff();if(clip)pasteClip(true);},300);catchOn();return true;}   // 中身は paste で受け取る（来なければ覚えたものを貼る）
   return false;}
+/* 入力欄でない所で ⌘V を押しても貼り付けの知らせが来ないブラウザがあるので、押した瞬間だけ見えない受け皿に入力を向ける */
+function catchOn(){let c=$('meCatch');if(!c){c=document.createElement('div');c.id='meCatch';c.contentEditable='true';c.tabIndex=-1;c.setAttribute('aria-hidden','true');
+    c.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;white-space:pre;z-index:-1;';document.body.appendChild(c);}
+  c.textContent='';try{c.focus({preventScroll:true});}catch(e){}}
+function catchOff(){const c=$('meCatch');if(!c)return;c.textContent='';if(document.activeElement===c)c.blur();}
 function onPaste(e){
-  const tg=e.target;if(editing||(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]'))){clearTimeout(pasteWait);pasteWait=null;return;}
+  const tg=e.target,isC=!!(tg&&tg.id==='meCatch');
+  if(isC){try{pasteFrom(e);}finally{e.preventDefault();setTimeout(catchOff,0);}return;}
+  pasteFrom(e);}
+function pasteFrom(e){
+  const tg=e.target,isC=!!(tg&&tg.id==='meCatch');
+  if(!isC&&(editing||(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]')))){clearTimeout(pasteWait);pasteWait=null;return;}
   if(!pasteWait&&!on)return;clearTimeout(pasteWait);pasteWait=null;
   const cd=e.clipboardData,t=((cd&&cd.getData('text/plain'))||'').trim(),html=(cd&&cd.getData('text/html'))||'';
   const pl=readPayload(html);
