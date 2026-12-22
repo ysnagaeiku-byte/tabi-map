@@ -194,8 +194,9 @@ function cBind(log){
   const x=$('aiCpCancel');if(x)x.onclick=()=>{cDraft=null;render();};}
 function render(){
   const log=$('aiLog');if(!log)return;
-  if(!getKey()&&!OPEN_TO_ALL){log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
-  if(!busy&&(cDraft||(!S.concept&&!S.view.length))){if(!cDraft)cDraft=cNew();log.innerHTML=cFormHtml();cBind(log);log.scrollTop=0;const sb=$('aiSend');if(sb)sb.disabled=!S.concept;return;}
+  if(!getKey()&&!OPEN_TO_ALL){log.dataset.cp='';log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
+  if(!busy&&(cDraft||(!S.concept&&!S.view.length))){if(!cDraft)cDraft=cNew();const keep=log.dataset.cp==='1'?log.scrollTop:0;log.innerHTML=cFormHtml();log.dataset.cp='1';cBind(log);log.scrollTop=keep;const sb=$('aiSend');if(sb)sb.disabled=!S.concept;return;}
+  log.dataset.cp='';   // 選び直しのたびに上へ戻さない（コンセプトの画面を開いた直後だけ先頭）
   const cs=S.concept?`<div class="ai-cs"><div><b>旅のコンセプト</b>：${esc(cSummary(S.concept))}</div><button type="button" id="aiCpEdit"${busy?' disabled':''}>変更</button></div>`:'';
   if(!S.view.length&&!busy){log.innerHTML=cs+'<div class="ai-a">行き先のご提案から行程づくりまで、お手伝いいたします。「箱根で日帰り旅行を組んで」のようにお送りいただければ、ルートまでお作りします。</div><div class="ai-sug">'+SUGGEST.map(s=>`<button type="button">${esc(s)}</button>`).join('')+'</div>';
     log.querySelectorAll('.ai-sug button').forEach(b=>b.onclick=()=>ask(b.textContent));const e=$('aiCpEdit');if(e)e.onclick=()=>{cDraft=cNew();render();};const sb=$('aiSend');if(sb)sb.disabled=false;return;}
