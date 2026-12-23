@@ -5953,9 +5953,12 @@ function buildRestPath(){
   const key=fp.length+'/'+tl.length+'/'+(tl[tl.length-1]?Math.round(tl[tl.length-1].t):0);
   if(_restPath&&_restPathKey===key)return _restPath;
   const cum=[0];for(let i=1;i<fp.length;i++)cum[i]=cum[i-1]+distMeters(fp[i-1],fp[i]);
-  // 各timelineアンカーを最寄りのfullPath頂点に対応づけ、その累積距離を得る
-  const anchors=tl.map(a=>{let bi=0,bd=Infinity;for(let i=0;i<fp.length;i++){const d=distMeters(a,fp[i]);if(d<bd){bd=d;bi=i;}}return {d:cum[bi],t:a.t};});
-  anchors.sort((x,y)=>x.d-y.d);
+  // 区切り（各ステップの終わり）を、道のりの頂点に「通る順」で対応づける。往復で同じ道を通るとき、行きの区切りが帰りの頂点に付かないように
+  const N=fp.length,endT=tl[tl.length-1].t,anchors=[{d:0,t:0}];let from=0,hit=0;
+  tl.forEach(a=>{let bi=-1,bd=40;for(let i=from;i<N;i++){const d=distMeters(a,fp[i]);if(d<bd){bd=d;bi=i;}else if(bi>=0&&d>bd+200)break;}
+    if(bi<0)return;from=bi;hit++;anchors.push({d:cum[bi],t:a.t});});
+  if(hit<tl.length*0.6)anchors.length=1;   // 対応づけられないときは、距離に比例して割り当てる
+  if(anchors[anchors.length-1].d<cum[N-1])anchors.push({d:cum[N-1],t:endT});
   const out=new Array(fp.length);let ai=0;
   for(let i=0;i<fp.length;i++){
     const d=cum[i];
@@ -5982,7 +5985,8 @@ function wireRestCtl(){
 // 指定drive秒で高速走行中か（events: in=流入/料金所, out=流出）
 function isHwyAt(t){let hw=false;for(const e of (lastEvents||[])){if(e.t>t)break;if(e.type==='in')hw=true;else if(e.type==='out')hw=false;}return hw;}
 // 地点→ルートtimeline上の最寄り点（駆動秒tとルート線からの距離m）
-function routeTimeOf(la,ln){const rp=buildRestPath();if(!rp)return null;let best=null,bd=Infinity;for(const p of rp){const d=distMeters({lat:la,lng:ln},{lat:p.lat,lng:p.lng});if(d<bd){bd=d;best=p;}}return best?{t:best.t,off:bd}:null;}
+// tt を渡すと、その前後30分に通る所を優先する（往復で同じ場所を2回通るとき、行きと帰りを取り違えない）
+function routeTimeOf(la,ln,tt){const rp=buildRestPath();if(!rp)return null;let best=null,bd=Infinity,nb=null,nd=2500;for(const p of rp){const d=distMeters({lat:la,lng:ln},{lat:p.lat,lng:p.lng});if(d<bd){bd=d;best=p;}if(tt!=null&&d<nd&&Math.abs(p.t-tt)<=1800){nd=d;nb=p;}}return nb?{t:nb.t,off:nd}:best?{t:best.t,off:bd}:null;}
 function pNearby(req){return new Promise(res=>{placesSvc.nearbySearch(req,(r,s)=>res((s===google.maps.places.PlacesServiceStatus.OK&&r)?r:[]));});}
 function sapaType(nm,data){const s=String(nm||'')+(data?data.name:'');if(/PA|パーキング/i.test(s)&&!/SA|サービス/i.test(nm||''))return 'PA';if(/SA|サービス/i.test(s))return 'SA';return 'SA/PA';}
 // 進行方向の推定（上り＝東京へ近づく側。全国の多くの高速で成立する近似）
@@ -6009,7 +6013,7 @@ async function findRest(tt){
       const nm=p.name||'';
       if(/道の駅/.test(nm))return;                                    // 高速走行中は道の駅を休憩に含めない
       if(!/(SA|PA|サービスエリア|パーキングエリア|ハイウェイオアシス)/i.test(nm))return;
-      const loc=p.geometry.location,la=loc.lat(),ln=loc.lng(),rt=routeTimeOf(la,ln);if(!rt)return;
+      const loc=p.geometry.location,la=loc.lat(),ln=loc.lng(),rt=routeTimeOf(la,ln,tt);if(!rt)return;
       const data=lookupSapa(nm,dir);
       cands.push({place:p,la,ln,name:data?data.name:nm,t:rt.t,off:rt.off,data,score:data?data.score:-1});
     }));
