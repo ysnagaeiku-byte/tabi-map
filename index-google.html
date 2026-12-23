@@ -3291,7 +3291,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=24';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=25';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -6867,7 +6867,113 @@ function renderItinerary(){
   box.querySelectorAll('.dep-in').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.i,p=points[i];if(!p)return;const ov=depToOv(pointArr[i],inp.value);if(ov==null){renderItinerary();return;}p.depOv=ov;renderItinerary();updateCost();persistState();});
 }
 // ===== 工程表の出力（手書きフォーマット風・印刷/PDF保存。用紙右側にメモ余白を確保） =====
-// 行程表（ドライブ版）の見た目：旅のきっぷ風。紺の見出し券＋点線の道のり＋入力できる方眼メモ。本祭支援ツールは exportSchedule 内の従来の様式のまま
+const SCHED_CSS_UI=`
+/* 画面だけの部品（道具の帯・説明） */
+.toolbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:6px 6px 6px 16px;border-radius:99px;white-space:nowrap;background:rgba(255,255,255,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 8px 28px rgba(20,30,50,.16);}
+.toolbar .tlab{font-size:12px;font-weight:600;color:#6e6e73;}
+.tseg{display:flex;background:rgba(118,118,128,.14);border-radius:99px;padding:2px;}
+.szbtn{border:none;background:transparent;color:#1c1c1e;font:inherit;font-size:13px;font-weight:600;padding:6px 16px;border-radius:99px;cursor:pointer;}
+.szbtn.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04);}
+.pbtn{border:none;background:var(--blue);color:#fff;font:inherit;font-size:13.5px;font-weight:600;padding:9px 18px;border-radius:99px;cursor:pointer;}
+.pbtn:active{opacity:.75;}
+.hint{font-size:11px;color:#85858b;max-width:190mm;margin:16px auto 0;padding:0 10px;text-align:center;line-height:1.75;}
+`;
+// 行程表（ドライブ版）の見た目：白地に細い線だけ（2026-12-23〜）。時刻｜道のりの線｜地名｜役割 の4列。目的地の点だけ赤
+const SCHED_CSS_A=`
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+html,body{margin:0;padding:0;}
+:root{--ink:#111;--sub:#8a8a8f;--line:#e3e3e6;--ac:#e5432d;--blue:#007aff;--lx:84px;--px:106px;}   /* --lx＝線の中心、--px＝地名の左端 */
+body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;font-feature-settings:"palt";color:var(--ink);font-size:12px;line-height:1.4;background:#ececef;padding:70px 0 30px;-webkit-font-smoothing:antialiased;}
+#stage,.pg-brk,.tk-dots,.seg-ar{display:none;}
+/* 用紙1枚＝.sheet（余白は sheet-body の padding。@page は margin:0 でブラウザの見出し・フッターを出さない） */
+.sheet{background:#fff;overflow:hidden;position:relative;margin:0 auto;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 14px 40px rgba(0,0,0,.13);}
+.sheet+.sheet{margin-top:18px;}
+.sheet-body{width:100%;height:100%;padding:15mm 12mm 20mm;display:flex;flex-direction:column;}
+.hdr-slot{flex:0 0 auto;}
+.cols{flex:1 1 auto;display:flex;min-height:0;}
+.col-left{flex:0 0 66.6%;max-width:66.6%;padding-right:20px;display:flex;flex-direction:column;min-height:0;}
+.col-left .itin,.col-left .budget-slot{flex:0 0 auto;}
+.col-left .spacer{flex:1 1 auto;min-height:15mm;}
+.pgno{position:absolute;left:0;right:0;bottom:9mm;text-align:center;font-size:8px;letter-spacing:.2em;color:var(--sub);}
+/* 見出し */
+.hdr{display:flex;align-items:flex-end;border-bottom:1.5px solid var(--ink);padding-bottom:14px;margin-bottom:6px;}
+.hdr-bar{flex:0 0 66.6%;max-width:66.6%;min-width:0;padding-right:20px;}
+.tk-top{display:flex;align-items:center;gap:8px;font-size:8px;font-weight:600;letter-spacing:.24em;color:var(--sub);white-space:nowrap;}
+.tk-car{order:-1;flex:none;width:16px;height:16px;display:flex;color:var(--ink);} .tk-car svg{width:100%;height:100%;display:block;}
+.tk-main{margin-top:12px;}
+.tk-jp{display:block;font-size:10.5px;font-weight:600;color:var(--sub);margin-bottom:1px;}
+.tk-title{font-size:29px;font-weight:700;letter-spacing:.005em;line-height:1.2;}
+.hdr-right{flex:1 1 auto;min-width:0;padding-left:20px;display:flex;flex-direction:column;gap:9px;}
+.tk-f{min-width:0;font-size:13px;font-weight:600;line-height:1.35;}
+.tk-lbl{display:block;font-size:7.5px;font-weight:600;letter-spacing:.2em;color:var(--sub);}
+.ed{display:inline-block;min-width:70px;max-width:calc(100% + 4px);margin-left:-4px;padding:0 4px;border-radius:4px;outline:none;overflow-wrap:anywhere;border-bottom:1px dashed #cfcfd4;}
+.veh-ed:empty::before{content:attr(data-ph);color:#b4b4b9;font-weight:500;}
+/* 行程：線は各行が自分の高さぶんを描き、行どうしでつながる（1行目は印から下だけ、最後は印まで。0.5pxの重なりは継ぎ目を出さないため） */
+.stop-box,.seg,.rest{position:relative;display:flex;align-items:center;padding-left:var(--px);}
+.stop-box::before,.seg::before,.rest::before{content:"";position:absolute;left:calc(var(--lx) - .75px);width:1.5px;top:-.5px;bottom:-.5px;background:var(--ink);}
+.stop-box.is-first::before{top:50%;} .stop-box.is-last::before{bottom:50%;}
+.stop-box::after,.rest::after{content:"";position:absolute;left:calc(var(--lx) - var(--d)/2);top:50%;width:var(--d);height:var(--d);margin-top:calc(var(--d)/-2);border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px #fff;}
+.stop-box{gap:16px;min-height:62px;padding-top:13px;padding-bottom:12px;}
+.stop-box::after{--d:9px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink),0 0 0 3px #fff;}   /* 経由地＝白い点 */
+.sb-dest::after{--d:11px;background:var(--ac);box-shadow:0 0 0 3px #fff;}
+.sb-lodge::after{--d:11px;background:var(--ink);}
+.sb-plain{min-height:46px;padding-top:9px;padding-bottom:9px;}
+.sb-plain::after{--d:7px;background:var(--ink);box-shadow:0 0 0 3px #fff;}
+.sb-times,.r-t{position:absolute;left:0;top:50%;transform:translateY(-50%);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sb-times{font-size:14px;font-weight:600;line-height:1.5;}
+.sb-times i,.r-t i{font-style:normal;font-size:8.5px;font-weight:500;color:var(--sub);margin-right:5px;}
+.sb-place{order:1;flex:1 1 auto;min-width:0;font-size:23px;font-weight:700;line-height:1.25;word-break:break-word;word-break:auto-phrase;overflow-wrap:anywhere;}
+.sb-plain .sb-place{font-size:15px;font-weight:600;}
+.sb-badge{order:2;flex:none;font-size:10px;font-weight:500;color:var(--sub);}
+.sb-dest .sb-badge{color:var(--ink);}
+.seg{gap:14px;min-height:32px;font-size:10.5px;color:var(--sub);}
+.seg-info{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;} .seg-info b{font-weight:600;color:#55555a;}
+.seg-note{flex:1;min-width:20px;min-height:16px;margin-bottom:6px;line-height:12px;border-bottom:1px dotted #d3d3d8;outline:none;color:var(--ink);padding:3px 3px 0;border-radius:3px 3px 0 0;}
+.rest{gap:16px;min-height:52px;padding-top:4px;padding-bottom:10px;font-size:11.5px;color:#66666b;}
+.rest::after{--d:5px;top:calc(50% - 3px);background:#a5a5aa;}
+.r-t{top:calc(50% - 3px);font-size:10.5px;line-height:1.45;color:var(--sub);}
+.r-name{order:1;flex:1 1 auto;min-width:0;font-weight:500;}
+.r-ic{order:2;flex:none;font-size:10px;color:var(--sub);}
+.day-hd{display:flex;align-items:baseline;gap:9px;padding:9px 0 3px;font-size:11px;color:var(--sub);} .day-hd b{font-size:16px;color:var(--ink);}
+/* 予算表 */
+.budget{border-top:1.5px solid var(--ink);padding-top:10px;}
+.bg-h{font-size:8px;font-weight:600;letter-spacing:.24em;color:var(--sub);margin-bottom:10px;}
+.bgrid{display:grid;grid-template-columns:repeat(4,1fr);}
+.bc{min-width:0;padding-right:10px;}
+.bc .k{display:block;font-size:9px;color:var(--sub);white-space:nowrap;margin-bottom:2px;}
+.bc .bv{display:inline-block;min-height:18px;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.bgrid[style] .bv{font-size:13px;}   /* 5列（レンタカー・タクシー）のとき */
+.bc .cost-sub{display:block;font-size:7.5px;line-height:1.4;color:var(--sub);}
+.bc .ce{min-width:70px;max-width:100%;outline:none;border-bottom:1px dashed #cfcfd4;border-radius:2px 2px 0 0;}
+.btot,.bper{display:flex;align-items:baseline;justify-content:space-between;}
+.btot{margin-top:12px;border-top:1px solid var(--line);padding:9px 0 3px;}
+.btot .k,.bper .k{font-size:10.5px;color:#55555a;}
+.btot .sum,.bper .sum{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;} .bper .sum{font-size:14px;font-weight:600;}
+/* 右1/3＝メモ欄（16pxの点。クリックして入力でき、文字の行は点の間に入る。空けたまま印刷すれば手書き用） */
+.col-right{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;min-width:0;padding:14px 0 0 20px;border-left:1px solid var(--line);position:relative;}
+.memo-ttl{flex:0 0 auto;font-size:8px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--sub);padding-bottom:10px;}
+.memo-grid{flex:1 1 auto;min-height:0;overflow:hidden;outline:none;cursor:text;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-all;font-size:11.5px;line-height:16px;padding:1px 4px 0;background:__DOTS__ no-repeat 0 0/100% 100%;}
+.memo-grid:empty::before{content:attr(data-ph);color:#b4b4b9;font-size:10.5px;}
+.memo-warn{display:none;position:absolute;left:20px;right:0;bottom:0;padding:6px 9px;border-radius:9px;background:#fff4e5;color:#9a5300;font-size:10.5px;font-weight:600;line-height:1.45;box-shadow:0 0 0 1px #ffd9a6;}
+.memo-grid.over+.memo-warn{display:block;}
+@media screen{
+  .ed:hover,.ed:focus,.ce:hover,.ce:focus,.seg-note:hover,.seg-note:focus{background:rgba(0,122,255,.06);}
+  .ed:focus,.ce:focus{border-bottom-color:transparent;box-shadow:0 0 0 1.5px rgba(0,122,255,.45);} .seg-note:focus{border-bottom:1px solid var(--blue);}
+  .memo-grid:hover{background-color:rgba(0,122,255,.025);} .memo-grid:focus{background-color:rgba(0,122,255,.035);box-shadow:0 0 0 1.5px rgba(0,122,255,.3);border-radius:3px;}
+}
+@media print{
+  body{background:#fff;padding:0;} .toolbar,.hint,.memo-warn{display:none !important;}
+  .sheet{margin:0 auto;box-shadow:none;border-radius:0;break-after:page;} .sheet:last-child{break-after:auto;} .sheet+.sheet{margin-top:0;}
+  .ed,.bc .ce{border-bottom-color:transparent;} .memo-grid:empty::before{content:"";}
+  .veh-field:has(.veh-ed:empty){display:none;}
+}
+`;
+// メモ欄の点（16px間隔）。方眼と同じく、にじまないよう図形1枚で描く（長さ0の線＋丸い端＝点）
+function schedDotsUri(){
+  let d='';for(let i=0;i<66;i++)d+='M1 '+(16*i+1)+'H420';
+  return "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='"+d+"' stroke='%23c9c9ce' stroke-width='1.5' stroke-linecap='round' stroke-dasharray='0 16'/%3E%3C/svg%3E\")";
+}
+// 行程表（鉄道マップ）の見た目：旅のきっぷ風。紺の見出し券＋点線の道のり＋入力できる方眼メモ。本祭支援ツールは exportSchedule 内の従来の様式のまま
 const SCHED_CSS_T=`
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
 html,body{margin:0;padding:0;}
@@ -6969,15 +7075,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku
 .memo-grid:empty::before{content:attr(data-ph);color:#b3b9c4;font-size:11px;}
 .memo-warn{display:none;position:absolute;left:11px;right:0;bottom:0;padding:6px 9px;border-radius:9px;background:#fff4e5;color:#9a5300;font-size:10.5px;font-weight:600;line-height:1.45;box-shadow:0 0 0 1px #ffd9a6;}
 .memo-grid.over+.memo-warn{display:block;}
-/* 画面だけの部品（道具の帯・説明・入力中の強調） */
-.toolbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:10px;align-items:center;padding:6px 6px 6px 16px;border-radius:99px;white-space:nowrap;background:rgba(255,255,255,.8);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 0 0 .5px rgba(0,0,0,.08),0 8px 28px rgba(20,30,50,.16);}
-.toolbar .tlab{font-size:12px;font-weight:600;color:#6e6e73;}
-.tseg{display:flex;background:rgba(118,118,128,.14);border-radius:99px;padding:2px;}
-.szbtn{border:none;background:transparent;color:#1c1c1e;font:inherit;font-size:13px;font-weight:600;padding:6px 16px;border-radius:99px;cursor:pointer;}
-.szbtn.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.04);}
-.pbtn{border:none;background:var(--blue);color:#fff;font:inherit;font-size:13.5px;font-weight:600;padding:9px 18px;border-radius:99px;cursor:pointer;}
-.pbtn:active{opacity:.75;}
-.hint{font-size:11px;color:#85858b;max-width:190mm;margin:16px auto 0;padding:0 10px;text-align:center;line-height:1.75;}
 @media screen{
   .ed:hover,.ed:focus{background:rgba(255,255,255,.14);} .ed:focus{border-bottom-color:transparent;box-shadow:0 0 0 1.5px rgba(255,255,255,.55);}
   .ce:hover{background:rgba(0,122,255,.07);} .ce:focus{background:rgba(0,122,255,.07);box-shadow:0 0 0 1.5px rgba(0,122,255,.45);}
@@ -6999,7 +7096,7 @@ function schedGridUri(){
 function schedFacText(d){const arr=['温泉','コンビニ','GS','レストラン'].filter((_,k)=>[d.bath,d.conv,d.gas,d.rest][k]);return arr.length?arr.join('・'):'施設なし';}
 function exportSchedule(){
   if(!lastLegs||!lastLegs.length||points.length<2){showStatus('先にルートを2地点以上で計算してください',false);hideStatusLater();return;}
-  const T=!FEST;   // ドライブ版＝旅のきっぷ風の様式（SCHED_CSS_T）＋メモ欄に入力できる。本祭支援ツールは従来の様式のまま
+  const T=!FEST;   // ドライブ版＝細い線の様式（SCHED_CSS_A）、鉄道マップ＝きっぷ風（SCHED_CSS_T）。どちらもメモ欄に入力できる。本祭支援ツールは従来の様式のまま
   const tl=x=>T?'<i>'+x+'</i>':x;   // 「着」「発」の小さな文字
   const dep=getEffDep(); // 出発モード=入力値／到着モード=到着時刻からの逆算
   const pT=(lastPointT&&lastPointT.length===points.length)?lastPointT:points.map((_,i)=>lastLegs.slice(0,i).reduce((a,l)=>a+(l.sec||0),0));
@@ -7138,8 +7235,9 @@ function exportSchedule(){
     +'.toolbar{position:fixed;top:10px;right:12px;z-index:9;display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.9);padding:5px;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,.15);} .toolbar .tlab{font-size:11px;font-weight:800;color:#555;padding-left:4px;} .toolbar button{font-size:13px;font-weight:800;padding:8px 13px;border:none;border-radius:8px;background:#0ca678;color:#fff;cursor:pointer;}'
     +'.hint{font-size:10.5px;color:#999;max-width:210mm;margin:10px auto;padding:0 4px;}'
     +'@media print{ body{background:#fff;} .toolbar,.hint{display:none;} .sheet{margin:0 auto;box-shadow:none;break-after:page;} .sheet:last-child{break-after:auto;} .sheet+.sheet{margin-top:0;} }';
-  const css=T?SCHED_CSS_T.replace('__GRID__',schedGridUri()):cssOld;
+  const css=!T?cssOld:(RAIL?SCHED_CSS_T.replace('__GRID__',schedGridUri()):SCHED_CSS_A.replace('__DOTS__',schedDotsUri()))+SCHED_CSS_UI;
   // 予算表を必ず1枚目の下部に配置するため、行程はJSで各ページ(シート)へ手動ページネーションする
+  const PL=RAIL?240:230;   // 地名の文字の大きさ×10（CSS の .sb-place と合わせる）
   const SCRIPT='var TRAVEL='+(T?'true':'false')+',MT=15,MB=20,GAP=15;'  /* 天15mm・地20mm・行程と予算の間15mm（mm） */
     +'var PAPER={A4:{w:210,h:297},B5:{w:182,h:257}};var paper="A4",MM=3.7795,SRC={};'
     +'function calcMM(){var d=document.createElement("div");d.style.cssText="height:100mm;position:absolute;visibility:hidden;";document.body.appendChild(d);MM=d.getBoundingClientRect().height/100;document.body.removeChild(d);}'
@@ -7149,7 +7247,7 @@ function exportSchedule(){
     +'function memoCheck(mg){if(!mg.textContent&&mg.firstChild&&mg.children.length<=1)mg.innerHTML="";mg.classList.toggle("over",mg.scrollHeight>mg.clientHeight+2);}'
     +'function memoInit(mg){mg.setAttribute("contenteditable","plaintext-only");if(mg.contentEditable!=="plaintext-only")mg.setAttribute("contenteditable","true");mg.setAttribute("spellcheck","false");mg.setAttribute("data-ph","クリックしてメモを入力できます\\n（空けたまま印刷して手書きにも）");mg.addEventListener("input",function(){memoCheck(mg);});mg.addEventListener("paste",function(e){if(mg.contentEditable==="plaintext-only")return;e.preventDefault();var t=(e.clipboardData||window.clipboardData).getData("text");document.execCommand("insertText",false,t);});mg.addEventListener("blur",function(){mg.scrollTop=0;});}'
     /* 地名が枠に収まらないとき：1行に収まる大きさまで縮める。18pxを下回るなら2行に折り返す大きさにする（用紙を変えるたびに決め直す） */
-    +'function fitNames(meas,rows){for(var i=0;i<rows.length;i++)meas.appendChild(rows[i]);var ps=meas.querySelectorAll(".stop-box:not(.sb-plain) .sb-place");for(var j=0;j<ps.length;j++){var p=ps[j];p.style.fontSize="";p.style.whiteSpace="nowrap";var av=p.clientWidth,nw=p.scrollWidth;p.style.whiteSpace="";if(av>0&&nw>av){var fs=Math.floor(240*(av-3)/nw)/10;if(fs<18)fs=Math.max(15,Math.min(22,Math.floor(240*av/(nw/2)*0.9)/10));p.style.fontSize=fs+"px";}}while(meas.firstChild)meas.removeChild(meas.firstChild);}'
+    +'function fitNames(meas,rows){for(var i=0;i<rows.length;i++)meas.appendChild(rows[i]);var ps=meas.querySelectorAll(".stop-box:not(.sb-plain) .sb-place");for(var j=0;j<ps.length;j++){var p=ps[j];p.style.fontSize="";p.style.whiteSpace="nowrap";var av=p.clientWidth,nw=p.scrollWidth;p.style.whiteSpace="";if(av>0&&nw>av){var fs=Math.floor('+PL+'*(av-3)/nw)/10;if(fs<18)fs=Math.max(15,Math.min(22,Math.floor('+PL+'*av/(nw/2)*0.9)/10));p.style.fontSize=fs+"px";}}while(meas.firstChild)meas.removeChild(meas.firstChild);}'
     +'function fitRows(list,avail,meas){var n=0;for(var i=0;i<list.length;i++){if(list[i].className==="pg-brk"){n++;break;}meas.appendChild(list[i]);if(meas.offsetHeight>avail){meas.removeChild(list[i]);break;}n++;}return n;}'
     +'function paginate(){var doc=document.getElementById("doc");var memos=TRAVEL?[].map.call(document.querySelectorAll(".memo-grid"),function(e){return (e.innerText||"").replace(/\\n$/,"");}):[];calcMM();var P=PAPER[paper];var contentH=(P.h-MT-MB)*MM,gap=GAP*MM;doc.innerHTML="";'
     +'var s1=mkSheet(true,true);doc.appendChild(s1.sheet);s1.hdr.appendChild(SRC.hdr);var hdrH=SRC.hdr.offsetHeight;var colW=s1.itin.clientWidth;s1.budget.appendChild(SRC.budget);var budgetH=SRC.budget.offsetHeight;'
@@ -7174,7 +7272,7 @@ function exportSchedule(){
     +'<div id="srcBudget" class="budget">'+(T?costT:cost)+'</div>'
     +'</div>'
     +'<div id="doc"></div>'
-    +(T?'<div class="hint">タイトル・期間・車両・保険料金・右のメモ欄は、クリックして直接記入できます（保険料金を入れると予算総額が自動計算）。<br>メモ欄は空けたまま印刷すれば手書き用の方眼になります。予算表は必ず1枚目の下部に配置されます。用紙（A4/B5）を選んで「印刷 / PDF保存」してください。<br>下の「書き込み」で、用紙に手書き（ペン・マーカー）・テキスト・付箋・写真を重ねられます。印刷にもそのまま出ます（この画面を閉じると消えます）。</div>'
+    +(T?'<div class="hint">タイトル・期間・車両・保険料金・右のメモ欄は、クリックして直接記入できます（保険料金を入れると予算総額が自動計算）。<br>メモ欄は空けたまま印刷すれば'+(RAIL?'手書き用の方眼になります':'手書きにも使えます')+'。予算表は必ず1枚目の下部に配置されます。用紙（A4/B5）を選んで「印刷 / PDF保存」してください。<br>下の「書き込み」で、用紙に手書き（ペン・マーカー）・テキスト・付箋・写真を重ねられます。印刷にもそのまま出ます（この画面を閉じると消えます）。</div>'
        :'<div class="hint">タイトル・期間・車両・費用の空欄はクリックして直接記入できます（食費・宿泊費などを入れると予算総額が自動計算）。右の1/3は手書きメモ用の白紙です。予算表は必ず1枚目の下部に配置されます。用紙(A4/B5)を選んで「印刷 / PDF保存」してください。</div>')
     +(T?'<script src="'+escapeHtml(new URL('sched-anno.js?v=2',location.href).href)+'"><\/script>':'')   /* 手書き・付箋・写真の書き込み */
     +'<script>'+SCRIPT+'<\/script>'
