@@ -152,11 +152,11 @@ function drawSvg(it){
 const lightCol=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>150;};
 /* 重なりの順：置いた順。ただしマーカーの線は「背景のない文字」の下に描く（上から半透明の色を重ねると文字が薄く見えるため）。
    背景のあるテキスト・付箋は不透明なので、その上に描き、乗算で重ねる（蛍光ペンと同じく、黒い文字は黒のまま、白い背景だけに色が付く）。
-   マーカーは、それより前に置いたいちばん下の「背景のない文字」のすぐ下へ入れる。写真・図形・ペン・背景のある文字との上下は置いた順のまま */
+   マーカーより前（下）にある「背景のない文字」を、そのマーカーのすぐ上へ持ち上げる（文字どうしの順は保つ）。写真・図形・ペン・背景のある文字との上下は置いた順のまま */
 const isMk=it=>it.t==='draw'&&Array.isArray(it.st)&&it.st.length>0&&it.st.every(s=>s.o<1);
 const bareText=it=>it.t==='text'&&(!it.fill||it.fill==='none');
 function applyZ(){const out=[];
-  for(const x of items){if(isMk(x)){const j=out.findIndex(bareText);if(j>=0){out.splice(j,0,x);continue;}}out.push(x);}
+  for(const x of items){if(isMk(x)){const up=out.filter(bareText);if(up.length){const rest=out.filter(y=>!bareText(y));out.length=0;out.push(...rest,x,...up);continue;}}out.push(x);}
   out.forEach((x,i)=>{const e=els.get(x.id);if(e){e.style.zIndex=i+1;e.classList.toggle('me-mk',isMk(x));}});}
 function paint(it){   // 中身を作る・見た目を合わせる（位置と大きさは place）
   if(!box)return;let e=els.get(it.id);
