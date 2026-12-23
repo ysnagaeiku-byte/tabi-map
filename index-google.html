@@ -1087,6 +1087,7 @@
   #festAdvBody :is(input,select,textarea):disabled,#festSchedBody input:disabled{opacity:.45;}
   #festAdvBody :is(input,select,textarea):focus,#festSchedBody input:focus{outline:2px solid var(--accent);outline-offset:-1px;}
   :root[data-theme="dark"] :is(#festAdvBody,#festSchedBody) :is(input,select,textarea){color-scheme:dark;}
+  html:not(.fest)[data-theme="dark"] :is(input,select,textarea){color-scheme:dark;}
   #festSchedBody .set-label,#festAdvBody .set-label{text-transform:none;}
   #festBand .fb-in{display:inline-block;will-change:transform;}
   #festBand .fb-it small,#fbMeasure .fb-it small{font-size:10px;font-weight:600;opacity:.85;}
@@ -1966,6 +1967,9 @@
   html.sp:not(.fest) #customPanel .c-iso-ic{width:24px;height:24px;}
   html.sp:not(.fest) #customPanel .c-iso-t{font-size:12px;}
   html.sp:not(.fest) #customPanel .c-iso-t small{font-size:10px;}
+  html:not(.fest) .sch-tag{background:#6e6e73;color:#fff;}
+  html:not(.fest) #layerList>.ly-acts:last-child,html:not(.fest) #layerList>.ly-item:last-child{border-bottom:none;}
+  @media(min-width:901px){html:not(.fest) #myLocFab{bottom:calc(108px + env(safe-area-inset-bottom));}html:not(.fest) #trackFab{bottom:calc(170px + env(safe-area-inset-bottom));}html:not(.fest) #layerBtn{bottom:calc(232px + env(safe-area-inset-bottom));}html:not(.fest) #settleBtn{bottom:calc(294px + env(safe-area-inset-bottom));}html:not(.fest) #imgBtn{bottom:calc(356px + env(safe-area-inset-bottom));}}   /* 地図の「＋／−」に触れないように */
 </style>
 </head>
 <body>
@@ -2126,7 +2130,7 @@
   <div id="favRow" style="display:none;gap:6px;flex-wrap:wrap;margin-bottom:8px;"></div>
   <div id="ptList" class="pt-list"></div>
   <div class="rs-btns"><button id="useLoc">現在地を追加</button><button id="reverse">⇅ 反転</button><button id="optBtn" title="複数経由地を最も効率の良い順に並べ替え">最適順</button></div>
-  <div class="rs-hint">検索・ダブルタップ・現在地で地点を追加</div>
+  <div class="rs-hint">検索・<span class="tap2">ダブルタップ</span>・現在地で地点を追加</div>
   <div id="rsDetails" style="display:none;">
   <div id="altSel" style="display:none;margin-bottom:10px;"></div>
   <div class="rs-section" style="border-top:none;padding-top:0;margin-top:0;">
@@ -2146,7 +2150,7 @@
     <div id="routeLegend"><span><i style="background:#1e8e3e"></i>高速(順調)</span><span><i style="background:#1a73e8"></i>一般道</span><span><i style="background:#f9a825"></i>やや混雑</span><span><i style="background:#d93025"></i>渋滞</span></div>
   </div>
   <button id="saveRouteBtn" style="width:100%;min-height:42px;border:none;border-radius:11px;background:#0ca678;color:#fff;font-weight:700;font-size:13px;cursor:pointer;margin:10px 0 8px;">このルートを保存</button>
-  <button id="schedBtn" style="width:100%;min-height:42px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer;margin:0 0 8px;">工程表を作成</button>
+  <button id="schedBtn" style="width:100%;min-height:42px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--fg);font-weight:700;font-size:13px;cursor:pointer;margin:0 0 8px;">行程表を作成</button>
   <div class="nav-row"><button id="navStartBtn" class="nav-start-btn">ナビ開始</button><button id="gmapsBtn" class="gmaps-btn">Googleマップで案内</button></div>
   <div id="segExport" style="display:none;align-items:center;gap:6px;margin:-4px 0 12px;flex-wrap:wrap;">
     <span style="font-size:12px;color:var(--muted);font-weight:700;">区間だけ出力:</span>
@@ -2898,7 +2902,7 @@ async function toggleLineLayer(key){
   }
   if(def.overpass){ // 航路：データ方式（この範囲）
     if(!map.getBounds())return;
-    if(map.getZoom()<9){showStatus('航路は範囲が広いと重いため、都市・湾が見える程度までズームしてから表示してください',false);hideStatusLater();return;}
+    if(map.getZoom()<9){showStatus('航路は、都市や湾が見えるくらいまでズームしてから表示してください',false);hideStatusLater();return;}
     // 先にレイヤーを登録＝ボタンが即ON表示（押した反応）＋取得中の再クリックで二重描画を防止
     const reqId=++lineReqSeq;
     const entry={def,lines:[],visible:true,label:def.label,overpass:true,loading:true,reqId};
@@ -3131,6 +3135,7 @@ const TAB_ICONS={tour:'<path d="M2.8 19.2 9 9.6l4 6 2.4-3.4 5.8 7z"/><circle cx=
   edit:'<path d="M12 5H6.8A2.8 2.8 0 0 0 4 7.8v9.4A2.8 2.8 0 0 0 6.8 20h9.4a2.8 2.8 0 0 0 2.8-2.8V12"/><path d="m9.6 14.4.7-3.1 7.5-7.5a1.7 1.7 0 0 1 2.4 2.4l-7.5 7.5z"/>',
   route:'<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19h5.3a4 4 0 0 0 0-8H9.5a4 4 0 0 1 0-8h6.3"/>'};
 const tabsEl=document.getElementById('tabs');
+const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 window.onSpChange=()=>{try{buildTabs();}catch(e){}};
 function buildTabs(){tabsEl.innerHTML='';
@@ -3140,7 +3145,7 @@ function buildTabs(){tabsEl.innerHTML='';
   TAB_ORDER.forEach(key=>{if(key==='tour'&&isSp())return;   // スマホ版：観光特集は機能メニューの中
     const m=TAB_META[key],color=cssvar(m.cv);const b=document.createElement('button');b.className='tab'+(key===activeTab?' active':'');
     const mark=(!FEST&&TAB_ICONS[key])?`<span class="tab-ic" style="color:${color}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[key]}</svg></span>`:`<span class="dot" style="background:${color}"></span>`;   // ドライブ版は色の点の代わりに絵の印
-    b.innerHTML=`${mark}${m.emoji?m.emoji+' ':''}${m.label}`;const act=key===activeTab||(ISO_IN_CUSTOM&&key==='custom'&&activeTab==='iso');if(act){b.classList.add('active');b.style.background=color;}b.onclick=()=>selectTab(key);tabsEl.appendChild(b);});
+    b.innerHTML=`${mark}${m.emoji?m.emoji+' ':''}${m.label}`;const act=key===activeTab||(ISO_IN_CUSTOM&&key==='custom'&&activeTab==='iso');if(act){b.classList.add('active');b.style.background=FEST?color:(({custom:'#66696f',tour:document.documentElement.dataset.theme==='dark'?'#17889c':'#14839a'})[key]||color);}b.onclick=()=>selectTab(key);tabsEl.appendChild(b);});
   if(FEST){const b=document.createElement('button');b.className='tab fest-adv-tab';b.type='button';b.innerHTML='<span class="dot" style="background:#ffd43b"></span>高度な設定<small>（情報組込）</small>';b.title='黒帯に流す情報（開錠・施錠時間・学内施設時間・イベント時間・インフォメーション）と表示の設定（本部版だけ）';
     b.onclick=()=>{if(window.festSched&&festSched.adv)festSched.adv.open();else{showStatus('読み込み中です。少し待ってからもう一度押してください',false);hideStatusLater();}};tabsEl.appendChild(b);}   // 本部版だけ表示（html.fest-hq）
 }
@@ -3170,13 +3175,14 @@ function selectTab(key){
   if(routeMode)routeSheet.classList.remove('collapsed'); // 「ルート・費用」を押したら常に展開（前回の収納状態を引きずらない）
   document.getElementById('controls').style.display=(routeMode||isoMode||key==='tour'||key==='edit')?'none':'flex';
   if(!onsenLayerOn)clearArr(onsengoMarkers); // 温泉郷レイヤー/アイソクロンマップはタブを切り替えても保持
-  if(key==='custom'){buildCustomPanel();runSearch();}
+  if(key==='custom'){buildCustomPanel();if(FEST||(customSelected.size&&map.getZoom()>=11))runSearch();}
   else if(key==='tour'){tourOpen();}
   else if(key==='edit'){}   // マップの編集：中身は map-edit.js
   else if(isoMode){buildIsoPanel();showStatus('地図をタップしてアイソクロンマップの基準地点を設定',false);hideStatusLater();}
-  else if(routeMode){renderPoints();updatePrefHint();showStatus('地図を「ダブルタップ」で地点を追加できます（誤操作防止）',false);hideStatusLater();}
+  else if(routeMode){renderPoints();updatePrefHint();if(points.length<2){showStatus('地図を「'+TAP2+'」で地点を追加できます（誤操作防止）',false);hideStatusLater();}}
   else{runSearch();}
 }
+document.querySelectorAll('.tap2').forEach(e=>{e.textContent=TAP2;});
 const customPanel=document.getElementById('customPanel'),tourPanel=document.getElementById('tourPanel');
 // ===== アイソクロンマップ（アイソクロン：60分まではMapbox／60分超は平均速度ベースの概算リング） =====
 const ISO_PROFILES=[{k:'driving',label:'車'},{k:'walking',label:'徒歩'},{k:'cycling',label:'自転車'}];
@@ -3267,7 +3273,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=19';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=20';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -3289,7 +3295,7 @@ function clearAllObjects(){
   removeTempPin();
   stopLiveLoc();liveMarker=liveCircle=null; // リアルタイム追跡も停止
   clearIso();
-  Object.keys(poiLayers).forEach(poiCatClear);
+  Object.keys(poiLayers).forEach(poiCatClear);if(!FEST)customSelected.clear();
   Object.keys(lineLayers).forEach(lineLayerClear);
   onsenLayerOn=false;clearArr(onsengoMarkers);
   skiLayerOn=false;clearArr(skiMarkers);
@@ -3374,7 +3380,17 @@ function buildPinPanel(){
 const statusEl=document.getElementById('status');
 let statusTimer=null; // バナー/通知はすべて約3秒で自動的に消す（表示のたびにタイマーを更新）
 function statusTrim(h){let t=String(h),p;do{p=t;t=t.replace(/（[^（）]*）/g,'');}while(t!==p);return t.replace(/[ 　]{2,}/g,' ').replace(/。$/,'').trim();}   // 通知は短く：（）の中の補足は出さない
-function showStatus(h,l){statusEl.innerHTML=(l?'<div class="spinner"></div>':'')+statusTrim(h);statusEl.classList.add('show');if(statusTimer)clearTimeout(statusTimer);statusTimer=setTimeout(()=>statusEl.classList.remove('show'),3000);}
+// 案内の帯の位置（PC・ドライブ版）：左のパネルと右上の時計のあいだに出す（パネルのボタンに重なって押せなくなるため）
+function statusPlace(){
+  statusEl.style.left='';statusEl.style.top='';statusEl.style.maxWidth='';
+  if(FEST||RAIL||innerWidth<=900)return;
+  let l=0;['customPanel','isoPanel','tourPanel','editPanel','routeSheet'].forEach(id=>{const e=document.getElementById(id);if(!e||!e.classList.contains('open'))return;const r=e.getBoundingClientRect();if(r.width>10&&r.height>10&&r.bottom>120&&r.left<innerWidth/3)l=Math.max(l,r.right);});
+  if(!l)return;
+  const ck=document.getElementById('liveClock'),cr=ck&&ck.getBoundingClientRect();let r=cr&&cr.width?cr.left:innerWidth-16;
+  if(r-l<260&&cr&&cr.width){r=innerWidth-80;statusEl.style.top=Math.round(cr.bottom+12)+'px';}
+  statusEl.style.left=Math.round((l+r)/2)+'px';statusEl.style.maxWidth=Math.round(Math.max(200,r-l-24))+'px';
+}
+function showStatus(h,l){statusPlace();statusEl.innerHTML=(l?'<div class="spinner"></div>':'')+statusTrim(h);statusEl.classList.add('show');if(statusTimer)clearTimeout(statusTimer);statusTimer=setTimeout(()=>statusEl.classList.remove('show'),3000);}
 function hideStatusLater(){if(statusTimer)clearTimeout(statusTimer);statusTimer=setTimeout(()=>statusEl.classList.remove('show'),3000);}
 
 // ===== マーカー生成（Google） =====
@@ -4087,7 +4103,7 @@ function addPointMap(lat,lng){
   showStatus('地点を確認中…',true);
   _geocoder.geocode({location:{lat,lng},language:'ja'},(res,status)=>{
     const land=(status===google.maps.GeocoderStatus.OK)&&(res||[]).some(r=>(r.address_components||[]).some(c=>c.types.includes('administrative_area_level_1')||c.types.includes('country')));
-    if(!land){showStatus('海など地点を追加できない場所です（陸地をダブルタップしてください）',false);hideStatusLater();return;}
+    if(!land){showStatus('海など地点を追加できない場所です（陸地を'+TAP2+'してください）',false);hideStatusLater();return;}
     statusEl.classList.remove('show');
     addPoint(lat,lng,null);
   });
@@ -4125,7 +4141,7 @@ function renderPoints(){
   clearArr(routeMarkers);updateSegExport();renderFavs();
   const roles=computePointRoles();
   const list=document.getElementById('ptList');
-  if(points.length===0){list.innerHTML='<div class="pt-empty">地点未設定 — 検索・地図ダブルタップ・現在地で追加</div>';persistState();return;}   // 0件も保存する（消したピンが再読込・次回起動で復活しないように）
+  if(points.length===0){list.innerHTML='<div class="pt-empty">地点未設定 — 検索・地図を'+TAP2+'・現在地で追加</div>';persistState();return;}   // 0件も保存する（消したピンが再読込・次回起動で復活しないように）
   list.innerHTML='';
   points.forEach((p,i)=>{
     const isLast=(i===points.length-1&&points.length>1);
@@ -4281,12 +4297,12 @@ function saveCurrentRoute(){
   const path=(d.fullPath||[]).map(pt=>(typeof pt.lat==='function')?{lat:pt.lat(),lng:pt.lng()}:{lat:pt.lat,lng:pt.lng}); // 再描画用にポリライン座標を保存
   savedRoutes.push({id:ev?ev.id:Date.now(),label,name:ev?ev.name:label,polys,markers,color,distKm:d.distKm,trafSec:d.trafSec+totalDwellSec(),toll,gas,rental,other,total,times:isTimes,timesRank:isTimes?timesRank:null,timesHours:isTimes?timesHours:null,timesNight:isTimes?timesNight:null,people,visible:true,depTime:((document.getElementById('depTime')||{}).value||''),depTimeMode:timeMode,depTimeManual:depTimeManual,pts,path});
   window.editingVehicle=null;
-  showStatus(ev?('工程「'+(ev.name||label)+'」を更新しました'):'ルートを保存しました（レイヤー／割り勘で管理）',false);hideStatusLater();
+  showStatus(ev?('行程「'+(ev.name||label)+'」を更新しました'):'ルートを保存しました（レイヤー／割り勘で管理）',false);hideStatusLater();
   renderLayerPanel();renderSettlePanel();persistState();
 }
-// 保存済み工程を再編集：地点を編集欄に戻し、保存時は同じ車両として更新（名前・人数・色を引き継ぐ）
+// 保存済み行程を再編集：地点を編集欄に戻し、保存時は同じ車両として更新（名前・人数・色を引き継ぐ）
 function editSavedRoute(i){const r=savedRoutes[i];if(!r)return;
-  if(!r.pts||!r.pts.length){showStatus('この工程は再編集データがありません（手動入力の車両）',false);hideStatusLater();return;}
+  if(!r.pts||!r.pts.length){showStatus('この行程は再編集データがありません（手動入力の車両）',false);hideStatusLater();return;}
   r.polys.forEach(p=>p.setMap(null));r.markers.forEach(m=>m.setMap(null));
   window.editingVehicle={id:r.id,name:r.name||r.label,people:r.people||1,color:r.color};
   savedRoutes.splice(i,1);
@@ -4295,9 +4311,9 @@ function editSavedRoute(i){const r=savedRoutes[i];if(!r)return;
   if(r.depTimeMode==='arrive'||r.depTimeMode==='depart'){timeMode=r.depTimeMode;if(typeof updateTimeModeUI==='function')updateTimeModeUI();}
   if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');
   renderPoints();computeRoute();renderLayerPanel();renderSettlePanel();
-  showStatus('工程「'+window.editingVehicle.name+'」を編集中。変更後『保存』で更新されます',false);hideStatusLater();
+  showStatus('行程「'+window.editingVehicle.name+'」を編集中。変更後『保存』で更新されます',false);hideStatusLater();
 }
-function renameSavedRoute(i){const r=savedRoutes[i];if(!r)return;const v=prompt('工程の名前（例: 1号車／田中さんの車）',r.name||r.label);if(v!=null){r.name=v.trim()||r.label;renderLayerPanel();renderSettlePanel();persistState();}}
+function renameSavedRoute(i){const r=savedRoutes[i];if(!r)return;const v=prompt('行程の名前（例: 1号車／田中さんの車）',r.name||r.label);if(v!=null){r.name=v.trim()||r.label;renderLayerPanel();renderSettlePanel();persistState();}}
 // ===== 状態の永続化（ブラウザ更新で内容を喪失させない） =====
 let restoring=false;
 function persistState(){
@@ -4505,8 +4521,8 @@ function renderLayerPanel(){
   const nCar=savedRoutes.filter(r=>!r.manual).length;savedRoutes.forEach(r=>{if(r.car&&(r.car>nCar||r.car<1))r.car=null;});   // 号車No.はルートの数まで（ルートを消して数が減ったら外す）
   savedRoutes.forEach((r,i)=>{
     if(r.manual)return;   // 割り勘の「追加の費用」は地図に出ないのでレイヤーには並べない
-    h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${r.car?`<span class="car-no" style="background:${r.color}">${r.car}号車</span>`:''}${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・¥${r.toll.toLocaleString()}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
-    h+=`<div class="ly-acts"><button class="ly-btn ly-ren" data-e="${i}" title="この車両の表示名を変えます">${SVG_PEN}名前を変更</button>${(r.pts&&r.pts.length)?`<button class="ly-btn ly-reedit" data-ed="${i}" title="この車両の地点をルートタブに読み込み、経由地や順番を編集します">${SVG_ROUTE}工程を再編集</button>`:''}${nCar>=2?`<label class="ly-btn ly-car" title="複数台で走るときの号車No.（1台のドライブを区切ったルートには同じ番号を付けるか、なしのまま）">号車<select data-car="${i}" aria-label="号車No."><option value="">なし</option>${Array.from({length:nCar},(_,k)=>`<option value="${k+1}"${r.car===k+1?' selected':''}>${k+1}号車</option>`).join('')}</select></label>`:''}</div>`;
+    h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${r.car?`<span class="car-no" style="background:${r.color}">${r.car}号車</span>`:''}${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・${r.toll?'高速¥'+r.toll.toLocaleString():'高速なし'}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
+    h+=`<div class="ly-acts"><button class="ly-btn ly-ren" data-e="${i}" title="この車両の表示名を変えます">${SVG_PEN}名前を変更</button>${(r.pts&&r.pts.length)?`<button class="ly-btn ly-reedit" data-ed="${i}" title="この車両の地点をルートタブに読み込み、経由地や順番を編集します">${SVG_ROUTE}行程を再編集</button>`:''}${nCar>=2?`<label class="ly-btn ly-car" title="複数台で走るときの号車No.（1台のドライブを区切ったルートには同じ番号を付けるか、なしのまま）">号車<select data-car="${i}" aria-label="号車No."><option value="">なし</option>${Array.from({length:nCar},(_,k)=>`<option value="${k+1}"${r.car===k+1?' selected':''}>${k+1}号車</option>`).join('')}</select></label>`:''}</div>`;
   });
   if(FEST){   // 本祭支援ツール：構内の動線を要素ごとに表示/非表示（ごみ箱で一括削除）。非表示（既定）のときもここからONにできる
     const nOn=festWayOn?FEST_WAYL.filter(x=>festWayL[x[0]]).length:0;
@@ -4573,7 +4589,13 @@ function serializeCurrentLayer(){ // 現在のレイヤーを永続化可能な�
   const buffers=bufferLayers.map(b=>({name:b.name,lat:b.center.lat,lng:b.center.lng}));
   return {routes,pins,buffers};
 }
+// 作成中のルート（「このルートを保存」を押していないもの）があれば、一緒に入れるか確かめる
+function askKeepCurRoute(what){
+  if(FEST||RAIL||points.length<2||lastDistanceKm==null||window.editingVehicle||curRouteSaved())return;
+  if(confirm('作成中のルート（'+(points[0].label||'出発').split(',')[0]+'→'+(points[points.length-1].label||'目的').split(',')[0]+'）は、まだ保存されていません。\nこのルートも'+what+'に入れますか？'))saveCurrentRoute();
+}
 async function saveCurrentLayerSet(){
+  askKeepCurRoute('保存するレイヤー');
   const data=serializeCurrentLayer(),nT=window.trackLog?trackLog.count():0,nE=window.mapEdit?mapEdit.count():0;
   if(!data.routes.length&&!data.pins.length&&!data.buffers.length&&!nT&&!nE){showStatus('保存するレイヤーがありません（ルートを保存・ピンを残す・距離円を追加してください）',false);hideStatusLater();return;}
   let sets;try{sets=await getLayerSets();}catch(e){sets=[];}
@@ -4603,6 +4625,16 @@ function clearCurrentLayerObjects(){ // 現在のレイヤーの地図オブジ�
   savedPins.forEach(p=>{if(p.marker)p.marker.setMap(null);removePinLabel(p.id);});savedPins.length=0;
   bufferLayers.forEach(b=>b.shapes.forEach(s=>s.setMap(null)));bufferLayers.length=0;document.getElementById('bufClear').style.display='none';
 }
+// 読み込んだレイヤーが今の画面に入っていなければ、全体が見える所へ地図を動かす
+function fitLayerSet(set){
+  try{const b=new google.maps.LatLngBounds();let n=0;const add=(la,ln)=>{la=+la;ln=+ln;if(isFinite(la)&&isFinite(ln)&&(la||ln)){b.extend({lat:la,lng:ln});n++;}};
+    savedRoutes.forEach(r=>{if(r.polys&&r.polys[0]&&r.polys[0].getPath)r.polys[0].getPath().forEach(p=>add(p.lat(),p.lng()));else (r.pts||[]).forEach(p=>add(p.lat,p.lng));});
+    (set.pins||[]).forEach(p=>add(p.lat,p.lng));(set.buffers||[]).forEach(p=>add(p.lat,p.lng));
+    (((set.edits||{}).items)||[]).forEach(p=>add(p.lat,p.lng));(set.tracks||[]).forEach(t=>((t.pts||t.p)||[]).forEach(q=>Array.isArray(q)?add(q[0],q[1]):add(q.lat,q.lng)));
+    if(!n)return;const v=map.getBounds();if(v&&v.contains(b.getNorthEast())&&v.contains(b.getSouthWest())&&map.getZoom()>=7)return;
+    if(b.getNorthEast().equals(b.getSouthWest())){map.setCenter(b.getCenter());if(map.getZoom()<12)map.setZoom(13);}else map.fitBounds(b,visFitPad(60));
+  }catch(e){}
+}
 async function loadLayerSet(id){ // 保存レイヤーを読み込み（現在のレイヤーを置換）
   let set=null;try{set=await idbGet(id);}catch(e){}
   if(!set){try{set=(JSON.parse(localStorage.getItem('tabi_layer_sets')||'[]')).find(s=>s.id===id);}catch(_){}}
@@ -4616,6 +4648,7 @@ async function loadLayerSet(id){ // 保存レイヤーを読み込み（現在�
   if(set.tracks&&window.trackLog)trackLog.load(set.tracks);if(set.edits&&window.mapEdit)await mapEdit.load(set.edits);
   persistPins();persistState();renderLayerPanel();renderSettlePanel();if(activeTab==='custom')buildCustomPanel();
   document.getElementById('lsOverlay').classList.remove('open');
+  fitLayerSet(set);
   document.getElementById('layerPanel').classList.add('open');
   showStatus('レイヤー「'+set.name+'」を読み込みました（ルート'+(set.routes||[]).length+'・ピン'+(set.pins||[]).length+'・距離円'+(set.buffers||[]).length+'）',false);hideStatusLater();
 }
@@ -5834,7 +5867,7 @@ function lvColor(n){n=+n||0;return n>=10?'#e8590c':n>=9?'#f76707':n>=7?'#f59f00'
 function sapaMetaHtml(d){
   return '<div class="sapa-line"><span class="sapa-score">Lv.<b style="color:'+lvColor(d.score)+'">'+d.score+'</b></span>'
     +'<span class="sapa-park">駐車 '+d.total+'台</span></div>'
-    +'<div class="sapa-sub">基礎 Lv.'+d.base+'</div>';
+    +(d.base!==d.score?'<div class="sapa-sub">駐車台数だけなら Lv.'+d.base+'</div>':'');
 }
 // SA/PA名（またはデータ行）から施設アイコン＋規模＋駐車台数のHTMLブロックを生成。対象外は''。
 function sapaInfoBlock(name){
@@ -5847,7 +5880,7 @@ function sapaInfoBlock(name){
 function sapaItinHtml(d){
   if(!d)return '';
   const fac=['bath','conv','gas','rest'].map(function(k){const on=!!d[k];const is24=(k==='conv'&&on&&d.b24);return '<span class="itf itf-'+k+' '+(on?'on':'off')+'" title="'+FAC_LABEL[k]+(on?(is24?'：あり（24時間）':'：あり'):'：なし')+'">'+FAC_SVG[k]+(on?'':'<span class="itf-x">✕</span>')+(is24?'<span class="itf-24">＋</span>':'')+'</span>';}).join('');
-  return '<div class="itin-sapa"><span class="itf-row">'+fac+'</span><span class="itin-score">Lv.<b style="color:'+lvColor(d.score)+'">'+d.score+'</b></span><span class="itin-park">駐車'+d.total+'台</span><span class="itin-park">基礎 Lv.'+d.base+'</span></div>';
+  return '<div class="itin-sapa"><span class="itf-row">'+fac+'</span><span class="itin-score">Lv.<b style="color:'+lvColor(d.score)+'">'+d.score+'</b></span><span class="itin-park">駐車'+d.total+'台</span>'+(d.base!==d.score?'<span class="itin-park">台数 Lv.'+d.base+'</span>':'')+'</div>';
 }
 
 // ===== SA/PA検索：内蔵データ(SAPA_ROWS)を 路線・名称/県・施設(温泉/コンビニ/ガソリン/レストラン) で検索 =====
@@ -5858,7 +5891,7 @@ function sapaSearchCard(d){
   return '<div class="sapa-card"><h3>'+escapeHtml(d.name)+'</h3>'
     +'<div class="sc-meta">'+escapeHtml(d.road)+'・'+escapeHtml(d.pref)+'</div>'
     +'<div class="popup">'+sapaFacRow(d)+'</div>'
-    +'<div class="sc-lv">規模 Lv.<b>'+d.score+'</b>（基礎 Lv.'+d.base+'）／駐車 '+d.total+'台</div>'
+    +'<div class="sc-lv">規模 Lv.<b>'+d.score+'</b>'+(d.base!==d.score?'（駐車台数だけなら Lv.'+d.base+'）':'')+'／駐車 '+d.total+'台</div>'
     +'<a class="sc-g" target="_blank" rel="noopener" href="https://www.google.com/search?q='+g+'">詳細をWeb検索 ›</a></div>';
 }
 function renderSapaResults(){
@@ -7157,7 +7190,7 @@ function addGeoRow(box,it){
   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;border-bottom:1px solid var(--line);';
   const b=document.createElement('button');b.className='geo-item';b.style.cssText='flex:1;border-bottom:none;';b.innerHTML=`<div style="font-weight:700;">${escapeHtml(it.name||it.label)}</div>${it.sub?`<div style="font-size:11px;color:var(--muted);">${escapeHtml(it.sub)}</div>`:''}`;
   b.onclick=()=>{pushSearchHist({name:it.name||it.label,lat:it.lat,lng:it.lng,sub:it.sub});addPoint(it.lat,it.lng,it.name||it.label);box.classList.remove('show');box.innerHTML='';document.getElementById('geoInput').value='';};
-  const star=document.createElement('button');star.textContent='★';star.title='お気に入り登録';star.style.cssText='border:none;background:none;font-size:15px;cursor:pointer;padding:0 14px;';
+  const star=document.createElement('button');star.textContent='★';star.title='お気に入り登録';star.style.cssText='border:none;background:none;color:var(--muted);font-size:15px;cursor:pointer;padding:0 14px;';
   star.onclick=()=>{const nm=it.name||it.label,favs=getFavs();if(!favs.some(f=>f.name===nm)){favs.push({name:nm,lat:it.lat,lng:it.lng});saveFavs(favs);renderFavs();showStatus('★ お気に入り登録',false);hideStatusLater();}};
   row.appendChild(b);row.appendChild(star);box.appendChild(row);
 }
@@ -7180,7 +7213,7 @@ function doGeocode(){
 }
 // ===== 上部の汎用検索（Google Maps風：施設を探してピン＋アクション） =====
 let topSearchTimer=null;
-function placeIcon(types){const t=types||[];if(t.includes('_fest'))return '学';if(t.includes('_addr'))return '住';if(t.some(x=>/station/.test(x)))return '駅';if(t.includes('shopping_mall')||t.includes('department_store'))return '店';if(t.includes('lodging'))return '宿';if(t.some(x=>/restaurant|food|cafe/.test(x)))return '食';if(t.includes('park'))return '園';if(t.includes('tourist_attraction'))return '景';if(t.includes('gas_station'))return 'GS';return '・';}
+function placeIcon(types){const t=types||[];if(t.includes('_fest'))return '学';if(t.includes('_addr'))return '住';if(t.some(x=>/station/.test(x)))return '駅';if(t.includes('shopping_mall')||t.includes('department_store'))return '店';if(t.includes('lodging'))return '宿';if(t.some(x=>/restaurant|food|cafe/.test(x)))return '食';if(t.includes('park'))return '園';if(t.includes('tourist_attraction'))return '景';if(t.includes('gas_station'))return 'GS';return FEST?'・':'<svg class="svgi" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';}
 function addFav(name,lat,lng){const favs=getFavs();if(!favs.some(f=>f.name===name)){favs.push({name,lat,lng});saveFavs(favs);renderFavs();}showStatus('★ お気に入り登録',false);hideStatusLater();}
 // 施設名(textSearch)と住所(Geocoder)を検索するヘルパー。両方をマージして候補に出す
 function textSearchItems(q){return new Promise(res=>{
@@ -7382,7 +7415,7 @@ function shareDbUrl(){
   if(!/^https?:\/\//.test(u))u='https://'+u;
   return u.replace(/\/+$/,''); // 末尾スラッシュ除去
 }
-function genShareCode(){const A='23456789ABCDEFGHJKMNPQRSTUVWXYZ';let s='';for(let i=0;i<6;i++)s+=A[Math.floor(Math.random()*A.length)];return s;} // 紛らわしい文字(0/1/I/L/O)を除いた6桁
+function genShareCode(){const A='23456789ABCDEFGHJKMNPQRSTUVWXYZ';let s='';for(let i=0;i<6;i++)s+=A[crypto.getRandomValues(new Uint32Array(1))[0]%A.length];return s;} // 紛らわしい文字(0/1/I/L/O)を除いた6桁
 function shareMsg(t,ok){const m=document.getElementById('shareMsg');if(m){m.textContent=t;m.style.color=(ok===false)?'#e03131':'var(--open)';}}
 // 写真（Blob）は JSON に入らないので、送るときは data URL に、受け取ったら Blob に戻す
 const blobToUrl=b=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ng(r.error);r.readAsDataURL(b);});
@@ -7406,6 +7439,7 @@ async function sharePublish(){
   const db=shareDbUrl();
   if(!db){shareMsg('先に「保存先URL」を登録してください（Firebase Database URL）',false);return;}
   const box=document.getElementById('shareCodeBox');if(box)box.innerHTML='';
+  askKeepCurRoute('共有');
   shareMsg('アップロード中…');
   try{
     const payload=await buildSharePayload();
@@ -7414,7 +7448,7 @@ async function sharePublish(){
     const code=genShareCode();
     const res=await fetch(db+'/shares/'+code+'.json',{method:'PUT',body});
     if(!res.ok){const t=await res.text().catch(()=>'');throw new Error('HTTP '+res.status+(t?(' '+t.slice(0,120)):''));}
-    if(box){box.innerHTML='<div class="code">'+code+'</div><div class="code-cap">別端末で同じURLを登録し、このコードを入力→「読込」（タップでコピー）</div>';
+    if(box){box.innerHTML='<div class="code">'+code+'</div><div class="code-cap">もう片方の端末の「設定 → 端末間で共有」にこのコードを入れて「読込」（コードを押すとコピー）</div>';
       const codeEl=box.querySelector('.code');if(codeEl)codeEl.onclick=()=>{try{navigator.clipboard.writeText(code);shareMsg('コードをコピーしました：'+code);}catch(e){shareMsg('コード：'+code);}};}
     shareMsg('発行しました：'+code+'（ピン'+payload.pins.length+'・ピン集合'+payload.pinGroups.length+'・レイヤー'+payload.layerSets.length+(payload.current?'・いまの地図':'')+'）');
   }catch(e){shareMsg('アップロード失敗：'+e.message+'（URL/ルールをご確認ください）',false);}
@@ -7821,6 +7855,12 @@ const IMG_SKIP=/(^|\s)(gm-control-active|gm-bundled-control|gm-fullscreen-contro
 function imgPrepClone(doc,sc,id){
   const m=doc.getElementById(id||'map');if(!m)return;
   m.querySelectorAll('*').forEach(e=>{const z=parseInt(e.style.zIndex,10);if(z<0)e.style.zIndex=String(100000+z);});
+  // 画像にする部品は「乗算」を描けず、背景のある文字の上に引いたマーカーで文字が薄くなる：文字だけの写しをマーカーのすぐ上に重ねる
+  const mks=[...m.querySelectorAll('.me-it.me-mk')].filter(k=>k.style.display!=='none');
+  if(mks.length)m.querySelectorAll('.me-it.me-text,.me-it.me-note').forEach(e=>{
+    if(e.style.display==='none')return;const z=+e.style.zIndex||0,r=e.getBoundingClientRect();
+    const hit=mks.filter(k=>{const q=k.getBoundingClientRect();return (+k.style.zIndex||0)>z&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top;});if(!hit.length)return;
+    const c=e.cloneNode(true);c.style.background='transparent';c.style.boxShadow='none';c.style.outline='none';c.style.zIndex=String(Math.max(...hit.map(k=>+k.style.zIndex)));e.parentNode.appendChild(c);});
   return Promise.all([...m.querySelectorAll('img')].filter(i=>/^data:image\/svg\+xml/.test(i.src)).map(i=>new Promise(res=>{
     const r=i.getBoundingClientRect(),w=Math.round(r.width),h=Math.round(r.height);
     if(!(w>0&&h>0)||(i.naturalWidth===w&&i.naturalHeight===h))return res();
@@ -10321,7 +10361,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=16"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=21"><\/script><script src="img-export.js?v=26"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=17"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=21"><\/script><script src="img-export.js?v=27"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

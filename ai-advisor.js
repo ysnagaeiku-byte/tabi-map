@@ -132,7 +132,7 @@ function buildUi(){
 }
 const IS_TOUCH_=()=>typeof IS_TOUCH!=='undefined'&&IS_TOUCH;
 function autoSize(){const t=$('aiText');t.style.height='auto';t.style.height=Math.min(120,t.scrollHeight)+'px';}
-function open(){$('aiPanel').classList.add('show');fitKb();render();if(typeof toolMenuClose==='function')try{toolMenuClose();}catch(e){}}
+function open(){$('aiPanel').classList.add('show');fitKb();render();if(typeof toggleToolMenu==='function')try{toggleToolMenu(false);}catch(e){}}
 function close(){$('aiPanel').classList.remove('show');}
 // スマホ：キーボードが出ても、パネルを見えている範囲（キーボードの上）に収める
 const TOUCH=window.matchMedia('(hover:none) and (pointer:coarse)').matches;

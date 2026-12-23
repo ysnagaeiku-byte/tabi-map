@@ -191,7 +191,7 @@ async function pvRun(tok){
   try{
     await h2cLoad();let cv;
     if(st.mode==='view'){const el=$('map');if(live.length)await sleep(250);const sc=Math.min(1,560/Math.max(1,el.clientWidth));
-      cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});stampView(cv,sc);}
+      cv=await grabView(el,sc);stampView(cv,sc);}
     else cv=await renderBase(520);
     if(tok!==pvTok||result)return;
     if(st.mode!=='view'&&seaOn()&&st.sea==='clear'&&st.fmt==='png'){const c2=document.createElement('canvas');c2.width=cv.width;c2.height=cv.height;const x=c2.getContext('2d'),s=8;
@@ -275,6 +275,13 @@ async function settleTiles(el,ms){const t0=Date.now();let last=-1,ok=0;
 async function waitImgs(el,ms){for(let k=0;k<ms/100&&![...el.querySelectorAll('img')].every(i=>i.complete);k++)await sleep(100);}
 const ignore=e=>e.tagName==='IFRAME'||IMG_SKIP.test(typeof e.className==='string'?e.className:'')||(e.tagName==='BUTTON'&&/キーボード|ショートカット/.test(e.textContent||''));
 
+// 表示中の地図を写す。倍率が半端だと、地図の区画のつなぎ目に細い線が出るので、整数倍で写してから目的の大きさに縮める（大きすぎるときはそのままの倍率）
+async function grabView(el,sc){
+  const w=el.clientWidth,h=el.clientHeight,up=Math.max(1,Math.ceil(sc-.001)),k=w*h*up*up<=PX_MAX?up:sc;
+  const cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:k,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,k,'map')});
+  if(k===sc)return cv;
+  const o=document.createElement('canvas');o.width=Math.round(w*sc);o.height=Math.round(h*sc);const x=o.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.setTransform(1,0,0,1,0,0);x.drawImage(cv,0,0,o.width,o.height);return o;
+}
 // 表示中の地図：選ばなかったものを隠して写す
 async function captureView(){   // 外したものは画面を開いている間すでに隠してある（閉じると元に戻る）
   const el=$('map');
@@ -283,7 +290,7 @@ async function captureView(){   // 外したものは画面を開いている間
     if(imgMoving)await new Promise(r=>{google.maps.event.addListenerOnce(map,'idle',r);setTimeout(r,4000);});
     await waitImgs(el,4000);
     const sc=outSize().sc;
-    const cv=await html2canvas(el,{useCORS:true,allowTaint:false,backgroundColor:getComputedStyle(el).backgroundColor||'#ffffff',scale:sc,logging:false,ignoreElements:ignore,onclone:doc=>imgPrepClone(doc,sc,'map')});
+    const cv=await grabView(el,sc);
     stampView(cv,sc);
     return await encode(cv,sc*96);
   }
