@@ -1969,6 +1969,11 @@
   html.sp:not(.fest) #customPanel .c-iso-t small{font-size:10px;}
   html:not(.fest) .sch-tag{background:#6e6e73;color:#fff;}
   html:not(.fest) .ly-caret{font-size:17px;line-height:1;}
+  /* 行程の「発」の時刻：時計の印で「21:50」が切れていたので印を隠す（文字の所を押して直せる） */
+  html:not(.fest) .sch-t small{white-space:nowrap;}
+  html:not(.fest) .sch-t :is(.dep-in,.restdep-in){width:47px;box-sizing:border-box;text-align:center;padding:2px 0;}
+  html:not(.fest) .sch-t :is(.dep-in,.restdep-in)::-webkit-calendar-picker-indicator{display:none;}
+  @media(min-width:601px){html:not(.fest) #mapAttrib{bottom:calc(17px + env(safe-area-inset-bottom));}}   /* Google の「利用規約」に重ねない */
   html:not(.fest) #layerList>.ly-acts:last-child,html:not(.fest) #layerList>.ly-item:last-child{border-bottom:none;}
   @media(min-width:901px){html:not(.fest) #myLocFab{bottom:calc(108px + env(safe-area-inset-bottom));}html:not(.fest) #trackFab{bottom:calc(170px + env(safe-area-inset-bottom));}html:not(.fest) #layerBtn{bottom:calc(232px + env(safe-area-inset-bottom));}html:not(.fest) #settleBtn{bottom:calc(294px + env(safe-area-inset-bottom));}html:not(.fest) #imgBtn{bottom:calc(356px + env(safe-area-inset-bottom));}}   /* 地図の「＋／−」に触れないように */
 </style>
@@ -3138,6 +3143,7 @@ const TAB_ICONS={tour:'<path d="M2.8 19.2 9 9.6l4 6 2.4-3.4 5.8 7z"/><circle cx=
   route:'<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19h5.3a4 4 0 0 0 0-8H9.5a4 4 0 0 1 0-8h6.3"/>'};
 const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
+if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・住所を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 window.onSpChange=()=>{try{buildTabs();}catch(e){}};
 function buildTabs(){tabsEl.innerHTML='';
