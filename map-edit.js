@@ -150,11 +150,17 @@ function drawSvg(it){
     it.st.map(s=>`<path d="${penPath(s.p)}" fill="none" stroke="${s.c}" stroke-width="${s.w}"${s.o<1?` stroke-opacity="${s.o}"`:''} stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>';
 }
 const lightCol=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>150;};
+/* 重なりの順：置いた順。ただしマーカーの線はテキスト・付箋の下に描く（上から半透明の色を重ねると文字が薄く見えるため。蛍光ペンと同じ見え方にする）。
+   マーカーは、それより前に置いたいちばん下のテキスト・付箋のすぐ下へ入れる。写真・図形・ペンとの上下は置いた順のまま */
+const isMk=it=>it.t==='draw'&&Array.isArray(it.st)&&it.st.length>0&&it.st.every(s=>s.o<1);
+function applyZ(){const out=[];
+  for(const x of items){if(isMk(x)){const j=out.findIndex(y=>y.t==='text'||y.t==='note');if(j>=0){out.splice(j,0,x);continue;}}out.push(x);}
+  out.forEach((x,i)=>{const e=els.get(x.id);if(e)e.style.zIndex=i+1;});}
 function paint(it){   // 中身を作る・見た目を合わせる（位置と大きさは place）
   if(!box)return;let e=els.get(it.id);
   if(!e){e=document.createElement('div');e.dataset.id=it.id;e.className='me-it me-'+it.t;e.innerHTML=it.t==='text'||it.t==='note'?'<div class="me-tx"></div>':'<div class="me-in"></div>';
     bindItem(e,it.id);box.insertBefore(e,selEl);els.set(it.id,e);}
-  const c=e.firstChild;e.style.opacity=it.op;e.style.zIndex=items.indexOf(it)+1;
+  const c=e.firstChild;e.style.opacity=it.op;applyZ();
   if(it.t==='text'||it.t==='note'){
     if(editing!==it.id&&c.textContent!==it.text)c.textContent=it.text;
     c.style.color=it.col;c.style.fontWeight=it.b?'800':'500';c.style.textAlign=it.al;useFont(it.ff);c.style.fontFamily=(FONTS[it.ff]||FONTS.sans).css;
