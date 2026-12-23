@@ -396,7 +396,7 @@ const copyTarget=()=>{if(on){const g=grp();if(g)return g;}return on?(sel&&get(se
 const clipName=c=>Array.isArray(c)?c.length+'個':nameOf(c);
 function copyItem(it){if(!it)return;readText();clip=JSON.stringify(it);clipCid=uid();const arr=Array.isArray(it)?it:[it];
   clipText=arr.filter(x=>FREE(x.t)&&x.text.trim()).map(x=>x.text.trim()).join('\n')||clipName(it);
-  writeClip(JSON.parse(clip),clipText,clipCid);
+  try{writeClip(arr.map(x=>JSON.parse(JSON.stringify(x))),clipText,clipCid).catch(()=>{});}catch(e){}   // 1つだけのときも配列で渡す（以前は1つだけのコピーで端末のクリップボードに入らず、⌘V で前の中身が貼られていた）
   say('コピーしました（'+clipName(it)+'）');panel();}
 /* 端末のクリップボードにも、写真と色付きの文字のまま入れる（ほかのアプリに貼れる）。
    HTML の中に、置いたものの中身（data-tabimap）を入れておき、たびマップに貼り直したときは元どおりに戻す */
