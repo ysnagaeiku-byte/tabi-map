@@ -1968,6 +1968,7 @@
   html.sp:not(.fest) #customPanel .c-iso-t{font-size:12px;}
   html.sp:not(.fest) #customPanel .c-iso-t small{font-size:10px;}
   html:not(.fest) .sch-tag{background:#6e6e73;color:#fff;}
+  html:not(.fest) .ly-caret{font-size:17px;line-height:1;}
   html:not(.fest) #layerList>.ly-acts:last-child,html:not(.fest) #layerList>.ly-item:last-child{border-bottom:none;}
   @media(min-width:901px){html:not(.fest) #myLocFab{bottom:calc(108px + env(safe-area-inset-bottom));}html:not(.fest) #trackFab{bottom:calc(170px + env(safe-area-inset-bottom));}html:not(.fest) #layerBtn{bottom:calc(232px + env(safe-area-inset-bottom));}html:not(.fest) #settleBtn{bottom:calc(294px + env(safe-area-inset-bottom));}html:not(.fest) #imgBtn{bottom:calc(356px + env(safe-area-inset-bottom));}}   /* 地図の「＋／−」に触れないように */
 </style>
@@ -2819,6 +2820,7 @@ function prefStrokeStyle(){
 function baseSegUi(){const seg=document.getElementById('baseSeg');const sch=document.documentElement.classList.contains('schem');if(seg)seg.querySelectorAll('button[data-b]').forEach(x=>{const on=!sch&&x.dataset.b===baseType;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});}
 // 地図の暗さに合わせて、重ねてある線・文字の色を直す（テーマや地図の種類を変えたとき）
 function mapToneSync(){const cs=mapIsDark()?'#000':'#ffffff';
+  if(!FEST){const m=document.querySelector('#map>div');if(m)m.style.backgroundColor=mapIsDark()?'#0c0e13':'#e5e3df';}   // 暗い地図のとき、読み込み中の下地が白く光らないように
   if(routeCasing)routeCasing.setOptions({strokeColor:cs});
   try{savedRoutes.forEach(r=>{if(r.polys&&r.polys[0])r.polys[0].setOptions({strokeColor:cs});});}catch(e){}
   try{Object.keys(pinLabels).forEach(k=>{if(pinLabels[k]&&pinLabels[k].draw)pinLabels[k].draw();});}catch(e){}
@@ -3165,6 +3167,7 @@ function setPlain(){
 }
 function selectTab(key){
   if(key===activeTab){setPlain();return;} // 再タップで解除
+  if(!FEST)statusEl.classList.remove('show');   // 前のタブの案内を残さない
   activeTab=key;buildTabs();try{wxClickSync();}catch(e){}
   const routeMode=(key==='route'),isoMode=(key==='iso');
   if(map)map.setOptions({disableDoubleClickZoom:routeMode}); // ルート中はダブルクリックで地点追加（ズーム誤発火を防止）
@@ -3387,7 +3390,8 @@ function statusPlace(){
   let l=0;['customPanel','isoPanel','tourPanel','editPanel','routeSheet'].forEach(id=>{const e=document.getElementById(id);if(!e||!e.classList.contains('open'))return;const r=e.getBoundingClientRect();if(r.width>10&&r.height>10&&r.bottom>120&&r.left<innerWidth/3)l=Math.max(l,r.right);});
   if(!l)return;
   const ck=document.getElementById('liveClock'),cr=ck&&ck.getBoundingClientRect();let r=cr&&cr.width?cr.left:innerWidth-16;
-  if(r-l<260&&cr&&cr.width){r=innerWidth-80;statusEl.style.top=Math.round(cr.bottom+12)+'px';}
+  ['layerPanel','settlePanel'].forEach(id=>{const e=document.getElementById(id);if(e&&e.classList.contains('open')){const q=e.getBoundingClientRect();if(q.width>10&&q.top<200)r=Math.min(r,q.left);}});
+  if(r-l<200&&cr&&cr.width){r=innerWidth-80;statusEl.style.top=Math.round(cr.bottom+12)+'px';}
   statusEl.style.left=Math.round((l+r)/2)+'px';statusEl.style.maxWidth=Math.round(Math.max(200,r-l-24))+'px';
 }
 function showStatus(h,l){statusPlace();statusEl.innerHTML=(l?'<div class="spinner"></div>':'')+statusTrim(h);statusEl.classList.add('show');if(statusTimer)clearTimeout(statusTimer);statusTimer=setTimeout(()=>statusEl.classList.remove('show'),3000);}
