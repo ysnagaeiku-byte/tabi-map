@@ -40,6 +40,9 @@ jobs:
           mkdir -p dist-pages/guide/photos
           cp guide/onsen-guide.json guide/tour-guide.json dist-pages/guide/
           cp guide/photos/*.webp dist-pages/guide/photos/
+          # ヘルプの図（tools/help-shots.mjs で公開中のアプリから撮ったもの）
+          mkdir -p dist-pages/help-img
+          cp help-img/*.webp dist-pages/help-img/
           # シフト管理（本祭支援ツールの試作・単独のページ）。説明書（README.md）は載せない
           mkdir -p dist-pages/shift
           for f in index.html shift.css shift.js; do
