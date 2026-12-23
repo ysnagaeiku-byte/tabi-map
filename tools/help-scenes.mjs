@@ -100,7 +100,7 @@ const groups={
   await shot(P,'sapa',{clip:'#sapaOverlay .modal,.overlay.open .modal',pad:14,w:760});
   await P.ev(`$('sapaClose').click();$('setBtn').click();await w(900);`);
   await shot(P,'set',{clip:'.overlay.open .modal',pad:14,w:760});
-  await P.ev(`$('setClose').click();await w(400);${JP(9,35.6,138.6)}await w(2500);`);await P.click(600,330);await P.ev(`for(let i=0;i<20&&!$('wxOverlay').classList.contains('open');i++)await w(400);await w(3500);`);
+  await P.ev(`$('setClose').click();await w(400);${JP(9,35.6,138.6)}await w(2500);`);await P.ev(`if(!wxOn)toggleWeatherMode();for(let i=0;i<20&&!wxOn;i++)await w(300);await w(3500);`);await P.click(600,330);await P.ev(`for(let i=0;i<20&&!$('wxOverlay').classList.contains('open');i++)await w(400);await w(3500);`);
   await shot(P,'weather',{clip:'#wxOverlay .modal',pad:14,w:760});
   await P.close();},
  async ai({page,shot}){const P=await page(false);
