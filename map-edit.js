@@ -150,12 +150,14 @@ function drawSvg(it){
     it.st.map(s=>`<path d="${penPath(s.p)}" fill="none" stroke="${s.c}" stroke-width="${s.w}"${s.o<1?` stroke-opacity="${s.o}"`:''} stroke-linecap="round" stroke-linejoin="round"/>`).join('')+'</svg>';
 }
 const lightCol=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)/1000>150;};
-/* 重なりの順：置いた順。ただしマーカーの線はテキスト・付箋の下に描く（上から半透明の色を重ねると文字が薄く見えるため。蛍光ペンと同じ見え方にする）。
-   マーカーは、それより前に置いたいちばん下のテキスト・付箋のすぐ下へ入れる。写真・図形・ペンとの上下は置いた順のまま */
+/* 重なりの順：置いた順。ただしマーカーの線は「背景のない文字」の下に描く（上から半透明の色を重ねると文字が薄く見えるため）。
+   背景のあるテキスト・付箋は不透明なので、その上に描き、乗算で重ねる（蛍光ペンと同じく、黒い文字は黒のまま、白い背景だけに色が付く）。
+   マーカーは、それより前に置いたいちばん下の「背景のない文字」のすぐ下へ入れる。写真・図形・ペン・背景のある文字との上下は置いた順のまま */
 const isMk=it=>it.t==='draw'&&Array.isArray(it.st)&&it.st.length>0&&it.st.every(s=>s.o<1);
+const bareText=it=>it.t==='text'&&(!it.fill||it.fill==='none');
 function applyZ(){const out=[];
-  for(const x of items){if(isMk(x)){const j=out.findIndex(y=>y.t==='text'||y.t==='note');if(j>=0){out.splice(j,0,x);continue;}}out.push(x);}
-  out.forEach((x,i)=>{const e=els.get(x.id);if(e)e.style.zIndex=i+1;});}
+  for(const x of items){if(isMk(x)){const j=out.findIndex(bareText);if(j>=0){out.splice(j,0,x);continue;}}out.push(x);}
+  out.forEach((x,i)=>{const e=els.get(x.id);if(e){e.style.zIndex=i+1;e.classList.toggle('me-mk',isMk(x));}});}
 function paint(it){   // 中身を作る・見た目を合わせる（位置と大きさは place）
   if(!box)return;let e=els.get(it.id);
   if(!e){e=document.createElement('div');e.dataset.id=it.id;e.className='me-it me-'+it.t;e.innerHTML=it.t==='text'||it.t==='note'?'<div class="me-tx"></div>':'<div class="me-in"></div>';
@@ -647,11 +649,12 @@ const css=document.createElement('style');css.textContent=`
 #editPanel .me-frb i{width:16px;height:12px;box-sizing:border-box;background:linear-gradient(135deg,#6ec3ff,#2e7d4f);}.me-frb i.fr-w{border:2.5px solid #fff;box-shadow:0 0 0 .5px rgba(0,0,0,.35);}.me-frb i.fr-k{border:2.5px solid #1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.35);}
 .me-segp{display:flex;align-items:center;height:32px;border-radius:10px;background:var(--fill);padding:0 2px 0 10px;font-size:12.5px;gap:1px;}.me-segp b{font-weight:600;margin-right:5px;}#editPanel .me-segp button{height:26px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;}#editPanel .me-segp button.on{background:var(--c-edit);color:#fff;}
 .me-hint{font-size:12px;line-height:1.5;color:var(--muted);padding:6px 4px 1px;}
-.me-layer{position:absolute;left:0;top:0;width:0;height:0;}
+.me-layer{position:absolute;left:0;top:0;width:0;height:0;isolation:isolate;}   /* マーカーの乗算は、置いたもの同士の間だけで効かせる（地図の色とは混ぜない） */
 .me-it{position:absolute;box-sizing:border-box;pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transform-origin:50% 50%;}
 .me-layer.on .me-it,.me-layer .me-text,.me-layer .me-note{pointer-events:auto;cursor:move;touch-action:none;}
 .me-it.ed{cursor:text;user-select:text;-webkit-user-select:text;}
 .me-tx{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.35em;outline:none;}.me-it.ed .me-tx{user-select:text;-webkit-user-select:text;touch-action:auto;}
+.me-it.me-mk{mix-blend-mode:multiply;}
 .me-note{box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.2);}
 .me-in{width:100%;height:100%;}.me-in svg{display:block;width:100%;height:100%;overflow:visible;}
 .me-photo{box-shadow:0 2px 10px rgba(0,0,0,.3);background:rgba(142,142,147,.35);overflow:hidden;}.me-photo.fr-w{border:5px solid #fff;}.me-photo.fr-k{border:5px solid #1c1c1e;}.me-photo img{display:block;width:100%;height:100%;max-width:none;}
