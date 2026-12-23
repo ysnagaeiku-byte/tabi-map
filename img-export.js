@@ -17,7 +17,7 @@ try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'));}catch(e){}
 const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient,paper:st.paper,color:st.color,sea:st.sea,dpiV:st.dpiV,dpiB:st.dpiB,fmt:st.fmt}));}catch(e){}};
 const DPI_MIN=72,DPI_MAX=450,PX_MAX=TOUCH?15.5e6:40e6;   // スマホのブラウザが扱える画像の大きさに収める
 const clampDpi=v=>Math.max(DPI_MIN,Math.min(DPI_MAX,Math.round(+v)||300));
-st.dpiV=clampDpi(st.dpiV);st.dpiB=clampDpi(st.dpiB);if(st.fmt!=='jpg')st.fmt='png';
+st.dpiV=clampDpi(st.dpiV);st.dpiB=clampDpi(st.dpiB);if(st.fmt!=='jpg'&&st.fmt!=='pdf')st.fmt='png';
 let cat=[],offSet=new Set(),openG=new Set(),busy=false,result=null,live=[],pvTok=0,pvTimer=null;
 
 /* ---------- 地図の上にあるものの一覧 ---------- */
@@ -153,10 +153,11 @@ function outUi(){
   const k=st.mode==='view'?'dpiV':'dpiB',v=st[k],o=outSize();
   let h='<div class="ix-sh">解像度</div><div class="ix-dpi"><div class="ix-chips">'+[72,150,300,450].map(d=>`<button type="button" data-dpi="${d}" class="${v===d?'on':''}">${d}</button>`).join('')+'</div>'
     +`<label><input type="number" id="ixDpi" min="${DPI_MIN}" max="${DPI_MAX}" step="1" inputmode="numeric" value="${v}" aria-label="解像度（dpi）">dpi</label></div>`;
-  h+='<div class="ix-sh">形式</div><div class="ix-chips">'+[['png','PNG'],['jpg','JPG']].map(([f,l])=>`<button type="button" data-fmt="${f}" class="${st.fmt===f?'on':''}">${l}</button>`).join('')+'</div>';
+  h+='<div class="ix-sh">形式</div><div class="ix-chips">'+[['png','PNG'],['jpg','JPG'],['pdf','PDF']].map(([f,l])=>`<button type="button" data-fmt="${f}" class="${st.fmt===f?'on':''}">${l}</button>`).join('')+'</div>';
   const notes=[`${o.W.toLocaleString()} × ${o.H.toLocaleString()} px`+(st.mode==='view'?'':`（${st.paper}・${o.dpi}dpi）`)];
   if(o.dpi<v)notes.push(`この端末で扱える大きさに合わせて ${o.dpi}dpi にします`);
-  if(st.fmt==='jpg'&&seaOn()&&st.sea==='clear')notes.push('JPG は透明にできないため、海は白になります');
+  if(st.fmt!=='png'&&seaOn()&&st.sea==='clear')notes.push((st.fmt==='pdf'?'PDF':'JPG')+' は透明にできないため、海は白になります');
+  if(st.fmt==='pdf')notes.push(st.mode==='view'?'PDF のページは、解像度どおりの大きさになります':'PDF のページは '+st.paper+' の大きさになります');
   return h+'<div class="ix-note">'+notes.join('。')+'</div>';}
 function onBody(e){
   const t=e.target;if(busy)return;
@@ -213,7 +214,7 @@ async function deliver(blob,name){
   let share=false;try{share=TOUCH&&!!navigator.canShare&&navigator.canShare({files:[file]});}catch(e){}
   if(result&&result.url)URL.revokeObjectURL(result.url);
   result={blob,name,file,share,url:URL.createObjectURL(blob)};
-  if(!share){download(blob,name);showStatus('画像を保存しました',false);hideStatusLater();}
+  if(!share){download(blob,name);showStatus(blob.type==='application/pdf'?'PDF を保存しました':'画像を保存しました',false);hideStatusLater();}
   render();
 }
 
@@ -224,12 +225,13 @@ async function run(){
     await h2cLoad();
     let blob;if(st.mode==='view')blob=await captureView();else{const cv=await renderBase();blob=await encode(cv,paperSize().dpi);}
     showStatus('画像ができました',false);hideStatusLater();
-    busy=false;await deliver(blob,'tabimap_'+(st.mode==='view'?'':'map_')+stamp()+(blob.type==='image/jpeg'?'.jpg':'.png'));
+    busy=false;await deliver(blob,'tabimap_'+(st.mode==='view'?'':'map_')+stamp()+(blob.type==='application/pdf'?'.pdf':blob.type==='image/jpeg'?'.jpg':'.png'));
   }catch(e){console.warn('imgx',e);busy=false;showStatus('画像を作れませんでした（通信を確かめて、もう一度お試しください）',false);hideStatusLater();render();}
   busy=false;
 }
 // PNG／JPG にする。解像度（dpi）をファイルに書き込む（印刷やWordで用紙の大きさどおりに出るように）
 async function encode(cv,dpi){
+  if(st.fmt==='pdf'){const c=onWhite(cv);return toPdf(new Uint8Array(await (await canvasBlob(c,'image/jpeg',.95)).arrayBuffer()),c.width,c.height,dpi);}
   if(st.fmt==='jpg'){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0);   // JPG は透明にできないので白の上に重ねる
     return setDpi(await canvasBlob(c,'image/jpeg',.92),dpi);}
   return setDpi(await canvasBlob(cv),dpi);}
@@ -245,6 +247,23 @@ async function setDpi(blob,dpi){
     const out=phys>=0?[b.subarray(0,phys),ch,b.subarray(phys+21)]:[b.subarray(0,end),ch,b.subarray(end)];
     return new Blob(out,{type:'image/png'});
   }catch(e){return blob;}}
+function onWhite(cv){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0);return c;}
+// PDF：JPEG を1ページに貼る（ページの大きさ＝画素数÷解像度。用紙を選んだときはその用紙の大きさ）。外部のライブラリは使わない
+function toPdf(jpg,w,h,dpi){
+  const pw=(w*72/dpi).toFixed(2),ph=(h*72/dpi).toFixed(2),enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;};
+  const obj=(n,body,stream)=>{offs[n]=len;put(n+' 0 obj\n'+body);if(stream){put('\nstream\n');put(stream);put('\nendstream');}put('\nendobj\n');};
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pw+' '+ph+'] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>');
+  obj(4,'<< /Length '+cs.length+' >>',enc.encode(cs));
+  obj(5,'<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+jpg.length+' >>',jpg);
+  obj(6,'<< /Title (tabimap) /Producer (tabimap) >>');
+  const x=len;let t='xref\n0 7\n0000000000 65535 f \n';for(let n=1;n<=6;n++)t+=String(offs[n]).padStart(10,'0')+' 00000 n \n';
+  put(t+'trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n'+x+'\n%%EOF\n');
+  return new Blob(parts,{type:'application/pdf'});}
 let CRC=null;
 function crc32(a){if(!CRC){CRC=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;CRC[n]=c>>>0;}}
   let c=0xFFFFFFFF;for(let i=0;i<a.length;i++)c=CRC[(c^a[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}

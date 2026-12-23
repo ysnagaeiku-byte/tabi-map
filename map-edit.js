@@ -417,7 +417,14 @@ async function writeClip(arr,text,cid){
   const html=richHtml(arr,cid),ph=arr.find(x=>x.t==='photo'&&x.img),C=navigator.clipboard;let ok=false;
   // まず、その場でコピーの操作として入れる（どのブラウザでも使える。文字と HTML）
   const h=e=>{try{e.clipboardData.setData('text/plain',text);e.clipboardData.setData('text/html',html);e.preventDefault();ok=true;}catch(_){}};
-  document.addEventListener('copy',h,true);try{document.execCommand('copy');}catch(e){}document.removeEventListener('copy',h,true);
+  // Safari などは、ページで何も選んでいないとコピーの操作そのものをしない。見えない所の文字を一瞬だけ選んでからコピーする（元の選択は戻す）
+  const g=getSelection(),saved=g&&g.rangeCount?g.getRangeAt(0).cloneRange():null;let tmp=$('meCopy');
+  if(!tmp){tmp=document.createElement('div');tmp.id='meCopy';tmp.setAttribute('aria-hidden','true');tmp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;white-space:pre;-webkit-user-select:text;user-select:text;';document.body.appendChild(tmp);}
+  tmp.textContent=text||' ';
+  document.addEventListener('copy',h,true);
+  try{if(g){const r=document.createRange();r.selectNodeContents(tmp);g.removeAllRanges();g.addRange(r);}document.execCommand('copy');}catch(e){}
+  document.removeEventListener('copy',h,true);
+  try{if(g){g.removeAllRanges();if(saved)g.addRange(saved);}}catch(e){}tmp.textContent='';
   // 写真を含むときは、使える端末では画像としても入れる（画像だけを受け付けるアプリ向け）
   if(C&&C.write&&window.ClipboardItem&&(ph||!ok)){
     const o={'text/plain':new Blob([text],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})};
@@ -471,10 +478,12 @@ function pasteClip(mouse){
   say('貼り付けました（'+nameOf(n)+'）');}
 function pasteText(t,sty){sty=sty||{};const it=add({t:'text',w:Math.min(260,Math.max(60,t.length*15)),h:22,fs:15,b:sty.b!=null?sty.b:true,al:'center',col:sty.col||(mapIsDark()?'#ffffff':'#1c1c1e'),text:t.slice(0,500)});if(!it)return;
   const p=pastePx(null,true);setPx(it,p.x,p.y);place(it);frame();commit();panel();say('文字を貼り付けました');}
+// 押したキーの文字。Windows の日本語入力がオンのときは、Ctrl＋文字でも「Process」としか来ないことがあるので、キーの位置（KeyC など）で読む
+function keyOf(e){let k=String(e.key||'').toLowerCase();if((e.ctrlKey||e.metaKey)&&!/^[a-z]$/.test(k)&&/^Key[A-Z]$/.test(e.code||''))k=e.code.slice(3).toLowerCase();return k;}
 function onCopyKey(e){   // keydown（キャプチャ）から：処理したら true
-  const tg=e.target;if(editing||e.isComposing||e.altKey||!(e.metaKey||e.ctrlKey))return false;
+  const tg=e.target;if(editing||e.altKey||!(e.metaKey||e.ctrlKey))return false;
   if(tg&&tg.closest&&tg.closest('input,textarea,select,[contenteditable]'))return false;
-  const k=e.key.toLowerCase();
+  const k=keyOf(e);
   if(k==='c'){const it=copyTarget(),g=getSelection();if(!it||(g&&!g.isCollapsed&&String(g).trim()))return false;copyItem(it);e.preventDefault();e.stopPropagation();return true;}
   if(k==='v'&&(clip||on)){clearTimeout(pasteWait);pasteWait=setTimeout(()=>{pasteWait=null;catchOff();if(clip)pasteClip(true);},300);catchOn();return true;}   // 中身は paste で受け取る（来なければ覚えたものを貼る）
   return false;}
@@ -494,6 +503,7 @@ function pasteFrom(e){
   const cd=e.clipboardData,t=((cd&&cd.getData('text/plain'))||'').trim(),html=(cd&&cd.getData('text/html'))||'';
   const pl=readPayload(html);
   if(pl){e.preventDefault();if(clip&&pl.cid&&pl.cid===clipCid)pasteClip(true);else importPayload(pl,t);return;}   // たびマップでコピーしたもの（写真・色・グループもそのまま）
+  if(clip&&t&&t===clipText){e.preventDefault();pasteClip(true);return;}   // このページでコピーしたもの（ブラウザが HTML を書き換えて中身が読めなくても、覚えたものを貼る。写真入りでも画像だけにしない）
   const files=cd?[...cd.files].filter(f=>/^image\//.test(f.type)):[];
   if(files.length&&on){e.preventDefault();addPhotos(files,pastePx(null,true));return;}   // ほかのアプリでコピーした画像は写真として置く
   if(clip&&(!t||t===clipText)){e.preventDefault();pasteClip(true);return;}
@@ -567,8 +577,8 @@ function onPanel(e){
 }
 function onKey(e){
   if(onCopyKey(e))return;
-  if(!on||editing||e.isComposing)return;if(penMode&&e.key==='Escape'){setPen(null);e.preventDefault();return;}const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
-  const c=e.metaKey||e.ctrlKey,k=e.key.toLowerCase();let hit=true;
+  if(!on||editing)return;if(penMode&&e.key==='Escape'){setPen(null);e.preventDefault();return;}const t=e.target;if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable]'))return;
+  const c=e.metaKey||e.ctrlKey,k=keyOf(e);let hit=true;
   if(c&&k==='z')step(e.shiftKey?1:-1);else if(c&&k==='y')step(1);
   else if(c&&k==='g'&&sel){e.shiftKey?ungroupSel():groupSel();}
   else if(!sel)hit=false;

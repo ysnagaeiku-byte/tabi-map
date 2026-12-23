@@ -3267,7 +3267,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=16';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=17';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -7264,9 +7264,11 @@ function makePinMarker(o){const m=zoomPin(new google.maps.Marker({position:{lat:
 // ===== ピンの地名ラベル（ダブルクリックで表示。OverlayViewで箱＋コネクタ線＋回転破線円を描画。ドラッグ移動・タップでデザイン切替・ダブルタップで名称編集） =====
 const pinLabels={}; // pin.id -> OverlayView
 function labelStyle(design,dark){ // コネクタ線・破線円の色（箱はCSSクラス側）
-  if(design===2)return {conn:dark?'#c8ccd2':'#1f4e5f',dash:false,ring:null};
-  if(design===3)return {conn:dark?'#ff5a5a':'#111111',dash:true,ring:dark?'#ff5a5a':'#111111'};
-  return {conn:dark?'#ffffff':'#16181d',dash:false,ring:null}; // D1
+  // ピンから伸びる線は、どのデザインでも昼は黒・夜は白（2026-12-23 ご指定）
+  const c=dark?'#ffffff':'#000000';
+  if(design===2)return {conn:c,dash:false,ring:null};
+  if(design===3)return {conn:c,dash:true,ring:dark?'#ff5a5a':'#111111'};
+  return {conn:c,dash:false,ring:null}; // D1
 }
 function labelText(pin){return (pin.label&&pin.label.text)||pin.name||'地点';}
 function makePinLabel(pin){
@@ -10319,7 +10321,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=16"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=16"><\/script><script src="img-export.js?v=25"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=16"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=17"><\/script><script src="img-export.js?v=26"><\/script><script src="road-wx.js?v=6"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>
