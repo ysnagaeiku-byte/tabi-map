@@ -3280,7 +3280,7 @@ function drawIso(mbData,sel,center){
 function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
 // アカウント連携（Googleログイン）：設定値が配信時に入っているときだけ読み込む（準備中のあいだは何も出ない）
-(function(){const k=window.__TABI_KEYS__||{},ok=v=>!!v&&!/^__.*__$/.test(v);if(FEST||RAIL||!ok(k.gclient)||!ok(k.fbkey))return;const s=document.createElement('script');s.src='account-sync.js?v=1';s.defer=true;document.head.appendChild(s);})();
+(function(){const k=window.__TABI_KEYS__||{},ok=v=>!!v&&!/^__.*__$/.test(v);if(FEST||RAIL||!ok(k.gclient)||!ok(k.fbkey))return;const s=document.createElement('script');s.src='account-sync.js?v=2';s.defer=true;document.head.appendChild(s);})();
 // ヘルプ（使い方）：初めて押したときに help.js を読み込む
 (function(){const b=document.getElementById('helpBtn');if(!b)return;let ld=null;
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}

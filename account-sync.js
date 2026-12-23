@@ -3,7 +3,7 @@
    考え方と、使い始めるまでの手順は docs/google-login-plan.md。
 
    ・ログイン＝Google の公式ボタン（Google Identity Services）→ 受け取った ID トークンを Firebase Authentication に渡す（REST。SDK は使わない）
-   ・保存先＝いまの「端末間で共有」と同じ Realtime Database の /users/<自分のID>/v1（本人だけが読み書きできる。docs/database.rules.json）
+   ・保存先＝いまの「端末間で共有」と同じ Realtime Database の /users/<自分のID>/v1（招待した本人だけが読み書きできる。docs/database.rules.json）
    ・中身は「内容のハッシュ」を名前にして置き、最後に目次（head）を1つ書き換える。目次は番号が1つ進むときだけ書ける（同時に書いても上書きし合わない）
    ・前回そろえたときの控え（base）と、この端末・クラウドの3つを見くらべて合わせる。消したものは消え、両方で変えたものは失わない
    ・送るもの：保存ピン・ピン集合・お気に入り・検索履歴・保存したレイヤー（写真も）・いまの地図の控え
@@ -103,7 +103,8 @@ async function token(){if(tok&&Date.now()<tokEnd-60000)return tok;if(!acct)throw
   catch(e){if(e.auth){acct=null;saveAcct();draw();throw new Error('ログインの期限が切れました。もう一度ログインしてください。');}throw e;}}
 const url=async p=>DB()+'/users/'+acct.uid+'/v1'+p+'.json?auth='+encodeURIComponent(await token());
 const req=async(p,o)=>{const r=await fetch(await url(p),Object.assign({cache:'no-store'},o));if(!r.ok){const e=new Error('保存先につながりません（'+r.status+'）');e.status=r.status;throw e;}return r.json();};
-const remote={async head(){const h=await req('/head');return h?{r:h.r,d:JSON.parse(h.d)}:null;},doc:h=>req('/doc/'+h),putDoc:(h,s)=>req('/doc/'+h,{method:'PUT',body:JSON.stringify(s)}),delDoc:h=>req('/doc/'+h,{method:'DELETE'}),
+const remote={async head(){let h;try{h=await req('/head');}catch(e){if(e.status===401||e.status===403)e.deny=true;throw e;}   // 名簿（/allow）に無い人は、読むところで断られる
+    return h?{r:h.r,d:JSON.parse(h.d)}:null;},doc:h=>req('/doc/'+h),putDoc:(h,s)=>req('/doc/'+h,{method:'PUT',body:JSON.stringify(s)}),delDoc:h=>req('/doc/'+h,{method:'DELETE'}),
   async putHead(r,d){try{await req('/head',{method:'PUT',body:JSON.stringify({r,at:{'.sv':'timestamp'},d:JSON.stringify(d)})});return true;}catch(e){if(e.status===401||e.status===403)return false;throw e;}}};   // 番号が合わないと断られる
 const local={dev,ask:async t=>confirm(t),base:()=>kv('get','base:'+acct.uid),setBase:b=>kv('put','base:'+acct.uid,b),
   async cols(){return {pins:savedPins.map(p=>Object.assign(JSON.parse(JSON.stringify(pinPlain(p))),{id:p.id,visible:p.visible!==false})),groups:getPinGroups(),favs:getFavs(),hist:getSearchHist()};},
@@ -114,18 +115,20 @@ const local={dev,ask:async t=>confirm(t),base:()=>kv('get','base:'+acct.uid),set
 const devName=()=>{const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad|Macintosh(?=.*Mobile)/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows PC':/Mac/.test(u)?'Mac':'別の端末';};
 let sig='';
 function sync(quiet){if(!acct)return Promise.resolve();if(busy)return busy;note='そろえています…';draw();
-  return busy=syncOnce(remote,local).then(r=>{
+  return busy=syncOnce(remote,local).then(async r=>{   // クラウドが空：自分で押したときだけ、この端末の内容で始め直せる
+    if(r.erased&&!quiet&&confirm('クラウドの内容が消去されています。\nこの端末の内容で、もう一度始めますか？')){await kv('del','base:'+acct.uid);r=await syncOnce(remote,local);}
     if(r.erased)note='クラウドの内容が消去されています。この端末の内容はそのままです。';else if(r.stopped)note='止めました。この端末の内容はそのままです。';else if(r.full)note='容量の上限（50MB）をこえました。写真の多い保存レイヤーを減らしてください。';
     else{last=Date.now();others=r.others;note='';if(r.cols.length||r.got||r.del){renderLayerPanel();if(activeTab==='custom')buildCustomPanel();if(typeof renderLayerSets==='function')renderLayerSets();if(!quiet){showStatus('ほかの端末の内容とそろえました',false);hideStatusLater();}}}
-  },e=>{note=navigator.onLine===false?'オフラインです。つながったときにそろえます。':e.message;}).finally(async()=>{busy=null;sig=await stamp().catch(()=>'');draw();});}
+  },e=>{if(e.deny){logout();note='このアカウントは、まだ招待されていません。この端末の内容はそのままです。';return;}note=navigator.onLine===false?'オフラインです。つながったときにそろえます。':e.message;}).finally(async()=>{busy=null;sig=await stamp().catch(()=>'');draw();});}
 const stamp=async()=>hash(['tabi_pins','tabi_pin_groups','tabi_favs','tabi_search_hist'].map(k=>localStorage.getItem(k)||'').join('|')+(await getLayerSets()).map(s=>s.id+s.name+(s.at||'')).join('|'));
 
 async function onGoogle(res){
   try{note='ログインしています…';draw();
     const j=await idp('https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp',{postBody:'id_token='+encodeURIComponent(res.credential)+'&providerId=google.com',requestUri:location.origin,returnSecureToken:true,returnIdpCredential:false});
     let prev='';try{prev=localStorage.getItem('tabi_acct_last')||'';}catch(e){}
-    if(prev&&prev!==j.localId&&!confirm('この端末には、前に別のアカウントでそろえた内容があります。\nいまの内容を「'+(j.displayName||j.email||'')+'」のアカウントに加えますか？')){note='ログインをやめました。';draw();return;}
-    acct={uid:j.localId,name:j.displayName||'',mail:j.email||'',rt:j.refreshToken};tok=j.idToken;tokEnd=Date.now()+j.expiresIn*1000;saveAcct();try{localStorage.setItem('tabi_acct_last',acct.uid);}catch(e){}
+    const who=await hash(String(j.email||j.localId).toLowerCase());
+    if(prev&&prev!==who&&!confirm('この端末には、前に別のアカウントでそろえた内容があります。\nいまの内容を「'+(j.displayName||j.email||'')+'」のアカウントに加えますか？')){note='ログインをやめました。';draw();return;}
+    acct={uid:j.localId,name:j.displayName||'',mail:j.email||'',rt:j.refreshToken};tok=j.idToken;tokEnd=Date.now()+j.expiresIn*1000;saveAcct();try{localStorage.setItem('tabi_acct_last',who);}catch(e){}
     await sync();
   }catch(e){note='ログインできませんでした（'+e.message+'）';draw();}
 }
