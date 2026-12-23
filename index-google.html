@@ -29,7 +29,7 @@
   function u(){var on=!x&&mq.matches;if(on===d.classList.contains('sp'))return;d.classList.toggle('sp',on);if(window.onSpChange)window.onSpChange();}u();
   try{mq.addEventListener('change',u);}catch(e){try{mq.addListener(u);}catch(_){}}})();</script>
 <!-- 配信時にGitHub ActionsがSecretからキーを注入（リポジトリ本体には実キーを置かない）。未注入時はプレースホルダのまま→端末ごとの手入力にフォールバック -->
-<script>window.__TABI_KEYS__={gmap:"__GMAP_KEY__",mapbox:"__MAPBOX_KEY__",festMapId:"__FEST_MAP_ID__"};</script>
+<script>window.__TABI_KEYS__={gmap:"__GMAP_KEY__",mapbox:"__MAPBOX_KEY__",festMapId:"__FEST_MAP_ID__",gclient:"__GOOGLE_CLIENT_ID__",fbkey:"__FIREBASE_WEB_KEY__"};</script>
 <script src="quake-live.js?v=4" defer></script><!-- 緊急地震速報・地震情報・津波の即時受信と黒帯（本体のあとに動く） -->
 <style>
   :root{
@@ -1969,6 +1969,7 @@
   html.sp:not(.fest) #customPanel .c-iso-t small{font-size:10px;}
   html:not(.fest) .sch-tag{background:#6e6e73;color:#fff;}
   html:not(.fest) .ly-caret{font-size:17px;line-height:1;}
+  html:not(.fest) #overlay .share-row .set-save{margin-top:0;}   /* 共有コードの欄と「読込」の高さをそろえる */
   /* 行程の「発」の時刻：時計の印で「21:50」が切れていたので印を隠す（文字の所を押して直せる） */
   html:not(.fest) .sch-t small{white-space:nowrap;}
   html:not(.fest) .sch-t :is(.dep-in,.restdep-in){width:47px;box-sizing:border-box;text-align:center;padding:2px 0;}
@@ -2217,6 +2218,7 @@
   <div class="set-sec owner-only" id="aiSetSec"><div class="set-label">AI旅行プランナー</div><input id="aiKeyMain" type="password" placeholder="アクセスキー（管理者から受け取ったもの）" autocomplete="off" spellcheck="false" /><button class="set-save ghost" id="aiKeyMainSave">保存</button><div class="set-help">キーを保存すると、検索バーに「AI」ボタンが出ます。キーはこの端末にだけ保存します。</div><div class="set-msg" id="aiKeyMainMsg"></div></div>
   <div class="set-sec owner-only"><div class="set-label">楽天トラベル連携</div><input id="rakInput" placeholder="楽天 applicationId" autocomplete="off" /><button class="set-save ghost" id="rakSave">保存</button><div class="set-msg" id="rakMsg"></div></div>
   <div class="set-sec owner-only"><div class="set-label">高速・有料の回避</div><input id="orsInput" placeholder="ORS APIキー" autocomplete="off" /><button class="set-save ghost" id="orsSave">保存</button><div class="set-msg" id="orsMsg"></div></div>
+  <div class="set-sec" id="acctSec" style="display:none;"></div>
   <div class="set-sec"><div class="set-label">保存したレイヤー</div><button class="set-save ghost" id="lsOpenBtn">保存したレイヤーを参照 / 読み込む</button><div class="set-help">現在のレイヤー（ルート・ピン・距離円）を<b>一括で名前を付けて保存</b>し、あとから呼び出せます（最大300件）。保存は<b>レイヤーパネル右上の「保存」</b>から行います。</div></div>
   <div class="set-sec" style="margin-bottom:0;"><div class="set-label">端末間で共有</div>
     <button class="set-save share-pub" id="sharePublish">この端末の内容を共有（コード発行）</button>
@@ -3277,12 +3279,14 @@ function drawIso(mbData,sel,center){
 }
 function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
+// アカウント連携（Googleログイン）：設定値が配信時に入っているときだけ読み込む（準備中のあいだは何も出ない）
+(function(){const k=window.__TABI_KEYS__||{},ok=v=>!!v&&!/^__.*__$/.test(v);if(FEST||RAIL||!ok(k.gclient)||!ok(k.fbkey))return;const s=document.createElement('script');s.src='account-sync.js?v=1';s.defer=true;document.head.appendChild(s);})();
 // ヘルプ（使い方）：初めて押したときに help.js を読み込む
 (function(){const b=document.getElementById('helpBtn');if(!b)return;let ld=null;
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=21';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=22';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -7433,13 +7437,17 @@ async function editsOut(e){if(!e||!e.items)return null;const imgs=[];for(const g
 async function editsIn(e){if(!e||!e.items)return null;const imgs=[];for(const g of e.imgs||[]){try{if(g.url){const b=await (await fetch(g.url)).blob();imgs.push({id:g.id,blob:b});}}catch(_){}}return {items:e.items,imgs};}
 async function setOut(s){const o={name:s.name,at:s.at||null,routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]};
   if(s.tracks&&s.tracks.length)o.tracks=s.tracks;const e=await editsOut(s.edits);if(e)o.edits=e;return o;}   // 軌跡・マップの編集（テキスト・付箋・図形・写真）も
-async function buildSharePayload(){
-  let layerSets=[];try{layerSets=await getLayerSets();}catch(e){layerSets=[];}
-  const sets=[];for(const s of layerSets||[])sets.push(await setOut(s));
-  // いまの地図（保存していないルート・距離円・軌跡・マップの編集も）を1件の保存レイヤーとして同梱
+// いまの地図（保存していないルート・距離円・軌跡・マップの編集も）を、保存レイヤー1件の形にする。何も無ければ null
+async function currentOut(){
   let current=null;try{const cur=serializeCurrentLayer(),tr=window.trackLog?trackLog.serialize():[],ed=window.mapEdit&&mapEdit.count()?await mapEdit.pack():null;
     if(cur.routes.length||cur.pins.length||cur.buffers.length||tr.length||ed){const d=new Date(),z=n=>String(n).padStart(2,'0');
       current=await setOut({name:'共有元の地図（'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+'）',at:d.toISOString(),routes:cur.routes,pins:cur.pins,buffers:cur.buffers,tracks:tr,edits:ed});}}catch(e){current=null;}
+  return current;
+}
+async function buildSharePayload(){
+  let layerSets=[];try{layerSets=await getLayerSets();}catch(e){layerSets=[];}
+  const sets=[];for(const s of layerSets||[])sets.push(await setOut(s));
+  const current=await currentOut();
   return {v:2,app:'tabi-map',created:new Date().toISOString(),
     pins:savedPins.map(p=>Object.assign(pinPlain(p),{visible:p.visible!==false})),
     pinGroups:getPinGroups(),

@@ -22,7 +22,7 @@ const groups={
  async route({page,shot}){const P=await page(false);
   await P.ev(go(TRIP));
   await shot(P,'route-all',{w:1500,m:['#routeSheet','#map']});
-  await shot(P,'route-pts',{clip:'#routeSheet',pad:6,w:840,m:['#geoInput + #ptList','#ptList button::経由@t','#locPtBtn + #reverse + #optBtn@r','#prefSeg@l','#depTime@l','#budgetTotal@l','#saveRouteBtn@l','#schedBtn@r','#gmapsBtn@l']});
+  await shot(P,'route-pts',{clip:'#routeSheet',pad:6,w:840,m:['#geoInput + #ptList','#ptList button::経由@t','#locPtBtn + #reverse + #optBtn@r','#prefSeg@l','#depTime@l','.rs-card:has(#rGrand)@l','#saveRouteBtn@l','#schedBtn@r','#gmapsBtn@l']});
   await P.ev(`const sh=$('routeSheet');sh.scrollTop=sh.scrollHeight;await w(700);`);
   await shot(P,'route-itin',{clip:'#routeSheet',pad:6,w:840,m:['.cd-header@l','#rwxSec','#restSec@l','.seg-rail@l','.dep-in@r']});
   await P.ev(`$('saveRouteBtn').click();await w(1200);$('settleBtn').click();await w(700);for(let i=0;i<3;i++){document.querySelector('.stl-pm[data-d="1"]').click();await w(200);}await w(400);`);

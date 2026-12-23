@@ -28,7 +28,7 @@ jobs:
           for f in index.html index-google.html index-senshu.html index-rail.html rail-fare.js rail-mode.js rail-schem.js rail-dia.js manifest.json sw.js \
                    apple-touch-icon.png icon-192.png icon-512.png .nojekyll \
                    manifest-senshu.json manifest-owner.json icon-senshu-192.png icon-senshu-512.png icon-senshu-maskable-512.png apple-touch-icon-senshu.png \
-                   ai-advisor.js track-log.js road-wx.js map-edit.js sched-anno.js img-export.js jp-places.json ski-areas.json airports.json shinkansen.json shinkansen-line.json help.js fest-vehicle-tracking.js fest-schedule.js fest-advanced.js fest-floor.js quake-live.js shutoko-od.json \
+                   ai-advisor.js track-log.js road-wx.js map-edit.js sched-anno.js img-export.js jp-places.json ski-areas.json airports.json shinkansen.json shinkansen-line.json help.js account-sync.js fest-vehicle-tracking.js fest-schedule.js fest-advanced.js fest-floor.js quake-live.js shutoko-od.json \
                    fest-3d.json fest-dem.json fest-rail.json fest-shiro.json fest-terr.json \
                    fest-map-style.json fest-map-style-dark.json; do
             cp "$f" dist-pages/
@@ -55,6 +55,8 @@ jobs:
           GMAP_KEY: ${{ secrets.GMAP_KEY }}
           MAPBOX_KEY: ${{ secrets.MAPBOX_KEY }}
           FEST_MAP_ID: ${{ secrets.FEST_MAP_ID }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          FIREBASE_WEB_KEY: ${{ secrets.FIREBASE_WEB_KEY }}
         run: |
           python3 - <<'PY'
           import os
@@ -66,6 +68,11 @@ jobs:
           s = s.replace('__GMAP_KEY__',  gk)
           s = s.replace('__MAPBOX_KEY__', mk)
           s = s.replace('__FEST_MAP_ID__', fm)
+          # アカウント連携（Googleログイン）。未登録なら空になり、画面には何も出ない
+          for k in ('GOOGLE_CLIENT_ID', 'FIREBASE_WEB_KEY'):
+              v = os.environ.get(k, '').strip()
+              s = s.replace('__' + k + '__', v)
+              print(k, 'set:', bool(v))
           open(p, 'w', encoding='utf-8').write(s)
           # 注入確認（キー値そのものはログに出さない）
           print('gmap injected:', '__GMAP_KEY__' not in s and bool(gk))
