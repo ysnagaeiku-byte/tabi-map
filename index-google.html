@@ -1970,6 +1970,11 @@
   html:not(.fest) .sch-tag{background:#6e6e73;color:#fff;}
   html:not(.fest) .ly-caret{font-size:17px;line-height:1;}
   html:not(.fest) #overlay .share-row .set-save{margin-top:0;}   /* 共有コードの欄と「読込」の高さをそろえる */
+  /* スマホの右側のボタン：絵だけでは分かりにくいので名前を付ける（PCと同じ角丸の四角） */
+  @media (max-width:600px){
+    html:not(.fest):not(.rail) :is(#myLocFab,#trackFab,#layerBtn,#settleBtn,#imgBtn){width:48px;height:48px;border-radius:14px;gap:2px;}
+    html:not(.fest):not(.rail) :is(#myLocFab,#trackFab,#layerBtn,#settleBtn,#imgBtn) small{display:block;white-space:nowrap;}
+  }
   /* 行程の「発」の時刻：時計の印で「21:50」が切れていたので印を隠す（文字の所を押して直せる） */
   html:not(.fest) .sch-t small{white-space:nowrap;}
   html:not(.fest) .sch-t :is(.dep-in,.restdep-in){width:47px;box-sizing:border-box;text-align:center;padding:2px 0;}
@@ -2225,7 +2230,7 @@
     <div id="shareCodeBox" class="share-code-box"></div>
     <div class="share-row"><input id="shareCodeInput" class="share-code-in" placeholder="共有コード（例 K7M2QP）" autocomplete="off" maxlength="8" /><button class="set-save ghost share-imp" id="shareImport">読込</button></div>
     <div class="set-msg" id="shareMsg"></div>
-    <div class="set-help">保存ピン・ピン集合・保存レイヤーと<b>いまの地図</b>（テキスト・付箋・図形・写真、ピンの色・メモ・地名ラベル、ルート・距離円・軌跡）を、共有コードで別端末に引き継げます。片方で「共有」→表示されたコードを、もう片方で入力→「読込」（既存に<b>追加</b>）。</div>
+    <div class="set-help">保存ピン・ピン集合・保存レイヤーと<b>いまの地図</b>（テキスト・付箋・図形・写真、ピンの色・メモ・地名ラベル、ルート・距離円・軌跡）を、共有コードで別端末に引き継げます。片方で「共有」→表示されたコードを、もう片方で入力→「読込」（既存に<b>追加</b>）。コードの期限は<b>1年</b>です。</div>
   </div>
 </div></div>
 
@@ -3048,7 +3053,7 @@ window.initGMap=function(){
     // 防災トグルの復元（地図準備後）。津波情報・地震情報・緊急地震速報は既定で受信する（メニューで止めた端末は止めたまま）
     if(localStorage.getItem(TSU_KEY)!=='0')setTsunami(true,true);
     if(localStorage.getItem(QK_KEY)!=='0')setQuake(true,true);
-    if(!FEST&&!RAIL&&localStorage.getItem(WXM_KEY)!=='0')toggleWeatherMode(true);   // ドライブ版は天気予報（都道府県を押すと天気）も既定でON
+    if(!FEST&&!RAIL&&localStorage.getItem(WXM_KEY)==='1')toggleWeatherMode(true);   // 天気予報（都道府県を押すと天気）は初めはオフ。機能メニューでオンにした端末だけ戻す
     if(!FEST){baseBarInit();prefLineInit();}                                  // 地図の種類（標準・白地図・航空）と、都道府県の境界の極細線
     if(RAIL&&window.railBoot)window.railBoot();                               // 鉄道マップ：路線の表示・都道府県タップ
   });});
@@ -3286,7 +3291,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=22';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=23';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
@@ -3463,7 +3468,7 @@ function speedChip(show){const c=document.getElementById('speedChip');if(!c)retu
 function liveFabUi(){
   const fab=document.getElementById('trackFab');if(!fab)return;const sm=fab.querySelector('small');
   fab.classList.toggle('on',liveWatchId!=null);
-  if(sm)sm.textContent=liveWatchId==null?'追跡':(liveFollow?'追跡中':'追従再開');
+  if(sm)sm.textContent=!FEST?(liveWatchId!=null&&!liveFollow?'追従再開':'タクシー'):liveWatchId==null?'追跡':(liveFollow?'追跡中':'追従再開');   // ドライブ版の名前は「タクシー」（動いているかは色で分かる）
 }
 function updateLiveLoc(lat,lng,acc){
   try{locWx(lat,lng,false);}catch(e){}
@@ -6124,7 +6129,7 @@ function makeOverzoomMapType(cfg){
     releaseTile(){}
   };
 }
-function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.classList.toggle('on',rainOn||snowOn||lpOn||trafficOn||(FEST&&wxOn));}   // 既定でONのもの（地震情報・津波情報、ドライブ版の天気予報）は数えない
+function updateToolBtn(){const b=document.getElementById('toolBtn');if(b)b.classList.toggle('on',rainOn||snowOn||lpOn||trafficOn||wxOn);}   // 既定でONのもの（地震情報・津波情報）は数えない
 function renderToolMenu(){
   const set=(id,on,busy)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle('on',!!on);el.classList.toggle('busy',!!busy);};
   set('tmRain',rainOn);set('tmSnow',snowOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
@@ -7445,11 +7450,25 @@ async function currentOut(){
       current=await setOut({name:'共有元の地図（'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+'）',at:d.toISOString(),routes:cur.routes,pins:cur.pins,buffers:cur.buffers,tracks:tr,edits:ed});}}catch(e){current=null;}
   return current;
 }
+// 共有コードの期限は1年。過ぎたものは読み込めず、預けた内容も消す（発行した端末でも、期限が来たら片づける）
+const SHARE_MINE='tabi_share_codes';
+const shareExpOf=t=>{const d=new Date(t);if(isNaN(d))return null;d.setFullYear(d.getFullYear()+1);return +d;};
+const shareMine=()=>{try{const a=JSON.parse(localStorage.getItem(SHARE_MINE)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}};
+const shareDate=t=>{const d=new Date(t);return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate();};
+async function shareSweep(){
+  const db=shareDbUrl(),all=shareMine(),old=all.filter(x=>x&&x.e<Date.now());if(!db||!old.length)return;const done=[];
+  for(const x of old)try{   // 同じコードが別の内容で使われていたら消さない（預けた側の期限を確かめてから）
+    const r=await fetch(db+'/shares/'+x.c+'/exp.json',{cache:'no-store'});if(!r.ok)continue;const e=await r.json();
+    if(e!=null&&e<Date.now()){const q=await fetch(db+'/shares/'+x.c+'.json',{method:'DELETE'});if(!q.ok)continue;}done.push(x.c);
+  }catch(e){}
+  try{localStorage.setItem(SHARE_MINE,JSON.stringify(shareMine().filter(x=>!done.includes(x.c)||x.e>=Date.now())));}catch(e){}
+}
+setTimeout(()=>shareSweep().catch(()=>{}),20000);
 async function buildSharePayload(){
   let layerSets=[];try{layerSets=await getLayerSets();}catch(e){layerSets=[];}
   const sets=[];for(const s of layerSets||[])sets.push(await setOut(s));
   const current=await currentOut();
-  return {v:2,app:'tabi-map',created:new Date().toISOString(),
+  const now=new Date();return {v:2,app:'tabi-map',created:now.toISOString(),exp:shareExpOf(now),
     pins:savedPins.map(p=>Object.assign(pinPlain(p),{visible:p.visible!==false})),
     pinGroups:getPinGroups(),
     layerSets:sets,current};
@@ -7467,7 +7486,8 @@ async function sharePublish(){
     const code=genShareCode();
     const res=await fetch(db+'/shares/'+code+'.json',{method:'PUT',body});
     if(!res.ok){const t=await res.text().catch(()=>'');throw new Error('HTTP '+res.status+(t?(' '+t.slice(0,120)):''));}
-    if(box){box.innerHTML='<div class="code">'+code+'</div><div class="code-cap">もう片方の端末の「設定 → 端末間で共有」にこのコードを入れて「読込」（コードを押すとコピー）</div>';
+    if(box){box.innerHTML='<div class="code">'+code+'</div><div class="code-cap">もう片方の端末の「設定 → 端末間で共有」にこのコードを入れて「読込」（コードを押すとコピー）<br>'+shareDate(payload.exp)+' まで使えます</div>';
+      try{localStorage.setItem(SHARE_MINE,JSON.stringify(shareMine().concat({c:code,e:payload.exp}).slice(-200)));}catch(e){}
       const codeEl=box.querySelector('.code');if(codeEl)codeEl.onclick=()=>{try{navigator.clipboard.writeText(code);shareMsg('コードをコピーしました：'+code);}catch(e){shareMsg('コード：'+code);}};}
     shareMsg('発行しました：'+code+'（ピン'+payload.pins.length+'・ピン集合'+payload.pinGroups.length+'・レイヤー'+payload.layerSets.length+(payload.current?'・いまの地図':'')+'）');
   }catch(e){shareMsg('アップロード失敗：'+e.message+'（URL/ルールをご確認ください）',false);}
@@ -7483,8 +7503,10 @@ async function shareImportRun(){
     if(!res.ok)throw new Error('HTTP '+res.status);
     const data=await res.json();
     if(!data||typeof data!=='object'){shareMsg('コードが見つかりませんでした：'+raw,false);return;}
+    const exp=typeof data.exp==='number'?data.exp:shareExpOf(data.created);   // 期限を付ける前に発行したコードは、発行日から1年
+    if(exp&&exp<Date.now()){fetch(db+'/shares/'+raw+'.json',{method:'DELETE'}).catch(()=>{});shareMsg('このコードは期限（1年）が切れています。送る側で、もう一度コードを発行してください。',false);return;}
     const np=(data.pins||[]).length,ng=(data.pinGroups||[]).length,nl=(data.layerSets||[]).length;
-    if(!confirm('共有データを取り込みます（既存に追加）。\nピン '+np+'件 / ピン集合 '+ng+'件 / 保存レイヤー '+nl+'件'+(data.current?' / 共有元の地図':'')+'\nよろしいですか？'))return;
+    if(!confirm('共有データを取り込みます（既存に追加）。\nピン '+np+'件 / ピン集合 '+ng+'件 / 保存レイヤー '+nl+'件'+(data.current?' / 共有元の地図':'')+'\nよろしいですか？')){shareMsg('読み込みをやめました');return;}
     const added=await mergeSharedData(data);
     if(added.currentId&&confirm('共有元の地図（テキスト・ピンの強調表示・ルートなど一式）を、いまの地図に表示しますか？\n（あとから 設定→「保存したレイヤー」でも読み込めます）'))await loadLayerSet(added.currentId);
     shareMsg('取り込みました：ピン+'+added.pins+(added.updated?'（既存'+added.updated+'件にラベル等を反映）':'')+' / ピン集合+'+added.groups+' / レイヤー+'+added.layers);
@@ -7576,7 +7598,7 @@ document.getElementById('geoBtn').onclick=doGeocode;
   ts.addEventListener('blur',()=>setTimeout(()=>{if(!ts.value.trim()){const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';}},220));
   tc.onclick=()=>{ts.value='';tc.classList.remove('show');const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';};
 })();
-if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='追跡（タクシーメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
+if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='タクシー（現在地の追跡とメーター）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';f.setAttribute('aria-label','タクシー（追跡）');f.querySelector('small').textContent='タクシー';   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
   f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
 function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet.classList.contains('open')&&!routeSheet.classList.contains('collapsed'))?(innerHeight<=520?{top:70,right:70,bottom:30,left:routeSheet.offsetWidth+30}:{top:110,right:90,bottom:50,left:430}):60;}   // 横長のスマホはパネルの幅に合わせる
 // 上から下りているパネル（カスタム・アイソクロンマップ・観光特集）に隠れないよう、地図を合わせるときの余白を求める（左に避けるか上に避けるか、広く見える方）
