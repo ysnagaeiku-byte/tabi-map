@@ -2001,7 +2001,7 @@
     html.sp{--bar:#ffffff;--bpad:max(0px,calc(env(safe-area-inset-bottom) - 10px - var(--spgap,0px)));--bbh:calc(51px + var(--bpad));--sab:var(--bbh);--rsh:calc(46dvh + var(--bbh));background:var(--bar);}
     html.sp[data-theme="dark"]{--bar:#1c1c1e;}
     html.sp body{background:transparent;}   /* iPhone で下に残る所は html の色になる → 帯と同じ色でつなげる */
-    html.sp #map{height:auto;bottom:var(--bbh);}
+    html.sp #map{position:fixed !important;height:auto;bottom:var(--bbh);}   /* 帯と同じ基準（画面の本当の下端）で置く。absolute だと、iPhone のホーム画面から開いたときに上のバーの分だけ手前で終わり、帯との間に黒い隙間が出る */
     html.sp #spBar{display:block;position:fixed;left:0;right:0;bottom:0;height:var(--bbh);z-index:1055;background:var(--bar);box-shadow:0 -.5px 0 var(--sep),0 -4px 16px rgba(0,0,0,.05);touch-action:none;}
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#trackFab,#layerBtn,#myLocFab){right:auto;bottom:var(--bpad) !important;width:20%;height:51px;border-radius:0;background:none;box-shadow:none;color:var(--fg);gap:3px;padding:0;z-index:1056;touch-action:manipulation;}
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#layerBtn,#myLocFab) .svgi{width:23px;height:23px;stroke-width:1.7;}
