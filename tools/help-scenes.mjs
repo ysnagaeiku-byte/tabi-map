@@ -6,10 +6,11 @@ const LONG=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:36.2387,lng
 const FIND=(q)=>`$('topSearch').focus();$('topSearch').value='${q}';$('topSearch').dispatchEvent(new Event('input'));await w(2500);`;
 const BTN=(t)=>`{const b=[...document.querySelectorAll('.gm-style-iw button')].find(b=>b.textContent.includes('${t}'));b.click();}`;
 const JP=(z,lat,lng)=>`map.setZoom(${z});map.setCenter({lat:${lat},lng:${lng}});`;
+const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r'];
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
-  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::観光特集 + .tab::ルート@b','#helpBtn + #setBtn@l','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
+  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::ルート@b','#helpBtn + #setBtn@l','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
   await P.ev(FIND('河口湖'));
   await shot(P,'search',{clip:[0,0,600,260],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
   await P.ev(`document.querySelector('#topResults .tr-item').click();await w(3500);document.activeElement&&document.activeElement.blur();`);
@@ -18,6 +19,18 @@ const groups={
   await shot(P,'rings',{clip:[240,150,700,470]});
   await P.ev(FIND('箱根湯本駅')+`document.querySelector('#topResults .tr-item').click();await w(1500);`+FIND('松本城')+`document.querySelector('#topResults .tr-item').click();await w(1500);clearAllObjects();await w(500);${JP(10,35.36,138.95)}$('topSearch').blur();await w(300);$('topSearch').value='';$('topSearch').focus();$('topSearch').click();await w(2500);`);
   await shot(P,'hist',{clip:[0,0,600,270],w:1000,m:[]});
+  await P.close();},
+ async road({page,shot}){const P=await page(false);
+  await P.ev(FIND('東名')+`document.querySelector('#topResults .tr-road').click();await w(5000);$('topSearch').blur();await w(500);`);
+  await shot(P,'road',{w:1300,m:['#topSearch@b','.popup h3@r','.rd-pop button::地図に残す@b','.rd-pop button::色 + .rd-pop button::消@b']});
+  await P.close();},
+ async lbl({page,shot}){const P=await page(false);
+  await P.ev(JP(12,35.36,139.05)+`await w(3500);`);await shot(P,'lbl-on',{clip:[330,56,850,500],w:800});
+  await P.ev(`document.querySelectorAll('#lblSeg button').forEach(b=>b.click());await w(4000);`);await shot(P,'lbl-off',{clip:[330,56,850,500],w:800});
+  await P.close();},
+ async alt({page,shot}){const P=await page(false);
+  await P.ev(go([{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:35.2333,lng:139.1036,label:'箱根湯本駅',stay:0}]));
+  await shot(P,'route-alt',{w:1300});
   await P.close();},
  async route({page,shot}){const P=await page(false);
   await P.ev(go(TRIP));
@@ -55,7 +68,7 @@ const groups={
   await shot(P,'iso',{clip:[150,120,860,600]});
   await P.close();},
  async tour({page,shot}){const P=await page(false);
-  await P.ev(JP(9,36.2,138)+`selectTab('tour');await w(1500);const p=$('tgPref');p.value=[...p.options].find(o=>o.textContent.includes('新潟')).value;p.dispatchEvent(new Event('change',{bubbles:true}));await w(3500);`);
+  await P.ev(JP(9,36.2,138)+`selectTab('tour');for(let i=0;i<30&&!$('tgPref');i++)await w(400);await w(600);const p=$('tgPref');p.value=[...p.options].find(o=>o.textContent.includes('新潟')).value;p.dispatchEvent(new Event('change',{bubbles:true}));await w(3500);`);
   console.log('観光特集の写真',await P.ev(`return document.querySelectorAll('#tourPanel img').length`),'枚（0 の県を選ぶ）');
   await shot(P,'tour',{w:1100,clip:[0,0,860,640],m:['#tgPref@l','.tg-cats@l','#tgMin@r']});
   await P.close();},
@@ -99,7 +112,7 @@ const groups={
   await P.ev(`$('tmTraffic').click();await w(300);$('tmSapa').click();await w(2500);toggleToolMenu(false);await w(500);`);
   await shot(P,'sapa',{clip:'#sapaOverlay .modal,.overlay.open .modal',pad:14,w:760});
   await P.ev(`$('sapaClose').click();$('setBtn').click();await w(900);`);
-  await shot(P,'set',{clip:'.overlay.open .modal',pad:14,w:760});
+  await P.ev(`document.querySelectorAll('.overlay.open .modal *').forEach(e=>e.scrollTop=0);`);await shot(P,'set',{clip:'.overlay.open .modal',pad:14,w:760,m:SETM});
   await P.ev(`$('setClose').click();await w(400);${JP(9,35.6,138.6)}await w(2500);`);await P.ev(`if(!wxOn)toggleWeatherMode();for(let i=0;i<20&&!wxOn;i++)await w(300);await w(3500);`);await P.click(600,330);await P.ev(`for(let i=0;i<20&&!$('wxOverlay').classList.contains('open');i++)await w(400);await w(3500);`);
   await shot(P,'weather',{clip:'#wxOverlay .modal',pad:14,w:760});
   await P.close();},

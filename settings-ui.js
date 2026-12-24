@@ -1,0 +1,119 @@
+// 設定画面（ドライブ版）
+// もとの設定の部品（入力欄・ボタン・メッセージ）はそのまま使い、並べ方と見た目だけを組み直す。本祭支援ツール・鉄道マップの設定画面は変えない。
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id), root = $('overlay'), modal = root && root.querySelector('.modal'); if (!modal) return;
+  const svg = d => '<svg class="svgi" viewBox="0 0 24 24">' + d + '</svg>';
+  const IC = {
+    car: '<path d="M4.5 16.5v-4l2-5.2A2 2 0 0 1 8.4 6h7.2a2 2 0 0 1 1.9 1.3l2 5.2v4z"/><path d="M4.8 12h14.4M6.5 16.5V19M17.5 16.5V19"/><path d="M7.8 14.3v.1M16.2 14.3v.1"/>',
+    fest: '<path d="M5 21V4M5 4.5h12.5l-2.6 4 2.6 4H5"/>',
+    rail: '<rect x="6" y="3.5" width="12" height="13" rx="3"/><path d="M6 10.5h12M9 13.6v.1M15 13.6v.1M8.5 16.5 6.5 20M15.5 16.5l2 3.5"/>',
+    layer: '<path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="M4 12.5 12 17l8-4.5M4 16.3l8 4.4 8-4.4"/>',
+    send: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="15" y="9" width="6" height="10" rx="1.6"/><path d="M12.8 5.2h4.4M15.4 3.2l2 2-2 2"/>',
+    up: '<path d="M12 15V4.5M8 8.3l4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>',
+    down: '<path d="M12 4.5V15M8 11.2l4 4 4-4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>',
+    info: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 9.5v3.6M12 6.9v.1"/>',
+    map: '<path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>',
+    iso: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12v.1"/>',
+    ai: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
+    bed: '<path d="M3.5 18.5v-12M3.5 15.5h17v3M20.5 15.5v-2.8a2.7 2.7 0 0 0-2.7-2.7H10v5.5"/><circle cx="6.8" cy="11.8" r="1.6"/>',
+    eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    go: '<path d="M9.5 6l6 6-6 6"/>',
+  };
+  const inj = n => { const v = (window.__TABI_KEYS__ || {})[n]; return !!v && !/^__.*__$/.test(v); }, ls = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  // 外部サービス：[印, 色, 名前, 使いみち, 入力欄, 保存ボタン, メッセージ, 保存先, 共通キー, 説明]
+  const SV = [
+    ['map', '#34a853', 'Google マップ', '地図・検索・ルート', 'gmapInput', 'gmapSave', 'gmapMsg', 'tabi_gmap_key', 'gmap', 'Maps JavaScript API・Directions API・Routes API を有効にし、HTTPリファラー制限を付けたキーを入れます。保存すると画面を読み込み直します。'],
+    ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', 'mbxInput', 'mbxSave', 'mbxMsg', 'tabi_mapbox_key', 'mapbox', 'Mapbox の公開トークン（pk. で始まるもの）を入れます。URL制限を付けておくと安心です。'],
+    ['ai', '#7048e8', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
+    ['bed', '#e8590c', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
+  ];
+  const tile = (ic, c) => `<span class="sx-ic" style="--c:${c}">${svg(IC[ic])}</span>`;
+  const box = document.createElement('div'); box.id = 'sxBox';
+  box.innerHTML = `
+  <div class="sx-sec owner-only"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
+  <div class="sx-sec" id="sxAcct"></div>
+  <div class="sx-sec"><div class="sx-h">地図のデータ</div>
+    <div class="sx-card"><button type="button" class="sx-row" id="sxLs">${tile('layer', '#1c7ed6')}<span class="sx-tx"><b>保存したレイヤー</b><small>まとめて保存した地図を開く</small></span><span class="sx-n" id="sxLsN"></span><i class="sx-go">${svg(IC.go)}</i></button></div>
+    <div class="sx-card sx-share"><div class="sx-row sx-flat">${tile('send', '#0ca678')}<span class="sx-tx"><b>ほかの端末に引き継ぐ</b><small>ピン・レイヤー・いまの地図をまとめて</small></span></div>
+      <div class="sx-duo"><div class="sx-half"><div class="sx-hh">${svg(IC.up)}渡す</div><p>コードを相手に伝えます</p><div id="sxPub"></div></div>
+      <div class="sx-half"><div class="sx-hh">${svg(IC.down)}受け取る</div><div id="sxIn"></div></div></div>
+      <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
+  <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
+    <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>`;
+  modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
+  modal.appendChild(box); root.classList.add('sx');
+
+  // アプリの切り替え
+  [['verGoogle', 'car', '#1c7ed6', 'ドライブ'], ['verTest', 'fest', '#e8590c', '本祭支援'], ['verRail', 'rail', '#2f9e44', '鉄道マップ']].forEach(([id, ic, c, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic, c) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
+  // データの引き継ぎ：もとのボタンと入力欄をはめ込む
+  const mv = (id, to) => { const e = $(id); if (e) $(to).appendChild(e); return e; };
+  const pub = mv('sharePublish', 'sxPub'); if (pub) pub.textContent = 'コードを発行';
+  const ci = mv('shareCodeInput', 'sxIn'); if (ci) ci.placeholder = 'コードを入力'; mv('shareImport', 'sxIn');
+  mv('shareCodeBox', 'sxCode'); mv('shareMsg', 'sxCode'); mv('acctSec', 'sxAcct');
+  $('sxLs').onclick = () => $('lsOpenBtn').click();
+  $('sxAdv').onclick = () => { $('advSearchBtn').click(); refresh(); };
+  // サービスの接続：1行ずつ。押すと入力欄が開く
+  SV.forEach(([ic, c, n, use, inp, btn, msg, key, common, note]) => {
+    const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common;
+    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed"><div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div><div class="sx-note">${note}空のまま保存すると解除します。</div></div>`;
+    const i = $(inp), b = $(btn), m = $(msg); if (!i || !b) return;
+    i.type = 'text'; i.classList.add('sx-mask'); i.setAttribute('aria-label', n + 'のキー'); b.textContent = '保存';
+    w.querySelector('.sx-inp').prepend(i); w.querySelector('.sx-line').appendChild(b); if (m) w.querySelector('.sx-line').after(m);
+    w.querySelector('.sx-eye').onclick = e => { const on = i.classList.toggle('sx-mask'); e.currentTarget.classList.toggle('on', !on); };
+    w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; setTimeout(() => w.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0); } };
+    b.addEventListener('click', () => setTimeout(refresh, 0)); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } });
+    $('sxSv').appendChild(w);
+  });
+
+  function refresh() {
+    document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
+       s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
+    const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
+    if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
+    $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
+  }
+  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); modal.scrollTop = 0; });
+  refresh();
+
+  const css = document.createElement('style');
+  css.textContent = `
+#overlay.sx .modal{max-width:410px;padding:16px 14px 18px;border-radius:22px;background:#f3f4f8;}
+html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
+#overlay.sx .modal-h{position:sticky;top:-16px;z-index:3;margin:-16px -14px 6px;padding:16px 18px 8px;background:#f3f4f8;} html[data-theme="dark"] #overlay.sx .modal-h{background:#1c1c1f;} #overlay.sx .modal-h b{font-size:19px;}
+#overlay.sx .sx-old{display:none!important;}
+.sx-sec+.sx-sec{margin-top:16px;}
+.sx-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 7px;font-size:12.5px;font-weight:600;color:var(--muted);} .sx-h span{font-size:11px;font-weight:500;}
+.sx-card{border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-card{background:#2b2b2f;box-shadow:none;}
+.sx-card+.sx-card{margin-top:8px;}
+.sx-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 12px;border:none;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer;}
+.sx-flat{cursor:default;} button.sx-row:active{background:var(--fill);}
+.sx-ic{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--c);background-image:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,0) 65%);} .sx-ic .svgi{width:20px;height:20px;}
+.sx-tx{flex:1;min-width:0;} .sx-tx b{display:block;font-size:14.5px;font-weight:600;line-height:1.3;} .sx-tx small{display:block;margin-top:1px;font-size:11.5px;line-height:1.4;color:var(--muted);}
+.sx-go{flex:none;display:flex;color:var(--muted);opacity:.6;transition:transform .18s;} .sx-go .svgi{width:16px;height:16px;}
+.sx-n{flex:none;font-size:13px;color:var(--muted);}
+.sx-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.sx-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:16px;background:#fff;color:var(--fg);text-decoration:none;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-app{background:#2b2b2f;}
+.sx-app .sx-ic{width:40px;height:40px;border-radius:12px;} .sx-app .sx-ic .svgi{width:24px;height:24px;} .sx-app b{font-size:12.5px;font-weight:600;}
+.sx-app small{position:absolute;top:6px;right:6px;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:600;color:var(--accent);background:var(--accent-weak);} .sx-app.on{box-shadow:0 0 0 2px var(--accent);}
+.sx-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;}
+.sx-half{display:flex;flex-direction:column;padding:10px;border-radius:13px;background:var(--fill);} .sx-half p{margin:0 0 8px;font-size:11.5px;line-height:1.4;color:var(--muted);flex:1;}
+.sx-hh{display:flex;align-items:center;gap:5px;margin-bottom:6px;font-size:13px;font-weight:600;} .sx-hh .svgi{width:16px;height:16px;color:#0ca678;}
+#sxIn{display:flex;flex-direction:column;justify-content:space-between;gap:7px;flex:1;}
+html:not(.fest) #overlay.sx #sxPub .set-save,html:not(.fest) #overlay.sx #sxIn .set-save{width:100%;min-height:36px;margin:0;padding:0 8px;border-radius:10px;font-size:13px;}
+html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:36px;padding:0 10px;border:none;border-radius:10px;background:#fff;color:var(--fg);font-size:16px;letter-spacing:2px;text-align:center;box-sizing:border-box;} html[data-theme="dark"]:not(.fest) #overlay.sx #shareCodeInput{background:#1c1c1f;} #shareCodeInput::placeholder{font-size:12.5px;letter-spacing:0;}
+#sxCode{padding:0 12px;} #sxCode .set-msg:empty{display:none;}
+.sx-note{padding:8px 14px 12px;font-size:11.5px;line-height:1.5;color:var(--muted);}
+.sx-sw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:var(--fill-2,rgba(120,120,128,.24));transition:background .18s;} .sx-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s;} .on>.sx-sw{background:#34c759;} .on>.sx-sw::after{transform:translateX(18px);}
+.sx-sv+.sx-sv,.sx-sv.open+.sx-sv{border-top:.5px solid var(--sep,var(--line));}
+.sx-st{flex:none;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#1b7f3b;background:rgba(52,199,89,.16);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#5fdc82;}
+.sx-ed{display:none;} .sx-sv.open .sx-ed{display:block;} .sx-sv.open .sx-go{transform:rotate(90deg);}
+.sx-line{display:flex;gap:8px;padding:0 12px;} .sx-inp{position:relative;flex:1;min-width:0;}
+html:not(.fest) #overlay.sx .sx-inp input{width:100%;height:38px;padding:0 36px 0 11px;border:none;border-radius:10px;background:var(--fill);color:var(--fg);font-size:14px;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-inp input{font-size:16px;} .sx-inp input::placeholder{font-size:12.5px;}
+.sx-mask{-webkit-text-security:disc;} .sx-mask:placeholder-shown{-webkit-text-security:none;}
+.sx-eye{position:absolute;right:2px;top:2px;width:34px;height:34px;border:none;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;} .sx-eye .svgi{width:18px;height:18px;} .sx-eye.on{color:var(--accent);}
+html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin:0;padding:0 16px;border-radius:10px;font-size:13.5px;}
+#overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
+  document.head.appendChild(css);
+  window.settingsUi = { refresh };
+})();

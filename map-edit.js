@@ -52,7 +52,7 @@ const NOTES=['#ffe27a','#ffc9a3','#ffb8c9','#d9c7ff','#b5dcff','#bff0c9','#fffff
 const isCol=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const isLine=it=>it.t==='shape'&&(it.sh==='line'||it.sh==='arrow');
 
-let items=[],sel=null,on=false,ov=null,box=null,selEl=null,editing=null,pal=null,shMenu=false,phMenu=false,phFr='w',expanded=true,nAdd=0;
+let items=[],sel=null,on=false,ov=null,box=null,selEl=null,editing=null,pal=null,shMenu=false,phMenu=false,phFr='w',expanded=false,nAdd=0;
 // 手書き：penMenu＝ペンの段を開いている／penMode＝使っている道具（null＝地図を動かせる）／drawId＝いま書き足している手書き（地図を動かすと新しい手書きになる）
 let mini=false;   // パネルをたたんだ（細い帯だけ）
 const FREE=t=>t==='text'||t==='note';   // 文字と付箋は、編集タブを開いていなくても動かせる・書き換えられる

@@ -8,6 +8,7 @@
 //   地震情報は神奈川県で震度3以上のとき、ぬり分けて黒帯にも流す（神奈川県を含む速報に続く地震情報は、震度にかかわらず黒帯に流す）。
 // 緊急地震速報は、その地震の震度の情報が届くまで流し続ける。震度の情報は、最大震度4までは3分、5弱・5強は10分、6弱以上は1時間出す。
 // 津波注意報・津波警報・大津波警報が出ているあいだは、黒帯の2行目に並べて流す。どれも参考（気象庁・自治体の発表に従う）。
+// ドライブ版だけ：気象庁の特別警報が出ているあいだは、帯のいちばん下の行に流す（上から 緊急地震速報・地震情報 → 津波 → 特別警報）。
 (function () {
   'use strict';
   if (window.quakeLive) return;
@@ -208,15 +209,21 @@
   let sea = null;
   function lines() {
     let l1 = '';
+    const sp = FM ? '' : spTxt;
     if (st.eew && st.eew.shown) l1 = eewHtml(st.eew);
     else if (st.cancel) l1 = cancelHtml(st.cancel.e);
     else { const ev = latest(bandOk); if (ev) l1 = quakeHtml(ev); }
+    if (sp) {   // 特別警報が出ているあいだは、津波も必ず帯の中（特別警報の上の行）に出す
+      const tb = !st.tsu && typeof curTsunamiBanner !== 'undefined' && curTsunamiBanner;
+      const l2 = st.tsu ? tsuHtml(st.tsu) : tb ? it(tb.html) : sea || '';
+      return { l1, l2, l3: sp, sea2: !st.tsu && !tb && !!sea };
+    }
     if (l1) return { l1: l1 + (sea && !st.tsu ? sea : ''), l2: st.tsu ? tsuHtml(st.tsu) : '' };
     return sea && !FM ? { l1: sea, l2: '', sea: true } : null;
   }
 
   // ---------- 黒帯（長い文は左へ流す） ----------
-  const B = { h1: null, h2: null };
+  const B = { h1: null, h2: null, h3: null };
   function scroll(inn) {
     if (inn.__a) { try { inn.__a.cancel(); } catch (e) {} inn.__a = null; }
     const over = inn.scrollWidth - inn.parentNode.clientWidth + 8;
@@ -230,9 +237,12 @@
   }
   function show(L) {
     const root = document.documentElement;
-    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2', 'qk-sea'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); } return; }
-    root.classList.add('qk-on'); root.classList.toggle('qk-2', !!L.l2); root.classList.toggle('qk-sea', !!L.sea);
-    setRow('.qk-r1', L.l1, 'h1'); setRow('.qk-r2', L.l2 || '', 'h2');
+    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2', 'qk-3', 'qk-e', 'qk-t', 'qk-s', 'qk-sea', 'qk-sea2'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); setRow('.qk-r3', '', 'h3'); } return; }
+    const n = (L.l1 ? 1 : 0) + (L.l2 ? 1 : 0) + (L.l3 ? 1 : 0), set = (c, v) => root.classList.toggle(c, !!v);
+    set('qk-on', 1); set('qk-2', n === 2); set('qk-3', n === 3);          // 行の数＝帯の高さ
+    set('qk-e', L.l1); set('qk-t', L.l2); set('qk-s', L.l3);              // 出す行：地震・津波・特別警報
+    set('qk-sea', L.sea); set('qk-sea2', L.sea2);
+    setRow('.qk-r1', L.l1, 'h1'); setRow('.qk-r2', L.l2 || '', 'h2'); setRow('.qk-r3', L.l3 || '', 'h3');
   }
   let rt = null;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => document.querySelectorAll('#qkBand .qk-in').forEach(scroll), 200); });
@@ -248,19 +258,72 @@
   }
 
   // ---------- まとめて描き直す（1秒ごとに期限を見る） ----------
-  let tick = null;
+  let tick = null, bandQ = false;
   function render() {
     const t = now();
     if (st.eew && t - st.eew.last > EEW_WAIT_MS) { st.past.push({ id: st.eew.id, origin: st.eew.origin, shown: st.eew.shown }); st.eew = null; }
     if (st.cancel && st.cancel.until <= t) st.cancel = null;
     st.evs = st.evs.filter(ev => ev.until > t);
     st.past = st.past.filter(p => t - p.origin < 3600000);
-    show(lines()); applyFill();
-    const k = (document.documentElement.classList.contains('qk-on') ? 'b' : '') + fillKey;
+    const L = lines(); show(L); applyFill();
+    bandQ = !!(L && (L.l1 || L.l2));
+    const k = (bandQ ? 'b' : '') + (L && L.l3 ? 's' : '') + fillKey;
     if (k !== infoKey) { infoKey = k; if (typeof updateMapOverlayInfo === 'function') try { updateMapOverlayInfo(); } catch (e) {} }   // 凡例・出典
     const active = !!(st.eew || st.cancel || st.evs.length);
     if (active && !tick) tick = setInterval(render, 1000);
     else if (!active && tick) { clearInterval(tick); tick = null; }
+  }
+
+  // ---------- 特別警報（ドライブ版） ----------
+  // 気象庁「気象警報・注意報」のページが読んでいるまとめ（r8）を使う。1分ごとに更新時刻だけを見て、変わったときだけ中身（圧縮で約40KB）を読む
+  const JMA = 'https://www.jma.go.jp/bosai/', SP_MS = 60000;
+  const SP = { 33: 'レベル5大雨特別警報', 39: 'レベル5土砂災害特別警報', FL: 'レベル5氾濫特別警報', 38: 'レベル5高潮特別警報', 35: '暴風特別警報', 32: '暴風雪特別警報', 36: '大雪特別警報', 37: '波浪特別警報' };
+  const SP_ORD = ['33', '39', 'FL', '38', '35', '32', '36', '37'], SP_FLOOD = { 51: 1, 53: 1 };
+  const PREFS = '北海道,青森県,岩手県,宮城県,秋田県,山形県,福島県,茨城県,栃木県,群馬県,埼玉県,千葉県,東京都,神奈川県,新潟県,富山県,石川県,福井県,山梨県,長野県,岐阜県,静岡県,愛知県,三重県,滋賀県,京都府,大阪府,兵庫県,奈良県,和歌山県,鳥取県,島根県,岡山県,広島県,山口県,徳島県,香川県,愛媛県,高知県,福岡県,佐賀県,長崎県,熊本県,大分県,宮崎県,鹿児島県,沖縄県'.split(',');
+  let spTxt = '', spArea = null, spMapAt = '', spMap = [], spTimer = null, spBusy = false, spAt = 0;
+  const spOn = () => !FM && typeof specialOn !== 'undefined' && !!specialOn;
+  const live1 = k => !!k && k.code != null && !/解除|なし/.test(String(k.status || ''));
+  /** 発表中の特別警報を { 種類: Set(一次細分区域のコード) } にまとめる */
+  function spCollect(list, flood) {
+    const hit = {}, add = (k, c) => { if (c) (hit[k] = hit[k] || new Set()).add(String(c)); };
+    (Array.isArray(list) ? list : []).forEach(r => { if (!r || r.infoType === '取消') return;
+      (((r.warning || {}).class10Items) || []).forEach(a => (a.kinds || []).forEach(k => { if (live1(k) && SP[+k.code] && k.code !== 'FL') add(String(+k.code), a.areaCode); })); });
+    (Array.isArray(flood) ? flood : []).forEach(r => { if (r && r.item && live1(r.item) && SP_FLOOD[+r.item.code]) (r.class10Codes || []).forEach(c => add('FL', c)); });
+    return hit;
+  }
+  /** 一次細分区域のコード → 「熊本県（阿蘇地方）」。県内のすべての区域なら県名だけ */
+  function spNames(set) {
+    const by = {}, c10 = (spArea && spArea.class10s) || {};
+    [...set].sort().forEach(c => { const p = c.slice(0, 2); (by[p] = by[p] || []).push(c); });
+    return Object.keys(by).sort().map(p => {
+      const pn = PREFS[+p - 1] || '', all = Object.keys(c10).filter(c => c.slice(0, 2) === p).length, nm = by[p].map(c => (c10[c] || {}).name).filter(Boolean);
+      return !nm.length || by[p].length >= all ? pn : pn + '（' + nm.slice(0, 3).join('・') + (nm.length > 3 ? 'など' : '') + '）';
+    }).filter(Boolean);
+  }
+  function spHtml(hit) {
+    const ks = SP_ORD.filter(k => hit[k]); if (!ks.length) return '';
+    return ks.map(k => '<span class="qk-tag qk-sp">' + SP[k] + '</span>' + it(names(spNames(hit[k]), 10))).join('')
+      + it('<span class="qk-hot">' + (ks.some(k => /レベル5/.test(SP[k])) ? '命の危険があります。直ちに身の安全を確保してください' : '最大級の警戒をしてください') + '</span>');
+  }
+  async function spPoll(force) {
+    if (!spOn() || spBusy || (!force && document.visibilityState !== 'visible') || Date.now() - spAt < 5000) return;
+    spBusy = true; spAt = Date.now();
+    const get = u => fetch(JMA + u, FETCH).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    try {
+      const [tm, fl] = await Promise.all([get('warning/data/r8/map_time.json'), get('flood/data/r8/flood_xml.json').catch(() => null)]);
+      const at = String((tm && tm.latestControlDatetime) || '');
+      if (!at || at !== spMapAt) { spMap = await get('warning/data/r8/map.json'); spMapAt = at; }
+      if (fl) spPoll.fl = fl;
+      const hit = spCollect(spMap, spPoll.fl);
+      if (Object.keys(hit).length && !spArea) spArea = await get('common/const/area.json').catch(() => null);
+      if (spOn()) { const h = spHtml(hit); if (h !== spTxt) { spTxt = h; render(); } }
+    } catch (e) {}   // 取れなかったときは、いまの表示のまま次の回に取り直す
+    spBusy = false;
+  }
+  function spSync() {
+    clearInterval(spTimer); spTimer = null;
+    if (!spOn()) { if (spTxt) { spTxt = ''; render(); } return; }
+    spPoll(true); spTimer = setInterval(spPoll, SP_MS);
   }
 
   // ---------- 接続（切れたら間を空けてつなぎ直す） ----------
@@ -326,7 +389,7 @@
     if (!w.w) { st.eew = null; st.cancel = null; st.evs = []; st.past = []; st.tsu = null; C.boot = false; render(); return; }
     if (!C.boot) { C.boot = true; catchUp(); }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && want().p) { sync(); catchUp(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; if (want().p) { sync(); catchUp(); } spPoll(true); });
   setInterval(poll, 5000 + Math.round(Math.random() * 1000));   // 同じWi-Fiの端末どうしで取り寄せる時刻がそろわないように
 
   window.quakeLive = {
@@ -341,8 +404,10 @@
         + Object.keys(LAB).map(Number).map(s => '<span' + (has.has(s) ? '' : ' class="off"') + '><i style="background:' + COL[s] + '"></i>' + LAB[s] + '</span>').join('') + '</div></div>';
     },
     /** 出典（黒帯・ぬり分けを出している間だけ） */
-    attr() { return infoKey ? '地震・津波: P2P地震情報（気象庁の発表）・緊急地震速報: Wolfx（気象庁の発表の中継）' : ''; },
+    attr() { return [bandQ || fillKey ? '地震・津波: P2P地震情報（気象庁の発表）・緊急地震速報: Wolfx（気象庁の発表の中継）' : '', !FM && spTxt ? '特別警報: 気象庁' : ''].filter(Boolean).join('・'); },
+    special: spSync, refresh: () => render(),
   };
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.quakeLive._test = { eew: d => onEew(fromWolfx(d)), p2p: onP2p, st, render };   // 手元の確認用
   if (want().p) sync();
+  if (spOn()) spSync();
 })();

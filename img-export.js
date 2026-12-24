@@ -37,8 +37,9 @@ function buildCatalog(){
   if(typeof SPOT_DEFS!=='undefined')Object.keys(SPOT_DEFS).forEach(k=>add('pin','spot:'+k,SPOT_DEFS[k].label,safe(()=>(spotMarkers[k]||[]).map(m=>({name:titleOf(m,SPOT_DEFS[k].label),objs:[m]})))));
   add('pin','live','現在地',safe(()=>liveMarker?[{name:'現在地',objs:[liveMarker,liveCircle]}]:[]));
   // ルート
-  add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
+  add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...(typeof altShapes!=='undefined'?altShapes:[]),...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
   add('route','routes','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
+  if(window.roadSearch)add('route','road','塗った道路',safe(()=>roadSearch.exportList()));
   if(window.trackLog&&trackLog.exportList)add('route','trk','移動の軌跡',safe(()=>trackLog.exportList()));
   // その他
   add('other','iso','アイソクロンマップ',safe(()=>isoShapes.length?[{name:'アイソクロンマップ',objs:isoShapes}]:[]));
@@ -462,14 +463,14 @@ function scaleNorth(ctx,W,H,mpp,u,o){
 function viewScale(){const c=map.getCenter(),z=map.getZoom();const h=(map.getHeading&&map.getHeading())||0;
   return {mpp:156543.03392*Math.cos(c.lat()*Math.PI/180)/Math.pow(2,z),rot:-h};}
 function stampView(cv,sc){try{const v=viewScale();scaleNorth(cv.getContext('2d'),cv.width,cv.height,v.mpp/sc,sc,{rot:v.rot,bottom:18*sc,right:6*sc});}catch(e){}
-  try{credit(cv.getContext('2d'),cv.width,cv.height,sc,logoAt($('map'),sc));}catch(e){}}
+  try{const o=logoAt($('map'),sc)||{};o.road=!!window.roadSearch&&roadSearch.exportList().some((r,i)=>itemOn({key:'road'},i)&&r.objs.some(l=>l.getVisible()));credit(cv.getContext('2d'),cv.width,cv.height,sc,o);}catch(e){}}
 /* クレジット（左下に極小で）：黒地に白字で「たびマップ」と出力した日時。Google のロゴの右隣に置く */
 function logoAt(root,sc){   // 地図の左下にある Google のロゴの位置（画像の画素で）
   try{const im=root&&root.querySelector('img[alt="Google"]');if(!im)return null;const r=im.getBoundingClientRect(),R=root.getBoundingClientRect();
     if(!(r.width>0&&r.height>0))return null;return {left:(r.right-R.left)*sc+4*sc,midB:(R.bottom-(r.top+r.bottom)/2)*sc};}catch(e){return null;}}
 function credit(ctx,W,H,u,o){
   o=o||{};const d=new Date(),z=n=>String(n).padStart(2,'0');
-  const s='たびマップ  '+d.getFullYear()+'/'+z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());
+  const s='たびマップ  '+d.getFullYear()+'/'+z(d.getMonth()+1)+'/'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes())+(o.road?'  道路の線 © OpenStreetMap contributors':'');
   const fs=5.5*u,px=2*u,py=1.1*u;
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font=`600 ${fs}px ${FONT}`;
   const w=ctx.measureText(s).width+px*2,h=fs+py*2,x=o.left!=null?o.left:6*u,y=o.midB!=null?H-o.midB-h/2:H-(o.bottom!=null?o.bottom:6*u)-h;
