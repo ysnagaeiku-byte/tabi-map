@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tabimap-transit",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-12",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabimap-transit",
+      // `wrangler d1 create tabimap-transit --location=apac` で作成。UUID は秘密ではない
+      "database_id": "64980506-ac78-4a61-b49f-dae57d2d0efe",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // 呼び出しを許すページの Origin（カンマ区切り）
+    "ALLOWED_ORIGINS": "https://ysnagaeiku-byte.github.io",
+    // どの提供元を使うか（src/providers.ts に登録した名前）。サービスを替えるときは、ここを書き換えて公開し直す
+    "TRAIN_PROVIDER": "navitime",
+    "BUS_PROVIDER": "transit-ls8h",
+    // 列車：NAVITIME の無料枠は月500回。余裕を見て480回で止める
+    "TRAIN_PER_IP": "30",
+    "TRAIN_TOTAL": "100",
+    "TRAIN_MONTH": "480",
+    // バス：無償で公開されているAPIに負担をかけすぎないための上限
+    "BUS_PER_IP": "100",
+    "BUS_TOTAL": "1000",
+    "BUS_MONTH": "15000",
+    "SUGGEST_PER_IP": "600",
+    "SUGGEST_TOTAL": "5000"
+  },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

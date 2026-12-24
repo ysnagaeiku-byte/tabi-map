@@ -18,6 +18,8 @@
     ai: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
     bed: '<path d="M3.5 18.5v-12M3.5 15.5h17v3M20.5 15.5v-2.8a2.7 2.7 0 0 0-2.7-2.7H10v5.5"/><circle cx="6.8" cy="11.8" r="1.6"/>',
     plane: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="currentColor" stroke="none"/>',
+    train: '<rect x="5.5" y="3.5" width="13" height="13.5" rx="3"/><path d="M5.5 11h13M12 3.5V11M8.5 17 6.500 20.500M15.500 17l2 3.500"/><path d="M9 14v.1M15 14v.1"/>',
+    bus: '<rect x="4" y="5" width="16" height="12" rx="2.400"/><path d="M4 11.500h16M12 5v6.500M7 17v2.200M17 17v2.200"/><path d="M7.500 14.300v.1M16.500 14.300v.1"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     go: '<path d="M9.5 6l6 6-6 6"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
@@ -29,6 +31,8 @@
     ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', 'mbxInput', 'mbxSave', 'mbxMsg', 'tabi_mapbox_key', 'mapbox', 'Mapbox の公開トークン（pk. で始まるもの）を入れます。URL制限を付けておくと安心です。'],
     ['ai', '#7048e8', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
     ['plane', '#5f3dc4', '航空券（飛行機の運賃）', '「航空券」タブの検索', '', '', '', '', '*', 'そのまま使えます。運賃は Ignav のAPIから取り寄せます。キーは中継サーバーにだけ保存しています。'],
+    ['train', '#2b8a3e', '列車の検索', '「列車・バス」タブの列車', '', '', '', '', '*', '経路と運賃は NAVITIME のAPI（RapidAPI）から取り寄せます。時刻は目安です。キーは中継サーバーにだけ保存しています。'],
+    ['bus', '#0b7285', 'バスの検索', '「列車・バス」タブのバス', '', '', '', '', '*', 'そのまま使えます。公開されている時刻表のデータをまとめた、非公式の Transit API から取り寄せます。'],
     ['bed', '#e8590c', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
   ];
   // アプリ側で設けている制限（行を開いたときに出す）。AIと航空券は中継サーバーに聞いて、実際に効いている値を出す
@@ -42,7 +46,17 @@
       return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '航空券（飛行機の運賃）': async () => { const j = await flightSearch.limits();
       return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '便の検索・日ごとの運賃・予約先の一覧で、それぞれ1回と数えます（同じ内容の開き直しは数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+    '列車の検索': () => trLim('train', '「さがす」のたびに1回と数えます（出発・到着や条件を変えて、さがし直した分も）。'),
+    'バスの検索': () => trLim('bus', '「さがす」と、前後の便を見たときに1回と数えます（同じ内容の開き直しは数えません）。'),
   };
+  async function trLim(k, note) { const j = (await transitSearch.limits())[k];
+    return { rows: [...(j.ready ? [] : [['状態', '準備中']]), ['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: note + '1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; }
+  // 列車・バス：キーを登録するまでは「準備中」と出す（10分に1回だけ中継サーバーに聞く）
+  let trAt = 0, trJ = null;
+  function trReady(ask) {
+    const put = () => [['列車の検索', 'train'], ['バスの検索', 'bus']].forEach(([n, k]) => { const w = [...document.querySelectorAll('#sxSv .sx-sv')].find(x => x.dataset.n === n); if (w && trJ && trJ[k] && !trJ[k].ready) { const s = w.querySelector('.sx-st'); s.textContent = '準備中'; s.className = 'sx-st'; } });
+    if (trJ) put(); if (!ask || document.documentElement.classList.contains('guest') || Date.now() - trAt < 6e5 || !window.transitSearch) return; trAt = Date.now(); transitSearch.limits().then(j => { trJ = j; put(); }).catch(() => { trAt = 0; });
+  }
   async function showLim(w, name) {
     const b = w.querySelector('.sx-lim'), my = b.__n = (b.__n || 0) + 1; if (!b.dataset.ok) b.innerHTML = '<div class="sx-lh">アプリ側の制限</div><div class="sx-lw">確かめています…</div>';
     let h; try { const r = await LIM[name](); h = r.rows.map(x => `<div class="sx-lr"><span>${x[0]}</span><b>${x[1]}${x[2] || ''}</b></div>`).join('') + `<p>${r.note}</p>`; b.dataset.ok = '1'; } catch (e) { h = '<div class="sx-lw">いまは確かめられません。通信を確かめて、もう一度開いてください。</div>'; delete b.dataset.ok; }
@@ -76,7 +90,7 @@
   $('sxAdv').onclick = () => { $('advSearchBtn').click(); refresh(); };
   // サービスの接続：1行ずつ。押すと入力欄が開く
   SV.forEach(([ic, c, n, use, inp, btn, msg, key, common, note]) => {
-    const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common;
+    const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common; w.dataset.n = n;
     w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
     const i = $(inp), b = $(btn), m = $(msg); if (inp && (!i || !b)) return;
     w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; const see = () => { if (w.classList.contains('open')) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; showLim(w, n).then(() => setTimeout(see, 0)); setTimeout(see, 0); } };
@@ -115,11 +129,12 @@
   function refresh() {
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
+    trReady();
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
   }
-  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); modal.scrollTop = 0; });
+  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; });
   refresh();
 
   const css = document.createElement('style');

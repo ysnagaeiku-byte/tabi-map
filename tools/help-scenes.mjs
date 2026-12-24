@@ -10,7 +10,7 @@ const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxReset@
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
-  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::ルート@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
+  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::列車@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
   await P.ev(FIND('河口湖'));
   await shot(P,'search',{clip:[0,0,600,260],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
   await P.ev(`document.querySelector('#topResults .tr-item').click();await w(3500);document.activeElement&&document.activeElement.blur();`);
@@ -56,11 +56,20 @@ const groups={
   await P.ev(`document.querySelector('#flightPanel [data-a=cal]').click();await w(300);document.querySelector('#flightPanel [data-a=open]').click();for(let i=0;i<50&&document.querySelector('#flightPanel .fl-sk');i++)await w(400);await w(500);`);
   await shot(P,'fl-det',{clip:'#flightPanel',pad:8,w:760});
   await P.close();},
+ async transit({page,shot}){const P=await page(false);   // 本物のバスをさがす（1回）。列車はデータの規約で画面の写しを載せられないので使わない
+  const D=new Date(Date.now()+14*864e5);D.setDate(D.getDate()+(6-D.getDay()));const d=D.toISOString().slice(0,10);
+  await P.ev(`selectTab('transit');await w(1500);const s=transitSearch._s().S;Object.assign(s,{kind:'bus',by:'dep',date:'${d}',time:'09:00',from:{n:'那覇空港',lat:26.2065,lng:127.6465,s:'沖縄県'},to:{n:'沖縄美ら海水族館',lat:26.6943,lng:127.8780,s:'沖縄県'}});transitSearch.tone();document.querySelector('#transitPanel [data-a=by][data-v=dep]').click();await w(1500);`);
+  await shot(P,'tr-in',{clip:'#transitPanel',pad:8,w:760,m:['#transitPanel .tr-seg.k@l','#transitPanel .tr-od@l','#transitPanel [data-a=by] + #transitPanel [data-a=by][data-v=arr]@l','#transitPanel .tr-bt.go@l']});
+  await P.ev(`document.querySelector('#transitPanel [data-a=search]').click();for(let i=0;i<60;i++){await w(400);const r=transitSearch._s().R;if(r&&!r.busy)break;}await w(3500);`);
+  await shot(P,'tr-list',{w:1500,m:['#transitPanel .tr-seg.s@r','#transitPanel .tr-rw@r','#transitPanel .tr-ft [data-a=detail]@r']});
+  await P.ev(`document.querySelector('#transitPanel [data-a=detail]').click();await w(1200);`);
+  await shot(P,'tr-det',{clip:'#transitPanel',pad:8,w:760});
+  await P.close();},
  async rest({page,shot}){const P=await page(false);
   await P.ev(go(LONG,6000)+`document.querySelector('.cd-header').click();await w(500);document.querySelector('.cd-header').scrollIntoView({block:'start'});await w(600);`);
   await shot(P,'cost',{clip:'#routeSheet',pad:6,w:840});
   await P.ev(`document.querySelector('.cd-header').click();const r=$('restSec');r.classList.contains('fold')&&r.querySelector('[role=button],.rs-h,h4,h3,b').click();await w(600);r.scrollIntoView({block:'start'});await w(600);`);
-  await shot(P,'rest',{clip:'#routeSheet',pad:6,w:840,m:['#restSec@t','.sch-row.rst@l']});
+  await shot(P,'rest',{clip:'#routeSheet',pad:6,w:840,m:['#restSec@t','.sch-row.rst@l','.rest-lodge@r']});
   await P.close();},
  async flink({page,shot}){const P=await page(false);   // 便と車のルートをつないだところ（例の便。運賃の検索はしない）
   await P.ev(`await flightSearch.ready();const d=new Date(Date.now()+45*864e5);d.setDate(d.getDate()+(6-d.getDay()));const e=new Date(+d+2*864e5),D=x=>x.toISOString().slice(0,10),s=(n,f,t,a,b,m)=>({m,s:[{c:'NH',cn:null,n,f,t,d:a,a:b,m}]});
