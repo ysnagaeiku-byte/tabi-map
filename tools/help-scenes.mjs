@@ -113,7 +113,7 @@ const groups={
   await P.close();},
  async sp({page,shot}){const P=await page(true);
   await P.ev(JP(9,35.36,138.95)+`await w(3500);`);
-  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#imgBtn@l','#settleBtn@l','#layerBtn@l','#trackFab@l','#myLocFab@l']});
+  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#imgBtn@t','#settleBtn@t','#trackFab@t','#layerBtn@t','#myLocFab@t']});
   await P.ev(`$('menuBtn').click();await w(700);`);
   await shot(P,'sp-menu',{w:660,clip:[0,0,390,420]});
   await P.ev(`$('menuBtn').click();await w(300);`+go(TRIP));

@@ -418,7 +418,7 @@ function placePins(inp){
   pendingCards={k:'cards',ts:Date.now(),items:cards};   // 写真カードは、AIの答えの下に出す
   cards.forEach((c,i)=>{if(c.photo)return;const pid=next[i].place_id;fillPhoto(pid,c);});   // 前の版で検索した場所など、写真の記録がない場所は写真だけ取り直す
   const bb=new google.maps.LatLngBounds();S.pins.forEach(p=>bb.extend(p));if(ctxOrigin&&ctxOrigin.src!=='地図の中心')bb.extend(ctxOrigin);
-  map.fitBounds(bb,{top:90,bottom:window.matchMedia('(max-width:767px)').matches?Math.round(window.innerHeight*0.72):40,left:40,right:window.matchMedia('(max-width:767px)').matches?40:430});
+  map.fitBounds(bb,{top:90,bottom:window.matchMedia('(max-width:767px)').matches?Math.round(window.innerHeight*0.72)-(($('spBar')||{}).offsetHeight||0):40,left:40,right:window.matchMedia('(max-width:767px)').matches?40:430});
   add({k:'t',t:`地図にピンを立てました（${S.pins.length}か所）`});
   const out={ok:true,pins_on_map:S.pins.map(p=>({number:p.number,name:p.name}))};if(bad.length)out.unknown_place_ids=bad;return Promise.resolve(out);
 }
