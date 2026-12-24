@@ -251,7 +251,7 @@ describe("上限", () => {
   it("/api/v1/me は今日の回数と上限を返す", async () => {
     await handle(post({ messages: [USER] }, { key: KEY_A }), E({ ACCESS_MODE: "key" }), NOW, recorder().fn);
     const res = await handle(new Request(BASE + "/api/v1/me", { headers: { Authorization: "Bearer " + KEY_A } }), E({ ACCESS_MODE: "key" }), NOW);
-    expect(await res.json()).toEqual({ mode: "key", auth: "key", label: "自分", used: 1, limit: 300, budgetLeft: true });
+    expect(await res.json()).toEqual({ mode: "key", auth: "key", label: "自分", used: 1, limit: 300, budgetLeft: true, limits: { perIp: expect.any(Number), perKey: 300, budgetUsd: expect.any(Number) } });
   });
 });
 

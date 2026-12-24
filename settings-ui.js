@@ -17,6 +17,7 @@
     iso: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12v.1"/>',
     ai: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
     bed: '<path d="M3.5 18.5v-12M3.5 15.5h17v3M20.5 15.5v-2.8a2.7 2.7 0 0 0-2.7-2.7H10v5.5"/><circle cx="6.8" cy="11.8" r="1.6"/>',
+    plane: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="currentColor" stroke="none"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     go: '<path d="M9.5 6l6 6-6 6"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
@@ -27,8 +28,26 @@
     ['map', '#34a853', 'Google マップ', '地図・検索・ルート', 'gmapInput', 'gmapSave', 'gmapMsg', 'tabi_gmap_key', 'gmap', 'Maps JavaScript API・Directions API・Routes API を有効にし、HTTPリファラー制限を付けたキーを入れます。保存すると画面を読み込み直します。'],
     ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', 'mbxInput', 'mbxSave', 'mbxMsg', 'tabi_mapbox_key', 'mapbox', 'Mapbox の公開トークン（pk. で始まるもの）を入れます。URL制限を付けておくと安心です。'],
     ['ai', '#7048e8', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
+    ['plane', '#5f3dc4', '航空券（飛行機の運賃）', '「航空券」タブの検索', '', '', '', '', '*', 'そのまま使えます。運賃は Ignav のAPIから取り寄せます。キーは中継サーバーにだけ保存しています。'],
     ['bed', '#e8590c', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
   ];
+  // アプリ側で設けている制限（行を開いたときに出す）。AIと航空券は中継サーバーに聞いて、実際に効いている値を出す
+  const n1 = v => Number(v).toLocaleString('ja-JP'), usedT = v => v == null ? '' : `<small>今日 ${n1(v)}回</small>`;
+  const NONE = t => async () => ({ rows: [['1人あたり', 'なし'], ['全体', 'なし']], note: t });
+  const LIM = {
+    'Google マップ': NONE('アプリ側では回数を制限していません。1日の上限は、Google Cloud の「割り当て」で決められます。'),
+    'アイソクロンマップ': NONE('アプリ側では回数を制限していません。使った量は、Mapbox の管理画面で確かめられます。'),
+    '楽天トラベル': NONE('アプリ側では回数を制限していません。'),
+    'AI旅行プランナー': async () => { const j = await aiAdvisor.limits(), l = j.limits, key = j.auth === 'key';
+      return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+    '航空券（飛行機の運賃）': async () => { const j = await flightSearch.limits();
+      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '便の検索・日ごとの運賃・予約先の一覧で、それぞれ1回と数えます（同じ内容の開き直しは数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+  };
+  async function showLim(w, name) {
+    const b = w.querySelector('.sx-lim'), my = b.__n = (b.__n || 0) + 1; if (!b.dataset.ok) b.innerHTML = '<div class="sx-lh">アプリ側の制限</div><div class="sx-lw">確かめています…</div>';
+    let h; try { const r = await LIM[name](); h = r.rows.map(x => `<div class="sx-lr"><span>${x[0]}</span><b>${x[1]}${x[2] || ''}</b></div>`).join('') + `<p>${r.note}</p>`; b.dataset.ok = '1'; } catch (e) { h = '<div class="sx-lw">いまは確かめられません。通信を確かめて、もう一度開いてください。</div>'; delete b.dataset.ok; }
+    if (my === b.__n) b.innerHTML = '<div class="sx-lh">アプリ側の制限</div>' + h;
+  }
   const tile = (ic, c) => `<span class="sx-ic" style="--c:${c}">${svg(IC[ic])}</span>`;
   const box = document.createElement('div'); box.id = 'sxBox';
   box.innerHTML = `
@@ -58,14 +77,14 @@
   // サービスの接続：1行ずつ。押すと入力欄が開く
   SV.forEach(([ic, c, n, use, inp, btn, msg, key, common, note]) => {
     const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common;
-    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed"><div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div><div class="sx-note">${note}空のまま保存すると解除します。</div></div>`;
-    const i = $(inp), b = $(btn), m = $(msg); if (!i || !b) return;
+    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
+    const i = $(inp), b = $(btn), m = $(msg); if (inp && (!i || !b)) return;
+    w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; const see = () => { if (w.classList.contains('open')) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; showLim(w, n).then(() => setTimeout(see, 0)); setTimeout(see, 0); } };
+    $('sxSv').appendChild(w); if (!inp) return;
     i.type = 'text'; i.classList.add('sx-mask'); i.setAttribute('aria-label', n + 'のキー'); b.textContent = '保存';
     w.querySelector('.sx-inp').prepend(i); w.querySelector('.sx-line').appendChild(b); if (m) w.querySelector('.sx-line').after(m);
     w.querySelector('.sx-eye').onclick = e => { const on = i.classList.toggle('sx-mask'); e.currentTarget.classList.toggle('on', !on); };
-    w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; setTimeout(() => w.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0); } };
     b.addEventListener('click', () => setTimeout(refresh, 0)); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } });
-    $('sxSv').appendChild(w);
   });
 
   // アプリの初期化：確認の画面を出し、「初期化する」を押したときだけ、印を付けて開き直す（消すのは開き直した直後。index-google.html の先頭）
@@ -94,8 +113,8 @@
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
   function refresh() {
-    document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
-       s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
+    document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
+       s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
@@ -134,6 +153,7 @@ html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:36px;pad
 .sx-sw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:var(--fill-2,rgba(120,120,128,.24));transition:background .18s;} .sx-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s;} .on>.sx-sw{background:#34c759;} .on>.sx-sw::after{transform:translateX(18px);}
 .sx-sv+.sx-sv,.sx-sv.open+.sx-sv{border-top:.5px solid var(--sep,var(--line));}
 .sx-st{flex:none;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#1b7f3b;background:rgba(52,199,89,.16);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#5fdc82;}
+.sx-lim{margin:0 12px 13px;padding:10px 12px 11px;border-radius:12px;background:var(--fill);} .sx-lh{margin-bottom:3px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;} .sx-lr+.sx-lr{border-top:1px solid var(--line);} .sx-lr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;} .sx-lr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted);} .sx-lim p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-lw{padding:5px 0;font-size:12.5px;color:var(--muted);}
 .sx-ed{display:none;} .sx-sv.open .sx-ed{display:block;} .sx-sv.open .sx-go{transform:rotate(90deg);}
 .sx-line{display:flex;gap:8px;padding:0 12px;} .sx-inp{position:relative;flex:1;min-width:0;}
 html:not(.fest) #overlay.sx .sx-inp input{width:100%;height:38px;padding:0 36px 0 11px;border:none;border-radius:10px;background:var(--fill);color:var(--fg);font-size:14px;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-inp input{font-size:16px;} .sx-inp input::placeholder{font-size:12.5px;}

@@ -10,7 +10,7 @@ const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxReset@
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
-  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::ルート@b','#helpBtn + #setBtn@l','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
+  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::ルート@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
   await P.ev(FIND('河口湖'));
   await shot(P,'search',{clip:[0,0,600,260],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
   await P.ev(`document.querySelector('#topResults .tr-item').click();await w(3500);document.activeElement&&document.activeElement.blur();`);
@@ -25,8 +25,8 @@ const groups={
   await shot(P,'road',{w:1300,m:['#topSearch@b','.popup h3@r','.rd-pop button::地図に残す@b','.rd-pop button::色 + .rd-pop button::消@b']});
   await P.close();},
  async lbl({page,shot}){const P=await page(false);
-  await P.ev(JP(12,35.36,139.05)+`await w(3500);`);await shot(P,'lbl-on',{clip:[330,56,850,500],w:800});
-  await P.ev(`document.querySelectorAll('#lblSeg button').forEach(b=>b.click());await w(4000);`);await shot(P,'lbl-off',{clip:[330,56,850,500],w:800});
+  await P.ev(JP(12,35.36,139.05)+`await w(3500);`);await shot(P,'lbl-on',{clip:[330,0,850,500],w:800});
+  await P.ev(`document.querySelectorAll('#lblSeg button').forEach(b=>b.click());await w(4000);`);await shot(P,'lbl-off',{clip:[330,0,850,500],w:800});
   await P.close();},
  async alt({page,shot}){const P=await page(false);
   await P.ev(go([{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:35.2333,lng:139.1036,label:'箱根湯本駅',stay:0}]));
@@ -48,7 +48,7 @@ const groups={
  async flight({page,shot}){const P=await page(false);   // 本物の運賃をさがす（検索1・カレンダー1・予約先1の計3回）
   const D=new Date(Date.now()+45*864e5);D.setDate(D.getDate()+(6-D.getDay()));const d=D.toISOString().slice(0,10),W=`for(let i=0;i<60&&(!flightSearch._s().R||flightSearch._s().R.busy);i++)await w(400);await w(900);`;
   await P.ev(`await flightSearch.ready();Object.assign(flightSearch._s().S,{trip:'ow',from:'HND',to:'CTS',date:'${d}',near:false,direct:false});selectTab('flight');await w(3000);`);
-  await shot(P,'fl-in',{clip:'#flightPanel',pad:8,w:760,m:['#flightPanel .fl-seg@l','#flightPanel .fl-od@l','#flightPanel .fl-cd@l','#flightPanel [data-a=direct] + #flightPanel [data-a=near]@r','#flightPanel .fl-bt.go@l']});
+  await shot(P,'fl-in',{clip:'#flightPanel',pad:8,w:760,m:['#flightPanel .fl-seg@l','#flightPanel .fl-od@l','#flightPanel .fl-cd@l','#flightPanel .fl-ch.wrap [data-a=direct] + #flightPanel .fl-ch.wrap [data-a=near]@r','#flightPanel .fl-bt.go@l']});
   await P.ev(`document.querySelector('#flightPanel [data-a=go]').click();await w(500);${W}await w(2500);`);
   await shot(P,'fl-list',{w:1500,m:['#flightPanel .fl-od + #flightPanel .fl-cd@r','#flSort@l','#flFilt@l','#flightPanel .fl-rw@r','#flightPanel .fl-ft [data-a=add]@b','#flightPanel .fl-ft [data-a=open]@b']});
   await P.ev(`document.querySelector('#flightPanel [data-a=cal]').click();await w(6000);`);

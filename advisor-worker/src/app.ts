@@ -266,6 +266,7 @@ export async function handle(req: Request, env: Env, now: number, callModel: Cal
         used: u.requests,
         limit: sub.limit,
         budgetLeft: u.spentMicro < budgetMicro,
+        limits: { perIp: intVar(env.DAILY_REQUESTS_PER_IP, DEFAULTS.perIp), perKey: intVar(env.DAILY_REQUESTS_PER_KEY, DEFAULTS.perKey), budgetUsd: budgetMicro / 1e6 },
       },
       ch,
     );

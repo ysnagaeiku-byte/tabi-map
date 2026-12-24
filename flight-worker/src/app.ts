@@ -4,6 +4,7 @@
 //   POST    /api/v1/flights/calendar  {from,to,start,end,stay?,adults?,…}                   日ごとのいちばん安い運賃（31日まで）
 //   POST    /api/v1/flights/links     {id}                                                  選んだ便の予約先
 //   OPTIONS /api/v1/*                 許可した Origin のプリフライトだけ 204
+//   GET     /api/v1/flights/limits   上限と、呼び出し元の今日の回数（設定画面に出す。運賃APIは呼ばない）
 //   GET     /health                   稼働の真偽と、キーが登録済みかだけ
 //
 // 運賃APIのキー（IGNAV_API_KEY）は Worker Secret にだけ置く。キー・調べた区間・接続元はログに出さない。
@@ -112,7 +113,7 @@ function allowedOrigin(req: Request, env: Env): string | null {
 }
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
@@ -184,13 +185,19 @@ const ERR: Record<string, [number, string]> = {
 export async function handle(req: Request, env: Env, now: number, provider: Provider = PROVIDER): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, ready: !!env.IGNAV_API_KEY });
-  const m = /^\/api\/v1\/flights\/(search|calendar|links)$/.exec(url.pathname);
+  const m = /^\/api\/v1\/flights\/(search|calendar|links|limits)$/.exec(url.pathname);
   if (!m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin),
-    route = m[1] as "search" | "calendar" | "links";
+    route = m[1] as "search" | "calendar" | "links" | "limits";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ch });
+  if (route === "limits") {
+    if (req.method !== "GET") return json(405, { error: "method" }, ch);
+    const d = jstDay(now),
+      u = await env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(d, await subjectOf(req, env, d)).first<{ n: number }>();
+    return json(200, { perIp: lim(env.DAILY_PER_IP, DEFAULTS.perIp), total: lim(env.DAILY_TOTAL, DEFAULTS.total), month: lim(env.MONTHLY_TOTAL, DEFAULTS.month), used: u?.n ?? 0 }, ch);
+  }
   if (req.method !== "POST") return json(405, { error: "method" }, ch);
   const key = env.IGNAV_API_KEY;
   if (!key) return json(503, { error: "not_configured" }, ch);

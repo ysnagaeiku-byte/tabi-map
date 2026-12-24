@@ -18,6 +18,7 @@
 | `POST /api/v1/flights/search` | `{from,to,date,ret?,adults?,children?,cabin?,direct?}` → 便と運賃（安い順） |
 | `POST /api/v1/flights/calendar` | `{from,to,start,end,stay?,…}` → 日ごとのいちばん安い運賃（31日まで） |
 | `POST /api/v1/flights/links` | `{id}` → 予約先の一覧 |
+| `GET /api/v1/flights/limits` | 上限と、呼び出し元の今日の回数（設定画面に出す） |
 | `GET /health` | `{"ok":true,"ready":true}`（`ready` は、キーが登録済みか） |
 
 エラー：`400 bad_request`、`403 origin`、`410 gone`（便の情報が古い）、`422 unsupported`、`429 daily_limit｜daily_total｜monthly_total`、`503 not_configured｜upstream_*`。

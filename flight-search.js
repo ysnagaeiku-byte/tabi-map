@@ -69,7 +69,8 @@
 
   /* ---------- 状態 ---------- */
   function firstDate() { const d = new Date(); d.setDate(d.getDate() + 14); d.setDate(d.getDate() + (6 - d.getDay())); return iso(d); }   // 2週間より先の最初の土曜
-  const S = Object.assign({ trip: 'ow', from: 'HND', to: '', date: firstDate(), stay: 2, ad: 1, ch: 0, direct: false, near: false, hist: [] }, (() => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } })());
+  const FIRST = () => ({ trip: 'ow', from: 'HND', to: '', date: firstDate(), stay: 2, ad: 1, ch: 0, direct: false, cheap: false, near: false });   // 初期画面の条件（「クリア」で戻す）
+  const S = Object.assign(FIRST(), { hist: [] }, (() => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } })());
   if (!/^\d{4}-\d\d-\d\d$/.test(S.date) || S.date < today() || S.date > maxDay()) S.date = firstDate();
   const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
   const ret = () => S.trip === 'rt' ? addD(S.date, S.stay) : null, ppl = () => S.ad + S.ch;
@@ -122,7 +123,8 @@
   const carr = i => i.out.s.concat(i.in ? i.in.s : []).map(s => s.c);
   const pass = (i, skip) => (skip === 'n' || !F.nonstop || i.st === 0) && (skip === 't' || ((!F.t.size || F.t.has(band(depOf(i.out)))) && (!F.rt.size || !i.in || F.rt.has(band(depOf(i.in)))))) && (skip === 'al' || !F.al.size || carr(i).every(c => F.al.has(c))) && (skip === 'max' || F.max == null || i.p <= F.max);
   const CMP = { p: (a, b) => a.p - b.p || totMin(a) - totMin(b) || (depOf(a.out) < depOf(b.out) ? -1 : 1), a: (a, b) => (arrOf(a.out) < arrOf(b.out) ? -1 : arrOf(a.out) > arrOf(b.out) ? 1 : a.p - b.p), m: (a, b) => totMin(a) - totMin(b) || a.p - b.p };
-  const rows = () => R ? R.items.filter(i => pass(i)).sort(CMP[sort]) : [];
+  const all = () => R ? R.items.filter(i => pass(i)) : [];
+  const rows = () => { let a = all(); if (S.cheap && a.length) { const m = Math.min(...a.map(i => i.p)); a = a.filter(i => i.p === m); } return a.sort(CMP[sort]); };   // 最安のみ：ほかのしぼり込みをかけた中で、いちばん安い運賃の便だけ
   function first() { const r = rows(); sel = r.length ? r[0].id : null; }
   const cur = () => R && sel ? R.items.find(i => i.id === sel) || null : null;
 
@@ -171,16 +173,16 @@
     const r = rows(), min = Math.min(...r.map(i => i.p)); let once = true;
     if (!R.items.length) return note('この日の便は見つかりませんでした。日付を変えるか、直行便のしぼり込みを外してみてください。');
     if (!r.length) return note('条件に合う便がありません。', '<button type="button" class="fl-bt g" data-a="clr">しぼり込みを外す</button>');
-    return r.slice(0, nShow).map(i => { const b = once && i.p === min; if (b) once = false; return row(i, b); }).join('') + (r.length > nShow ? `<button type="button" class="fl-more" data-a="more">さらに表示（残り${r.length - nShow}便）</button>` : '');
+    return r.slice(0, nShow).map(i => { const b = once && i.p === min; if (b) once = false; return row(i, b); }).join('') + (r.length > nShow ? `<button type="button" class="fl-more" data-a="more">さらに表示（残り${r.length - nShow}便）</button>` : '') + (S.cheap && all().length > r.length ? `<button type="button" class="fl-more" data-a="cheap">ほかの${all().length - r.length}便も表示</button>` : '');
   }
   function sortHtml() {
-    const r = R && !R.busy ? R.items.filter(i => pass(i)) : [], a = r.length ? { p: yen(Math.min(...r.map(i => i.p))) + '〜', a: (() => { const x = [...r].sort(CMP.a)[0]; return hm(arrOf(x.out)) + '着'; })(), m: dur(Math.min(...r.map(totMin))) } : { p: '―', a: '―', m: '―' };
+    const r = R && !R.busy ? rows() : [], a = r.length ? { p: yen(Math.min(...r.map(i => i.p))) + '〜', a: (() => { const x = [...r].sort(CMP.a)[0]; return hm(arrOf(x.out)) + '着'; })(), m: dur(Math.min(...r.map(totMin))) } : { p: '―', a: '―', m: '―' };
     return [['p', '安い'], ['a', '早く着く'], ['m', '短い']].map(([k, l]) => `<button type="button" data-a="sort" data-v="${k}" class="${sort === k ? 'on' : ''}" aria-pressed="${sort === k}">${l}<em>${a[k]}</em></button>`).join('');
   }
   function filtHtml() {
-    const b = (k, l, on) => `<button type="button" data-a="${k === 'n' ? 'nonstop' : k === 'nr' ? 'near' : 'pop'}" data-v="${k}" class="${on ? 'on' : ''}${pop === k ? ' op' : ''}">${l}</button>`;
+    const b = (k, l, on) => `<button type="button" data-a="${k === 'n' ? 'nonstop' : k === 'nr' ? 'near' : k === 'c' ? 'cheap' : 'pop'}" data-v="${k}" class="${on ? 'on' : ''}${pop === k ? ' op' : ''}">${l}</button>`;
     const al = [...F.al];
-    return b('n', '直行便', F.nonstop) + b('t', F.t.size || F.rt.size ? '時間帯 ' + (F.t.size + F.rt.size) : '時間帯', F.t.size || F.rt.size) + b('al', al.length ? (al.length === 1 ? esc(alName(al[0])) : '航空会社 ' + al.length) : '航空会社', al.length) + b('max', F.max != null ? yen(F.max) + 'まで' : '金額', F.max != null) + b('nr', '前後の日', S.near);
+    return b('n', '直行便', F.nonstop) + b('c', '最安のみ', S.cheap) + b('t', F.t.size || F.rt.size ? '時間帯 ' + (F.t.size + F.rt.size) : '時間帯', F.t.size || F.rt.size) + b('al', al.length ? (al.length === 1 ? esc(alName(al[0])) : '航空会社 ' + al.length) : '航空会社', al.length) + b('max', F.max != null ? yen(F.max) + 'まで' : '金額', F.max != null) + b('nr', '前後の日', S.near);
   }
   function popHtml() {
     if (!R || !R.items || !R.items.length) return '';
@@ -241,7 +243,7 @@
 
   /* 空港を選ぶ */
   const aRow = a => `<button type="button" class="fl-ap" data-a="air" data-v="${a.c}"><span><b>${esc(a.n)}</b><small>${esc(a.m ? a.m.map(short).join('・') + 'をまとめてさがす' : a.s)}</small></span><em>${a.c}</em></button>`;
-  const TOP = ['TYO', 'HND', 'NRT', 'OSA', 'ITM', 'KIX', 'UKB', 'NGO', 'CTS', 'SDJ', 'FUK', 'OKA'];
+  const TOP = AIR_TOP.flatMap(c => c === 'HND' ? ['TYO', c] : c === 'ITM' ? ['OSA', c] : [c]);   // 主要空港（index-google.html の AIR_TOP）と「東京・大阪のすべて」
   const kana = s => String(s).normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[\s・（）()]/g, '');
   function airList(q) {
     if (!A) return '<div class="fl-no">空港の一覧を読み込んでいます…</div>';
@@ -256,7 +258,8 @@
   }
   const pickHtml = () => `<div class="fl-dh pk"><button type="button" class="fl-bk" data-a="back" aria-label="戻る">${sv(IC.back)}</button><b>${pickFor === 'from' ? '出発する空港' : '到着する空港'}</b><button type="button" class="fl-mp" data-a="onmap">${sv(IC.pin)}地図で選ぶ</button></div><label class="fl-q">${sv(IC.find)}<input id="flQ" type="text" placeholder="都市・空港の名前" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label><div class="fl-ls" id="flAir">${airList('')}</div>`;
 
-  const inputHtml = () => `<div class="fl-h top"><b>航空券をさがす</b><small>国内・海外</small></div><div class="fl-seg">${[['ow', '片道'], ['rt', '往復']].map(([k, l]) => `<button type="button" data-a="tripset" data-v="${k}" class="${S.trip === k ? 'on' : ''}" aria-pressed="${S.trip === k}">${l}</button>`).join('')}</div>${od()}<div class="fl-cd${S.trip === 'rt' ? ' two' : ''}">${dates()}<button type="button" data-a="pop" data-v="ppl" class="${pop === 'ppl' ? 'on' : ''}${S.trip === 'rt' ? ' s' : ''}" aria-label="人数">${sv(IC.man)}${S.trip === 'rt' ? ppl() + '人' : '大人' + S.ad + '人' + (S.ch ? '・子ども' + S.ch + '人' : '')}</button></div>${pplPop()}<div class="fl-ls in"><div class="fl-ch wrap"><button type="button" data-a="direct" class="${S.direct ? 'on' : ''}" aria-pressed="${S.direct}">直行便だけ</button><button type="button" data-a="near" class="${S.near ? 'on' : ''}" aria-pressed="${S.near}">前後の日も見る</button></div><button type="button" class="fl-tip" data-a="onmap">${sv(PLANE)}<span>地図の空港のピンからも、出発・到着を選べます</span>${sv(IC.next, 'gt')}</button>${flights.length ? `<div class="fl-h"><b>行程に入れた便</b></div>${flights.map(f => `<div class="fl-sv">${logo(f.out.s[0].c)}<span><b>${esc(short(f.out.s[0].f))} → ${esc(short(last(f.out.s).t))}${f.in ? '（往復）' : ''}</b><small>${jd(depOf(f.out).slice(0, 10), true)} ${hm(depOf(f.out))}発・${yen(f.p)}</small></span><button type="button" data-a="rm" data-v="${f.id}" aria-label="この便を外す">${sv(IC.del)}</button></div>`).join('')}` : ''}</div><button type="button" class="fl-bt go" data-a="go">さがす</button>`;
+  const CLR = '<button type="button" class="fl-clr" data-a="reset">クリア</button>', bar = () => `<div class="fl-tb"><b>検索結果</b>${CLR}</div>`;
+  const inputHtml = () => `<div class="fl-h top"><b>航空券をさがす</b><small>国内・海外</small>${CLR}</div><div class="fl-seg">${[['ow', '片道'], ['rt', '往復']].map(([k, l]) => `<button type="button" data-a="tripset" data-v="${k}" class="${S.trip === k ? 'on' : ''}" aria-pressed="${S.trip === k}">${l}</button>`).join('')}</div>${od()}<div class="fl-cd${S.trip === 'rt' ? ' two' : ''}">${dates()}<button type="button" data-a="pop" data-v="ppl" class="${pop === 'ppl' ? 'on' : ''}${S.trip === 'rt' ? ' s' : ''}" aria-label="人数">${sv(IC.man)}${S.trip === 'rt' ? ppl() + '人' : '大人' + S.ad + '人' + (S.ch ? '・子ども' + S.ch + '人' : '')}</button></div>${pplPop()}<div class="fl-ls in"><div class="fl-ch wrap"><button type="button" data-a="direct" class="${S.direct ? 'on' : ''}" aria-pressed="${S.direct}">直行便だけ</button><button type="button" data-a="cheap" class="${S.cheap ? 'on' : ''}" aria-pressed="${S.cheap}">最安のみ表示</button><button type="button" data-a="near" class="${S.near ? 'on' : ''}" aria-pressed="${S.near}">前後の日も見る</button></div><button type="button" class="fl-tip" data-a="onmap">${sv(PLANE)}<span>地図の空港のピンからも、出発・到着を選べます</span>${sv(IC.next, 'gt')}</button>${flights.length ? `<div class="fl-h"><b>行程に入れた便</b></div>${flights.map(f => `<div class="fl-sv">${logo(f.out.s[0].c)}<span><b>${esc(short(f.out.s[0].f))} → ${esc(short(last(f.out.s).t))}${f.in ? '（往復）' : ''}</b><small>${jd(depOf(f.out).slice(0, 10), true)} ${hm(depOf(f.out))}発・${yen(f.p)}</small></span><button type="button" data-a="rm" data-v="${f.id}" aria-label="この便を外す">${sv(IC.del)}</button></div>`).join('')}` : ''}</div><button type="button" class="fl-bt go" data-a="go">さがす</button>`;
 
   function addedHtml() {
     const f = added, a = f.out.s[0].f, b = last(f.out.s).t;
@@ -273,8 +276,8 @@
     if (view === 'pick') return pickHtml();
     if (view === 'detail' && detail) return grip() + detailHtml();
     if (view === 'added' && added) return grip() + addedHtml();
-    if (view === 'cal') return grip() + (R && prev === 'list' ? od() + chips() + pplPop() : od() + `<div class="fl-cd${S.trip === 'rt' ? ' two' : ''}">${dates()}</div>`) + `<div class="fl-ls cal" id="flCal">${calHtml()}${R && prev === 'list' ? `<div class="fl-h"><b>${jd(S.date)}</b><small>${R.busy || R.err ? '' : rows().length + '便を' + { p: '安い', a: '早く着く', m: '短い' }[sort] + '順に'}</small></div><div id="flList">${listHtml()}</div>` : ''}</div>` + (R && prev === 'list' ? foot(addBtn(!!cur()) + book()) : `<div class="fl-ft"><small>運賃は目安です。</small><button type="button" class="fl-bt" data-a="calok">この日にする</button></div>`);
-    if (view === 'list') return grip() + od() + chips() + pplPop() + nearHtml() + `<div class="fl-seg" id="flSort">${sortHtml()}</div><div class="fl-ch" id="flFilt">${filtHtml()}</div>${popHtml()}` + bodyList() + foot(addBtn(!!cur()) + book());
+    if (view === 'cal') return grip() + (R && prev === 'list' ? bar() : '') + (R && prev === 'list' ? od() + chips() + pplPop() : od() + `<div class="fl-cd${S.trip === 'rt' ? ' two' : ''}">${dates()}</div>`) + `<div class="fl-ls cal" id="flCal">${calHtml()}${R && prev === 'list' ? `<div class="fl-h"><b>${jd(S.date)}</b><small>${R.busy || R.err ? '' : rows().length + '便を' + { p: '安い', a: '早く着く', m: '短い' }[sort] + '順に'}</small></div><div id="flList">${listHtml()}</div>` : ''}</div>` + (R && prev === 'list' ? foot(addBtn(!!cur()) + book()) : `<div class="fl-ft"><small>運賃は目安です。</small><button type="button" class="fl-bt" data-a="calok">この日にする</button></div>`);
+    if (view === 'list') return grip() + bar() + od() + chips() + pplPop() + nearHtml() + `<div class="fl-seg" id="flSort">${sortHtml()}</div><div class="fl-ch" id="flFilt">${filtHtml()}</div>${popHtml()}` + bodyList() + foot(addBtn(!!cur()) + book());
     return grip() + inputHtml();
   }
   const book = () => `<button type="button" class="fl-bt pcb" data-a="open" ${cur() ? '' : 'disabled'}>予約先を見る</button>`;
@@ -309,13 +312,16 @@
     trip: () => { S.trip = S.trip === 'rt' ? 'ow' : 'rt'; pop = ''; if (ret() && ret() > maxDay()) S.stay = 0; save(); if (view === 'cal') { calFor = 'date'; calLoad(calM); } if (view === 'list' || prev === 'list' && view === 'cal') search(); else render(); },
     tripset: v => { if (S.trip === v) return; S.trip = v; save(); render(); },
     ppl: v => { const k = v.slice(0, 2), d = v[2] === '+' ? 1 : -1; S[k] = Math.max(k === 'ad' ? 1 : 0, Math.min(9 - S[k === 'ad' ? 'ch' : 'ad'], S[k] + d)); save(); render(); },
+    // 初期画面へ：条件・結果・しぼり込みを消す。行程に入れた便と「最近えらんだ空港」は残す
+    reset: () => { seqS++; clearTimeout(calT); Object.assign(S, FIRST()); save(); R = null; sel = detail = added = null; sort = 'p'; nShow = 60; prev = 'input'; fitK = ''; for (const k in SC) delete SC[k]; resetF(); go('input'); draw(true); },
+    cheap: () => { S.cheap = !S.cheap; save(); if (view === 'input') { render(); return; } first(); render(); draw(false); const l = scBox(); if (l && l !== panel) l.scrollTop = 0; },
     direct: () => { S.direct = !S.direct; save(); render(); }, near: () => { S.near = !S.near; save(); if (S.near && view === 'list') calLoad(S.date.slice(0, 7), true); render(); },
     go: () => { if (view === 'detail' || view === 'added') view = 'list'; if (view === 'input') prev = 'list'; if (view === 'cal' && prev !== 'list') prev = 'list'; search(); },
     sort: v => { sort = v; first(); render(); draw(false); const l = scBox(); if (l && l !== panel) l.scrollTop = 0; },
     nonstop: () => { if (F.nonstop && S.direct) { S.direct = false; F.nonstop = false; save(); search(); return; } F.nonstop = !F.nonstop; first(); render(); draw(false); },   // 直行便だけでさがした後に外したら、乗り継ぎも含めてさがし直す
     ft: v => { const s = v[0] === 'o' ? F.t : F.rt, n = +v[1]; s.has(n) ? s.delete(n) : s.add(n); first(); render(); draw(false); },
     fa: v => { F.al.has(v) ? F.al.delete(v) : F.al.add(v); first(); render(); draw(false); },
-    clr: () => { const d = S.direct; resetF(); if (d) { S.direct = false; F.nonstop = false; save(); search(); return; } first(); render(); draw(false); },
+    clr: () => { const d = S.direct; resetF(); S.cheap = false; save(); if (d) { S.direct = false; F.nonstop = false; save(); search(); return; } first(); render(); draw(false); },
     more: () => { nShow += 100; renderList(); },
     row: v => { sel = v; if (phone()) ACT.open(); else { panel.querySelectorAll('.fl-rw').forEach(b => b.classList.toggle('on', b.dataset.v === v)); draw(false); } },
     open: () => { const i = cur(); if (!i) return; detail = i; go('detail'); links(); draw(false); }, links: () => links(),
@@ -440,7 +446,7 @@
 .fl-seg+.fl-od{margin-top:8px;} .fl-od.st{margin-top:6px;} .fl-od.st b{font-variant-numeric:tabular-nums;overflow:visible;} .fl-od .m{flex:none!important;text-align:center;line-height:1.4;} .fl-od .m i{display:block;width:72px;height:1.500px;margin:3px auto;background:var(--tert);opacity:.6;}
 .fl-cd{display:flex;gap:7px;margin-top:8px;flex:none;} .fl-cd button{flex:1 1 auto;display:flex;align-items:center;gap:6px;min-height:36px;padding:0 10px;border-radius:12px;background:var(--fill);font-weight:600;font-size:12.500px;white-space:nowrap;} .fl-cd .s{flex:.5 1 auto;} .fl-cd .c{justify-content:center;} .fl-cd .svgi{color:var(--muted);} .fl-cd .on{background:var(--accent-weak);color:var(--accent);} .fl-cd .on .svgi{color:inherit;} .fl-cd em{font-style:normal;font-size:10.500px;color:var(--muted);} .fl-cd.two{gap:5px;} .fl-cd.two button{padding:0 8px;gap:4px;}
 .fl-seg{display:flex;gap:3px;padding:3px;margin-top:10px;border-radius:12px;background:var(--fill);flex:none;} .fl-seg button{flex:1;padding:6px 0 5px;border-radius:9.500px;text-align:center;font-weight:600;line-height:1.3;font-size:12.500px;color:var(--muted);} .fl-seg em{display:block;font-style:normal;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;} .fl-seg .on{background:var(--fl-lift);color:var(--fg);box-shadow:0 1px 4px rgba(0,0,0,.14);} .fl-seg .on em{color:var(--accent);}
-.fl-ch{display:flex;gap:6px;margin:9px 0 4px;flex:none;overflow-x:auto;scrollbar-width:none;} .fl-ch::-webkit-scrollbar{display:none;} .fl-ch.wrap{flex-wrap:wrap;margin:2px 0 0;} .fl-ch button{flex:none;min-height:30px;padding:0 12px;border-radius:99px;border:1px solid var(--line);font-size:12px;font-weight:600;white-space:nowrap;} .fl-ch .on{background:var(--accent-weak);border-color:transparent;color:var(--accent);} .fl-ch .op{border-color:var(--accent);}
+.fl-ch{display:flex;gap:6px;margin:9px 0 4px;flex:none;overflow-x:auto;scrollbar-width:none;} .fl-ch::-webkit-scrollbar{display:none;} .fl-ch.wrap{flex-wrap:wrap;margin:2px 0 0;} .fl-ch button{flex:none;min-height:30px;padding:0 12px;border-radius:99px;border:1px solid var(--line);font-size:12px;font-weight:600;white-space:nowrap;} #flFilt{gap:5px;} #flFilt button{padding:0 9px;} @media(min-width:601px){#flFilt{flex-wrap:wrap;}} .fl-ch .on{background:var(--accent-weak);border-color:transparent;color:var(--accent);} .fl-ch .op{border-color:var(--accent);}
 .fl-pop{flex:none;margin:6px 0 4px;padding:10px 12px;border-radius:14px;background:var(--fill);display:flex;flex-direction:column;gap:8px;} .fl-pl1{display:flex;align-items:center;gap:5px;flex-wrap:wrap;} .fl-pl1 small{flex:0 0 100%;} .fl-pl1 button{flex:1;min-height:32px;border-radius:10px;background:var(--fl-lift);font-size:12px;font-weight:600;text-align:center;white-space:nowrap;} .fl-pop .on{box-shadow:inset 0 0 0 2px var(--accent);color:var(--accent);}
 .fl-pop.al{max-height:190px;overflow-y:auto;gap:4px;} .fl-pop.al button{display:flex;align-items:center;gap:9px;min-height:36px;padding:0 9px;border-radius:10px;background:var(--fl-lift);font-weight:600;flex:none;} .fl-pop.al span:not(.fl-lg){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fl-pop.al .fl-lg{width:24px;height:24px;border-radius:7px;font-size:10px;}
 .fl-pop.rg{display:grid;grid-template-columns:1fr 1fr;gap:4px;} .fl-pop.rg b,.fl-pop.rg input{grid-column:1/-1;} .fl-pop.rg b{text-align:center;font-size:15px;} .fl-pop.rg input{width:100%;margin:4px 0;accent-color:var(--accent);height:26px;} .fl-pop.rg small:last-child{text-align:right;}
@@ -452,7 +458,7 @@
 .fl-rw small{display:block;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fl-pr{text-align:right;} .fl-pr b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;} .fl-pr small{display:block;} .fl-tag{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--fl-g);color:var(--fl-gk);font-size:10.500px;font-weight:700;}
 .fl-ft{flex:none;margin:0 -14px;padding:9px 14px 11px;border-top:.5px solid var(--line);display:flex;gap:8px;align-items:center;} .fl-ft small{flex:1;line-height:1.45;font-size:10.500px;}
 .fl .fl-bt{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;height:38px;padding:0 15px;border-radius:12px;background:var(--accent-btn);color:#fff;font-weight:700;font-size:13.500px;white-space:nowrap;} .fl .fl-bt.g{background:var(--accent-weak);color:var(--accent);} .fl .fl-bt.x{background:var(--fill);color:var(--fg);} .fl .fl-bt.w{width:100%;} .fl .fl-bt.go{height:46px;font-size:15.500px;margin:8px 0 14px;}
-.fl-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 6px;flex:none;} .fl-h b{font-size:14px;} .fl-h.top{margin-top:0;} .fl-h.top b{font-size:17px;} .fl-h.cal{justify-content:flex-start;gap:2px;margin:8px 0 6px;} .fl-h.cal button{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--accent);} .fl-h.cal b{min-width:88px;text-align:center;} .fl-h.cal small{flex:1;text-align:right;line-height:1.35;}
+.fl-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 6px;flex:none;} .fl-h b{font-size:14px;} .fl-h.top{margin-top:0;justify-content:flex-start;} .fl-h.top b{font-size:17px;} .fl .fl-clr{position:relative;margin-left:auto;padding:4px 2px;color:var(--accent);font-size:13.5px;font-weight:600;line-height:1.2;} .fl-clr::after{content:"";position:absolute;inset:-9px -10px;} .fl-tb{display:flex;align-items:center;margin:0 2px 7px;flex:none;} .fl-tb b{font-size:14px;} .fl-h.cal{justify-content:flex-start;gap:2px;margin:8px 0 6px;} .fl-h.cal button{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;color:var(--accent);} .fl-h.cal b{min-width:88px;text-align:center;} .fl-h.cal small{flex:1;text-align:right;line-height:1.35;}
 .fl-wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;flex:none;} .fl-wk span{text-align:center;font-size:11px;color:var(--muted);padding-bottom:2px;} .fl-wk .su{color:#d6281f;} .fl-wk .sa{color:#1971c2;} html[data-theme="dark"] .fl-wk .su{color:#ff8a82;} html[data-theme="dark"] .fl-wk .sa{color:#74b9f5;}
 .fl .fl-d{height:44px;border-radius:10px;background:var(--fill);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;} .fl-d b{font-size:13px;font-weight:600;line-height:1.1;} .fl-d em{font-style:normal;font-size:10.500px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:-.01em;} .fl .fl-d.g{background:var(--fl-g);} .fl-d.g em{color:var(--fl-gk);} .fl .fl-d.y{background:var(--fl-y);} .fl-d.y em{color:var(--fl-yk);} .fl .fl-d.r{background:var(--fl-r);} .fl-d.r em{color:var(--fl-rk);} .fl .fl-d.on{box-shadow:inset 0 0 0 2.500px var(--accent);} .fl .fl-d.in{background:var(--accent-weak);} .fl .fl-d:disabled{background:none;}
 .fl-wk.near{margin-top:9px;} .near .fl-d{height:40px;} .near .fl-d b{font-size:12.500px;} .near .fl-d i{font-style:normal;font-size:10.500px;font-weight:500;color:var(--muted);margin-left:2px;}
@@ -479,7 +485,7 @@ body:has(.fl.open) :is(#mapLegend,#bufClear,#isoClearFab){visibility:hidden;}
 @media (max-width:600px){
 .fl{left:0;right:0;top:auto;width:auto;bottom:var(--bbh,0px);height:min(427px,56dvh);border-radius:22px 22px 0 0;padding:0 14px;} .fl.v-list{height:min(452px,58dvh);} .fl.v-list.nr{height:min(500px,64dvh);} .fl.v-cal,.fl.v-list.pp{height:min(548px,69dvh);} .fl.v-added,.fl.v-detail{height:min(470px,62dvh);} .fl.mini{height:auto;} .fl.mini>:not(.fl-grip):not(.fl-od):not(.fl-dh){display:none;} .fl.mini .fl-od,.fl.mini .fl-dh{margin-bottom:12px;}
 .fl.v-pick{z-index:1300;top:calc(env(safe-area-inset-top) + 8px);height:auto;padding-top:12px;}
-.fl .fl-grip{display:block;flex:none;width:100%;height:21px;} .fl-grip i{display:block;width:38px;height:4.500px;border-radius:9px;background:var(--fill-2);margin:0 auto 1px;}
+.fl .fl-grip{display:block;flex:none;width:100%;height:21px;} .fl .fl-tb{position:absolute;top:1px;right:16px;margin:0;z-index:1;} .fl-tb b{display:none;} .fl.mini .fl-tb{display:none;} .fl-grip i{display:block;width:38px;height:4.500px;border-radius:9px;background:var(--fill-2);margin:0 auto 1px;}
 .fl .pcb{display:none;} .fl.v-cal .fl-d{height:42px;} .fl-tp{grid-template-columns:repeat(3,1fr);}
 body:has(.fl.open) #spMark{display:none;}
 }
@@ -498,7 +504,8 @@ body:has(.fl.open) #spMark{display:none;}
 
   TAB_META.flight = { label: '航空券', emoji: '', cv: '--c-flight' }; TAB_ICONS.flight = PLANE; if (!TAB_ORDER.includes('flight')) TAB_ORDER.push('flight');
   window.flightSearch = {
-    open, close, fromPin, popup, layerHtml, layerBind, sched, count: () => flights.length, exportList: () => flights.filter(f => f.on !== false && lines.has(f.id)).map(f => ({ name: '航空便 ' + title(f), objs: lines.get(f.id) })).concat(shapes.length ? [{ name: 'さがしている便', objs: shapes }] : []), serialize: () => JSON.parse(JSON.stringify(flights)),
+    open, close, fromPin, popup, limits: async () => { const r = await fetch(API + 'limits', { credentials: 'omit', referrerPolicy: 'strict-origin' }); if (!r.ok) throw new Error('limits'); return r.json(); },   // 上限と今日の回数（設定画面）
+    layerHtml, layerBind, sched, count: () => flights.length, exportList: () => flights.filter(f => f.on !== false && lines.has(f.id)).map(f => ({ name: '航空便 ' + title(f), objs: lines.get(f.id) })).concat(shapes.length ? [{ name: 'さがしている便', objs: shapes }] : []), serialize: () => JSON.parse(JSON.stringify(flights)),
     load(a) { flights.forEach(f => lines.has(f.id) && wipe(lines.get(f.id))); lines.clear(); flights = clean(a); saveF(); flights.forEach(paint); if (on) render(); renderLayerPanel(); },
     clean, restore() { flights.forEach(paint); }, tone() { shapeK = ''; if (on) draw(false); flights.forEach(paint); }, ready: airLoad,
     clearAll() { flights.forEach(f => lines.has(f.id) && wipe(lines.get(f.id))); lines.clear(); flights = []; saveF(); if (on) render(); },

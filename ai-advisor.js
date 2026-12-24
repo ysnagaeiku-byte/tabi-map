@@ -394,7 +394,7 @@ function clearAllPins(){if(!S.pins.length)return;S.pins=[];save();drawPins();}
 function keepPin(n){const p=S.pins.find(x=>x.number===n);if(!p||typeof addSavedPin!=='function')return;
   const kept=addSavedPin({name:p.name,lat:p.lat,lng:p.lng,sub:p.addr||''});if(!kept)return;
   removePin(n);if(typeof showStatus==='function'){showStatus('ピンを残しました（レイヤーの「ピン」に入ります）',false);if(typeof hideStatusLater==='function')hideStatusLater();}}
-window.aiAdvisor={refreshBtn:()=>{makeBtn();render();},pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),markers:()=>S.pins.map((p,i)=>({name:p.number+'. '+p.name,objs:[pinMarkers[i]]})),remove:removePin,clear:clearAllPins,keep:keepPin,
+window.aiAdvisor={limits:async()=>{const r=await fetch(apiBase()+'/api/v1/me',{headers:getKey()?{Authorization:'Bearer '+getKey()}:{}}),j=await r.json();if(!r.ok||!j.limits)throw new Error('limits');return j;},refreshBtn:()=>{makeBtn();render();},pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),markers:()=>S.pins.map((p,i)=>({name:p.number+'. '+p.name,objs:[pinMarkers[i]]})),remove:removePin,clear:clearAllPins,keep:keepPin,
   focus:n=>{const i=S.pins.findIndex(p=>p.number===n);if(i<0||!pinMarkers[i])return;map.panTo(pinMarkers[i].getPosition());if(map.getZoom()<13)map.setZoom(13);google.maps.event.trigger(pinMarkers[i],'click');}};
 function drawPins(){
   clearPins();if(typeof map==='undefined'||!map||!window.google)return;

@@ -50,6 +50,18 @@ describe("呼び出せる相手", () => {
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ error: "not_configured" });
   });
+  it("limits は上限と自分の今日の回数を返す（運賃APIは呼ばない・許可した Origin だけ）", async () => {
+    const get = (o: string | null) => new Request("https://flight.test/api/v1/flights/limits", { headers: o ? { Origin: o, "CF-Connecting-IP": "203.0.113.9" } : {} });
+    const e = E({ DAILY_PER_IP: "100", DAILY_TOTAL: "500", MONTHLY_TOTAL: "1000" }), f = fake();
+    const r = await handle(get(PROD), e, NOW, f.p);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Access-Control-Allow-Origin")).toBe(PROD);
+    expect(await r.json()).toEqual({ perIp: 100, total: 500, month: 1000, used: 0 });
+    expect((await handle(get(null), e, NOW, f.p)).status).toBe(403);
+    expect((await handle(post("limits", {}), e, NOW, f.p)).status).toBe(405);
+    expect(f.calls.length).toBe(0);
+    expect(await used()).toBe(0);
+  });
   it("health はキーの有無だけを返す", async () => {
     const r = await handle(new Request("https://flight.test/health"), E(), NOW);
     expect(await r.json()).toEqual({ ok: true, ready: true });
