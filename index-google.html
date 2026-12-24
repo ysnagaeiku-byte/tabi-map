@@ -2200,14 +2200,14 @@
     <div class="rs-label">高速料金（概算）・車種</div>
     <div class="seg" id="vehSeg"><button data-v="kei">軽</button><button data-v="normal" class="on">普通</button><button data-v="mid">中型</button><button data-v="large">大型</button><button data-v="xl">特大</button></div>
     <div class="rs-inputs"><label>高速(NEXCO)距離 (km) <span class="ro-tag">自動</span><input id="tollKm" class="ro-field" type="number" inputmode="decimal" placeholder="自動判定" readonly tabindex="-1"></label><label>うち大都市近郊区間 (km) <span class="ro-tag">自動</span><input id="kinkoKm" class="ro-field" type="number" inputmode="decimal" placeholder="自動判定" value="0" readonly tabindex="-1"></label></div>
-    <label class="opt" style="margin-top:8px;"><input type="checkbox" id="applyDisc" checked> 割引を自動適用（深夜/休日/首都高深夜）</label>
+    <label class="opt" style="margin-top:8px;"><input type="checkbox" id="applyDisc" checked> 割引を自動適用</label>
     <div class="rs-hint" id="tollHint" style="margin-top:8px;"></div>
   </div>
   <div class="rs-section"><div class="rs-label">車両費用</div><div class="rs-inputs"><label>車両保険・その他 (円)<input id="otherCost" type="number" inputmode="decimal" placeholder="例: 1日保険 800"></label><input id="splitN" type="hidden" value="1"></div></div>
     </div>
   </div>
-  <div class="rs-section" id="rwxSec" style="display:none;"><div id="rwxBox"></div></div>
   <div class="rs-section" id="restSec" style="display:none;"><div id="restBox"></div></div>
+  <div class="rs-section" id="rwxSec" style="display:none;"><div id="rwxBox"></div></div>
   <div class="rs-section" id="itinSec" style="display:none;"><div id="itinerary"></div></div>
   </div>
   </div>
@@ -3291,7 +3291,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=25';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=26';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
