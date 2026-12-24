@@ -25,7 +25,7 @@
 | アプリ情報（manifest.json） | あり。ただし**ドライブ版**用（`start_url: ./index-google.html`）。支援ツールの画面から「ホーム画面に追加」すると、ドライブ版として起動してしまう |
 | Service Worker（sw.js） | あり（`tabimap-v3`）。ページは「ネット優先・失敗時は保存した版」、地図の資産は「保存した版を優先」。位置・時刻表の API と認証付きの要求は保存しない |
 | オフラインでの起動 | ページ本体は `?m=senshu` 付きでも保存した版で開く。Google の地図タイル・受信APIは通信が必要 |
-| アイコン | 192・512（maskable 兼用）・apple-touch-icon 180。ドライブ版と共通 |
+| アイコン | 192・512・maskable 512・apple-touch-icon 180・favicon 64。ドライブ版と共通 |
 | 画面の上端 | `viewport-fit=cover`・`black-translucent` 済み。支援ツールの黒い帯は `env(safe-area-inset-top)` を考慮済み |
 | スリープ防止 | 支援ツールで実装済み（Screen Wake Lock・メニュー「画面を消さない」・既定 ON） |
 | 保存データ | 支援ツールは `fest_` で始まる別の保存場所。閲覧キーはタブ単位（sessionStorage） |
