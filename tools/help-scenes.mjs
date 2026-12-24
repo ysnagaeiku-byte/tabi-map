@@ -137,10 +137,12 @@ const groups={
   await P.close();},
  async sp({page,shot}){const P=await page(true);
   await P.ev(`const n=$('spNotice');if(n)n.querySelector('button').click();`+JP(9,35.36,138.95)+`await w(3500);`);
-  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#imgBtn@t','#settleBtn@t','#myLocFab@t','#layerBtn@t','#trackFab@t']});
+  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#toolFab@t','#settleBtn@t','#myLocFab@t','#layerBtn@t','#trackFab@t']});
   await P.ev(`$('menuBtn').click();await w(700);`);
   await shot(P,'sp-menu',{w:660,clip:[0,0,390,420]});
-  await P.ev(`$('menuBtn').click();await w(300);`+go(TRIP));
+  await P.ev(`$('menuBtn').click();await w(300);`+JP(11,35.36,138.95)+`await w(3000);$('toolFab').click();await w(600);`);await shot(P,'sp-tool',{w:660});
+  await P.ev(`$('tmClean').click();await w(3200);`);await shot(P,'sp-clean',{w:660});
+  await P.ev(`mapClean(false);await w(300);`+go(TRIP));
   await P.ev(`const rs=$('routeSheet');if(rs.classList.contains('collapsed'))toggleRouteSheet();await w(1500);`);
   await shot(P,'sp-route',{w:660});
   await P.ev(`clearAllObjects();await w(600);selectTab(activeTab);await w(400);$('trackFab').click();await w(2500);`);

@@ -21,7 +21,7 @@ export interface Env {
 }
 
 const PROVIDER: Provider = ignav;
-const DEFAULTS = { perIp: 40, total: 150, month: 1000 };
+const DEFAULTS = { perIp: 100, total: 500, month: 1000 };
 const TTL = { search: 10 * 60, calendar: 3 * 3600, links: 5 * 60 }; // 秒
 const MAX_BODY = 8 * 1024;
 const CABINS = new Set<string>(["economy", "premium_economy", "business", "first"]);

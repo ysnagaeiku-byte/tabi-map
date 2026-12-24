@@ -96,6 +96,14 @@
   function lines(o, paths) {
     o.paths = paths; o.lines = paths.map(p => { const l = new google.maps.Polyline({ path: p, map: o.visible === false ? null : map, strokeColor: o.color, strokeOpacity: .95, strokeWeight: W, zIndex: 1 }); l.addListener('click', e => { popup(o, e.latLng); }); return l; });
   }
+  /** 同じ所を通る道路の重なり順：短い（範囲のせまい）道路ほど上。E1 と東名・名神、首都高の全線と各路線など。
+      順番を決めないと、読み込みが終わった順に重なり、開き直すたびに見える色が変わる。同じ長さなら、あとに残したほうが上。仮表示はいちばん上 */
+  const lenOf = o => o.len != null ? o.len : (o.len = Math.round(o.paths.reduce((s, p) => { const k = Math.cos(p[0].lat * Math.PI / 180); for (let i = 1; i < p.length; i++) s += Math.hypot(p[i].lat - p[i - 1].lat, (p[i].lng - p[i - 1].lng) * k) * 111; return s; }, 0)));
+  function stack() {
+    const a = kept.filter(o => o.paths && o.lines);
+    a.map((o, i) => [lenOf(o), i, o]).sort((x, y) => y[0] - x[0] || x[1] - y[1]).forEach((x, n) => x[2].lines.forEach(l => l.setOptions({ zIndex: 1 - (a.length - 1 - n) })));   // 差は整数で。小数だと、線の本数が多い道路が逆転する
+    if (temp && temp.lines) temp.lines.forEach(l => l.setOptions({ zIndex: 2 }));
+  }
   const wipe = o => { (o && o.lines || []).forEach(l => l.setMap(null)); if (o) o.lines = []; };
   function fit(o) { const b = new google.maps.LatLngBounds(); o.paths.forEach(p => p.forEach(q => b.extend(q))); if (!b.isEmpty()) map.fitBounds(b, visFitPad(50)); }
   /** 吹き出しを出す所：画面のまん中にいちばん近い、道路の上の点 */
@@ -117,7 +125,7 @@
       if (it.live && !it.at) { const g = await geocodeItems(it.n).catch(() => []); const c = map.getCenter(); if (g[0] && map.getZoom() < 9) it.at = { lat: g[0].lat, lng: g[0].lng }; else it.at = { lat: c.lat(), lng: c.lng() }; }
       const e = await shape(it); clearInterval(tm); if (my !== tok) return;
       temp = { n: it.n, k: it.k, area: it.area || '', color: COL, src: it };
-      lines(temp, e.map(dec)); hideStatus(); fit(temp);
+      lines(temp, e.map(dec)); stack(); hideStatus(); fit(temp);
       const p = midPt(temp); pushSearchHist({ name: it.n, lat: p.lat, lng: p.lng, sub: subOf(Object.assign({}, it, { live: false })), road: it.k, area: it.area || '' });
       const o = temp; let shown = false; const show = () => { if (!shown && o === temp) { shown = true; popup(o, p); } }; google.maps.event.addListenerOnce(map, 'idle', show); setTimeout(show, 1500); credit();
     } catch (e) {
@@ -142,10 +150,11 @@
   function keep() {
     if (!temp) return; const o = temp; temp = null; o.id = Date.now(); o.visible = true; kept.push(o);
     if (!save()) { kept.pop(); temp = o; showStatus('保存容量が足りないため、残せませんでした。不要なルートやレイヤーを消してからお試しください', false); hideStatusLater(); return; }
-    closeInfo(); after(); showStatus('「' + o.n + '」を地図に残しました（レイヤーから表示の切り替え・色の変更・削除ができます）', false); hideStatusLater();
+    stack(); closeInfo(); after(); showStatus('「' + o.n + '」を地図に残しました（レイヤーから表示の切り替え・色の変更・削除ができます）', false); hideStatusLater();
   }
   const get = id => id === 't' ? temp : kept.find(k => k.id === +id);
-  function paint(o, c) { o.color = c; (o.lines || []).forEach(l => l.setOptions({ strokeColor: c })); if (o !== temp) { save(); after(); } }
+  function paint(o, c) { o.color = c; (o.lines || []).forEach(l => l.setOptions({ strokeColor: c })); if (o === temp) return;
+    const ok = save(); after(); if (!ok) { showStatus('保存容量が足りないため、色を保存できませんでした。不要なルートやレイヤーを消してからお試しください', false); hideStatusLater(); } }
   function pick(btn, id) { const o = get(id); if (o) openColorPalette(btn, o.color, c => { paint(o, c); const d = btn.querySelector('.rd-dot') || btn; d.style.background = c; }); }
   function del(id) { const o = get(id); if (!o) return; if (anchor && curInfoMarker === anchor) closeInfo(); if (o === temp) return clearTemp(); wipe(o); kept.splice(kept.indexOf(o), 1); save(); after(); }
   function toggle(id) { const o = get(id); if (!o) return; o.visible = o.visible === false; (o.lines || []).forEach(l => l.setMap(o.visible ? map : null)); if (!o.visible && anchor && curInfoMarker === anchor) closeInfo(); save(); after(); }
@@ -154,7 +163,7 @@
     if (!first) save(); if (!kept.length) return after();
     try {
       if (kept.some(o => !o.enc)) await loadIdx();
-      await Promise.all(kept.map(async o => { const it = o.enc ? { enc: o.enc } : idx.find(x => x.n === o.n && x.area === o.area && x.f != null); if (!it) return; o.src = it; const e = await shape(it); if (kept.includes(o) && !o.lines) lines(o, e.map(dec)); }));
+      await Promise.all(kept.map(async o => { const it = o.enc ? { enc: o.enc } : idx.find(x => x.n === o.n && x.area === o.area && x.f != null); if (!it) return; o.src = it; const e = await shape(it); if (kept.includes(o) && !o.lines) { lines(o, e.map(dec)); stack(); } }));
     } catch (e) {}
     after();
   }
