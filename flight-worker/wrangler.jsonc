@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tabimap-flight",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-12",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabimap-flight",
+      // `wrangler d1 create tabimap-flight --location=apac` で作成。UUID は秘密ではない
+      "database_id": "41800fe3-a701-4904-88e1-ef175b3f949a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // 呼び出しを許すページの Origin（カンマ区切り）
+    "ALLOWED_ORIGINS": "https://ysnagaeiku-byte.github.io",
+    // 有料の問い合わせの上限（同じ条件の結果を使い回したときは数えない）
+    "DAILY_PER_IP": "40",
+    "DAILY_TOTAL": "150",
+    "MONTHLY_TOTAL": "1000"
+  },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

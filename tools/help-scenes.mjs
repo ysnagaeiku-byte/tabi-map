@@ -45,6 +45,17 @@ const groups={
   await P.ev(`$('layerClose').click();$('schedBtn').click();await w(3000);`);
   await shot(P,'sheet',{frame:true,clip:[60,0,1060,760],w:1200});
   await P.close();},
+ async flight({page,shot}){const P=await page(false);   // 本物の運賃をさがす（検索1・カレンダー1・予約先1の計3回）
+  const D=new Date(Date.now()+45*864e5);D.setDate(D.getDate()+(6-D.getDay()));const d=D.toISOString().slice(0,10),W=`for(let i=0;i<60&&(!flightSearch._s().R||flightSearch._s().R.busy);i++)await w(400);await w(900);`;
+  await P.ev(`await flightSearch.ready();Object.assign(flightSearch._s().S,{trip:'ow',from:'HND',to:'CTS',date:'${d}',near:false,direct:false});selectTab('flight');await w(3000);`);
+  await shot(P,'fl-in',{clip:'#flightPanel',pad:8,w:760,m:['#flightPanel .fl-seg@l','#flightPanel .fl-od@l','#flightPanel .fl-cd@l','#flightPanel [data-a=direct] + #flightPanel [data-a=near]@r','#flightPanel .fl-bt.go@l']});
+  await P.ev(`document.querySelector('#flightPanel [data-a=go]').click();await w(500);${W}await w(2500);`);
+  await shot(P,'fl-list',{w:1500,m:['#flightPanel .fl-od + #flightPanel .fl-cd@r','#flSort@l','#flFilt@l','#flightPanel .fl-rw@r','#flightPanel .fl-ft [data-a=add]@b','#flightPanel .fl-ft [data-a=open]@b']});
+  await P.ev(`document.querySelector('#flightPanel [data-a=cal]').click();await w(6000);`);
+  await shot(P,'fl-cal',{clip:'#flightPanel',pad:8,w:760});
+  await P.ev(`document.querySelector('#flightPanel [data-a=cal]').click();await w(300);document.querySelector('#flightPanel [data-a=open]').click();for(let i=0;i<50&&document.querySelector('#flightPanel .fl-sk');i++)await w(400);await w(500);`);
+  await shot(P,'fl-det',{clip:'#flightPanel',pad:8,w:760});
+  await P.close();},
  async rest({page,shot}){const P=await page(false);
   await P.ev(go(LONG,6000)+`document.querySelector('.cd-header').click();await w(500);document.querySelector('.cd-header').scrollIntoView({block:'start'});await w(600);`);
   await shot(P,'cost',{clip:'#routeSheet',pad:6,w:840});

@@ -1,7 +1,7 @@
 {
-  "name": "たびマップ（ドライブサポートツール）",
+  "name": "たびマップ(旅行計画サポート)",
   "short_name": "たびマップ",
-  "description": "ドライブの計画をまとめて。ルート・費用・休憩・行程表を作れる地図ツール。",
+  "description": "旅行の計画をまとめて。ルート・費用・休憩・行程表に、航空券の検索も。地図で作る旅行計画ツール。",
   "start_url": "./index-google.html?owner=1",
   "scope": "./",
   "display": "standalone",

@@ -40,6 +40,7 @@ function buildCatalog(){
   add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...(typeof altShapes!=='undefined'?altShapes:[]),...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
   add('route','routes','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
   if(window.roadSearch)add('route','road','塗った道路',safe(()=>roadSearch.exportList()));
+  if(window.flightSearch)add('route','fly','航空便',safe(()=>flightSearch.exportList()));
   if(window.trackLog&&trackLog.exportList)add('route','trk','移動の軌跡',safe(()=>trackLog.exportList()));
   // その他
   add('other','iso','アイソクロンマップ',safe(()=>isoShapes.length?[{name:'アイソクロンマップ',objs:isoShapes}]:[]));
