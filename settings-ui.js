@@ -19,6 +19,7 @@
     bed: '<path d="M3.5 18.5v-12M3.5 15.5h17v3M20.5 15.5v-2.8a2.7 2.7 0 0 0-2.7-2.7H10v5.5"/><circle cx="6.8" cy="11.8" r="1.6"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     go: '<path d="M9.5 6l6 6-6 6"/>',
+    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
   };
   const inj = n => { const v = (window.__TABI_KEYS__ || {})[n]; return !!v && !/^__.*__$/.test(v); }, ls = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   // 外部サービス：[印, 色, 名前, 使いみち, 入力欄, 保存ボタン, メッセージ, 保存先, 共通キー, 説明]
@@ -40,7 +41,8 @@
       <div class="sx-half"><div class="sx-hh">${svg(IC.down)}受け取る</div><div id="sxIn"></div></div></div>
       <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
-    <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>`;
+    <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
+  <div class="sx-sec"><div class="sx-h">この端末のデータ</div><div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
   modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
   modal.appendChild(box); root.classList.add('sx');
 
@@ -65,6 +67,31 @@
     b.addEventListener('click', () => setTimeout(refresh, 0)); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } });
     $('sxSv').appendChild(w);
   });
+
+  // アプリの初期化：確認の画面を出し、「初期化する」を押したときだけ、印を付けて開き直す（消すのは開き直した直後。index-google.html の先頭）
+  const KEYS = ['tabi_gmap_key', 'tabi_mapbox_key', 'tabi_ai_key', 'tabi_ai_api', 'tabi_rakuten_id', 'tabi_ors_id', 'tabi_share_db'];
+  const len = k => { try { const a = JSON.parse(ls(k) || '[]'); return Array.isArray(a) ? a.length : 0; } catch (e) { return 0; } };
+  async function askReset() {
+    let sets = 0; try { sets = (await getLayerSets()).length; } catch (e) { /* 件数だけなので出せなくてもよい */ }
+    const routes = typeof savedRoutes !== 'undefined' ? savedRoutes.length : 0, hasKey = OWNER && KEYS.some(ls);
+    const n = (v, u) => v ? `<em>${v}${u}</em>` : '';
+    const o = document.createElement('div'); o.className = 'overlay open'; o.id = 'sxAsk'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'sxAskT');
+    o.innerHTML = `<div class="modal" tabindex="-1"><span class="sx-ic" style="--c:#e03131">${svg(IC.reset)}</span><b id="sxAskT">アプリを初期化しますか？</b><p>この端末に保存した次のものがすべて消えます。<strong>元には戻せません。</strong></p>
+      <ul><li>保存したレイヤー${n(sets, '件')}</li><li>保存したピン${n(len('tabi_pins'), '個')}</li><li>保存したルート${n(routes, '本')}</li><li>移動の軌跡${n(len('tabi_tracks'), '本')}</li><li>マップの編集で置いたもの${n(len('tabi_edit_items'), '個')}</li><li>入力中のルート・お気に入り・検索の履歴</li><li>すべての設定（表示や費用の条件など）</li></ul>
+      ${hasKey ? '<label class="sx-chk"><input type="checkbox" id="sxAskKey"><span>入力したAPIキーと管理者の表示も消す<small>外したままなら、キーは残ります</small></span></label>' : ''}
+      <p class="sx-tip">残したいものがあるときは、先に「ほかの端末に引き継ぐ」でコードを発行しておくと、あとで受け取れます。</p>
+      <div class="sx-btns"><button type="button" class="set-save ghost" data-no>やめる</button><button type="button" class="set-save sx-do" data-yes>初期化する</button></div></div>`;
+    document.body.appendChild(o);
+    const no = o.querySelector('[data-no]'), yes = o.querySelector('[data-yes]'), esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }, close = () => { o.remove(); document.removeEventListener('keydown', esc, true); };
+    document.addEventListener('keydown', esc, true); no.onclick = close; o.addEventListener('click', e => { if (e.target === o) close(); }); o.firstElementChild.focus({ preventScroll: true });
+    yes.onclick = () => {
+      const all = !!(o.querySelector('#sxAskKey') || {}).checked; yes.disabled = no.disabled = true; yes.textContent = '初期化しています';
+      try { localStorage.setItem('tabimap_reset', all ? 'all' : 'keep'); } catch (e) { close(); showStatus('初期化できませんでした。ブラウザの設定で保存が止められています', false); hideStatusLater(); return; }
+      tabiFreeze(); setTimeout(() => { all ? location.replace(location.pathname) : location.reload(); }, 400);   // 少し待つ：別のタブにも知らせが届いてから
+    };
+  }
+  $('sxReset').onclick = askReset;
+  if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
   function refresh() {
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
@@ -113,6 +140,12 @@ html:not(.fest) #overlay.sx .sx-inp input{width:100%;height:38px;padding:0 36px 
 .sx-mask{-webkit-text-security:disc;} .sx-mask:placeholder-shown{-webkit-text-security:none;}
 .sx-eye{position:absolute;right:2px;top:2px;width:34px;height:34px;border:none;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;} .sx-eye .svgi{width:18px;height:18px;} .sx-eye.on{color:var(--accent);}
 html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin:0;padding:0 16px;border-radius:10px;font-size:13.5px;}
+#overlay.sx .sx-red b{color:#d6281f;} html[data-theme="dark"] #overlay.sx .sx-red b{color:#ff6b63;}
+#sxAsk{z-index:4100;} #sxAsk .modal{max-width:350px;padding:22px 20px 18px;} #sxAsk .modal>.sx-ic{width:44px;height:44px;border-radius:13px;margin:0 auto 10px;} #sxAsk .modal>.sx-ic .svgi{width:26px;height:26px;} #sxAsk .modal>b{display:block;text-align:center;font-size:17.5px;}
+#sxAsk p{margin:8px 0 10px;font-size:13px;line-height:1.6;color:var(--fg);} #sxAsk p strong{color:#d6281f;} html[data-theme="dark"] #sxAsk p strong{color:#ff6b63;} #sxAsk .sx-tip{margin:10px 2px 0;font-size:11.5px;color:var(--muted);}
+#sxAsk ul{list-style:none;margin:0;padding:4px 14px;border-radius:13px;background:var(--fill);} #sxAsk li{display:flex;justify-content:space-between;gap:10px;padding:6.5px 0;font-size:13px;} #sxAsk li+li{border-top:.5px solid var(--sep,var(--line));} #sxAsk em{flex:none;font-style:normal;font-weight:600;}
+#sxAsk .sx-chk{display:flex;gap:9px;align-items:flex-start;margin:11px 2px 0;font-size:13px;cursor:pointer;} #sxAsk .sx-chk input{width:18px;height:18px;margin:1px 0 0;accent-color:#e03131;} #sxAsk .sx-chk small{display:block;font-size:11.5px;color:var(--muted);}
+#sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#e03131 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
 #overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
   document.head.appendChild(css);
   window.settingsUi = { refresh };

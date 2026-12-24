@@ -16,6 +16,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="たびマップ" />
+<script>/* アプリの初期化（設定画面から）：開き直した直後、ほかの処理が保存データを読む前に消す。本祭支援ツール（fest_）と鉄道マップ（rail_）の分、発行した共有コードの期限の控えは残す */
+(function(){try{var L=localStorage,f=L.getItem('tabimap_reset'),K=['tabi_share_codes'],a=[],i,k;if(!f)return;
+  if(f==='keep')K.push('tabi_gmap_key','tabi_mapbox_key','tabi_ai_key','tabi_ai_api','tabi_rakuten_id','tabi_ors_id','tabi_share_db','tabimap_owner');
+  for(i=0;i<L.length;i++){k=L.key(i);if(/^(tabi_(?!fest_)|tabimap_)/.test(k)&&K.indexOf(k)<0)a.push(k);}
+  a.forEach(function(x){L.removeItem(x);});sessionStorage.removeItem('trk_sid');['tabi_layers','tabi_edit','tabi_sync'].forEach(function(n){indexedDB.deleteDatabase(n);});window.__tabiReset=1;}catch(e){}})();
+function tabiFreeze(){try{Storage.prototype.setItem=function(){};}catch(e){}}   /* 開き直すまでのあいだに、いまの画面が保存し直すのを止める */
+addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!/[?&]m=(senshu|rail)(&|$)/.test(location.search)){tabiFreeze();location.reload();}});   /* 別のタブで開いている分も一緒に最初の状態へ */
+</script>
 <script>/* 本祭支援ツールのリンク（…?m=senshu#key=…）が、アプリやQRの読み取りで「?m=senshu」が落ちたり「#」が「%23」に変わったりして届いたときは、支援ツールとして開き直す */
 (function(){var s=location.search,h=location.hash,K=/(?:#|%23|&)key(?:=|%3D)([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/i,m=K.exec(s)||K.exec(h);
   if(!m||(/[?&]m=senshu(?:&|$)/.test(s)&&!K.test(s)))return;
@@ -34,6 +42,7 @@
 <style>
   :root{
     --sab:env(safe-area-inset-bottom); --rsh:46dvh;   /* 画面の下の余白と、開いたルートのシートの上端（スマホは下の帯の分を足す） */
+    --loc:linear-gradient(180deg,#43907a,#317965);  /* 現在地ボタン：くすんだエメラルドグリーン */
     --tmoff:0px;  /* タクシーメーターを下に出した時に、FAB・時計・凡例を持ち上げる量 */
     --bg:#eef1f5; --panel:#ffffff; --panel-blur:rgba(255,255,255,.85);
     --surface:#ffffff; --surface-2:#f1f4f8; --fg:#16181d; --muted:#6b7280;
@@ -1488,10 +1497,10 @@
   html:not(.fest) #myLocFab, html:not(.fest) #trackFab, html:not(.fest) #layerBtn, html:not(.fest) #settleBtn, html:not(.fest) #imgBtn{border:none;background:var(--chip);box-shadow:var(--elev-sm);}
   html:not(.fest) #myLocFab, html:not(.fest) #trackFab{color:var(--accent);}
   html:not(.fest) #myLocFab.on, html:not(.fest) #trackFab.on{background:var(--accent);color:#fff;}
-  html:not(.fest) #trackFab.cab{background:linear-gradient(180deg,#ffd83d,#ffc400);color:#1c1c1e;} html:not(.fest) #trackFab.cab small{color:#1c1c1e;}   /* 追跡＝タクシー：空車は黄色、追跡中は黒に黄色で行灯が灯る */
+  html:not(.fest) #trackFab.cab:not(.on){color:var(--fg);}   /* 追跡＝タクシー：ほかのボタンと同じ見た目。追跡中は青い地になり、行灯が灯る */
+  html:not(.fest):not(.rail) #myLocFab{background:var(--loc);color:#fff;} html:not(.fest):not(.rail) #myLocFab small{color:#fff;}   /* 現在地：くすんだエメラルドグリーンで目立たせる */
   html:not(.fest) #trackFab.cab .cab-l,html:not(.fest) #trackFab.cab .cab-lamp{fill:currentColor;stroke:none;}
-  html:not(.fest) #trackFab.cab.on{background:#1c1c1e;color:#ffd60a;box-shadow:0 0 0 2px #ffd60a,0 4px 14px rgba(0,0,0,.35);} html:not(.fest) #trackFab.cab.on small{color:#ffd60a;}
-  html:not(.fest) #trackFab.cab.on .cab-lamp{fill:#ff453a;filter:drop-shadow(0 0 2.5px #ff453a);}
+  html:not(.fest) #trackFab.cab.on .cab-lamp{fill:#ffe066;filter:drop-shadow(0 0 2.5px #ffe066);}
   html:not(.fest) #myLocFab small, html:not(.fest) #trackFab small, html:not(.fest) #layerBtn small, html:not(.fest) #settleBtn small, html:not(.fest) #imgBtn small{letter-spacing:0;font-size:9px;}
   html:not(.fest) #myLocFab .svgi, html:not(.fest) #trackFab .svgi, html:not(.fest) #layerBtn .svgi, html:not(.fest) #settleBtn .svgi, html:not(.fest) #imgBtn .svgi{stroke-width:1.9;}
   @media(min-width:601px){   /* PC：少し小さくして間をつめる（ルートのシートを開いたとき、上の時計に重ならないように） */
@@ -1523,6 +1532,7 @@
   html:not(.fest) .modal{border:none;background:var(--surface);box-shadow:0 24px 70px rgba(0,0,0,.3);border-radius:22px;padding:20px;}
   html:not(.fest)[data-theme="dark"] .modal{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 24px 70px rgba(0,0,0,.6);}
   html:not(.fest) .modal-h b{font-size:19px;letter-spacing:.01em;}
+  #spNotice .modal{max-width:310px;padding:24px 20px 18px;text-align:center;} #spNotice .modal:focus{outline:none;} #spNotice .svgi{display:block;margin:0 auto;width:40px;height:40px;stroke-width:1.5;color:var(--accent);} #spNotice b{display:block;margin:10px 0 8px;font-size:17px;} #spNotice p{margin:0;font-size:11.5px;line-height:1.7;color:var(--muted);} #spNotice .set-save{margin-top:18px;}
   html:not(.fest) .set-help{font-size:12px;}
   html:not(.fest) .sapa-card{border:none;background:var(--fill);border-radius:14px;}
   html:not(.fest) .sapa-attr{border:none;background:var(--fill);border-radius:999px;padding:7px 14px;position:relative;}
@@ -1967,7 +1977,10 @@
   html.sp .tm-item.sp-only{display:flex !important;}
   html.fest #tmTourSec,html.rail #tmTourSec,html.fest #tmSpecial,html.rail #tmSpecial{display:none;}
   html.sp #liveClock{display:none !important;}   /* 時計・現在地の天気は出さない（緊急避難は機能メニューから） */
-  #spMark{display:none;}
+  #spMark,#appVer{display:none;}
+  /* バージョン：PC は地図の左下「Google」のすぐ右、スマホは「Google」の上（1.0.0 for smartphone） */
+  html:not(.fest):not(.rail):not(.sp) #appVer{display:block;position:fixed;left:71px;bottom:5px;z-index:2;font-size:7.5px;line-height:1;font-weight:600;letter-spacing:.03em;color:#4b5563;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none;}
+  html.mapdark:not(.sp) body #appVer{color:#c9ced6;text-shadow:0 0 2px #000;}
   html.sp #spMark{display:block;position:fixed;left:10px;bottom:calc(var(--tmoff) + 27px + var(--sab));z-index:999;font-size:8px;font-weight:600;letter-spacing:.06em;color:var(--muted);opacity:.7;pointer-events:none;}
   html.sp body:has(#routeSheet.open:not(.side)) #spMark{display:none;}
   /* カスタム：小さめにして地図を広く見せる */
@@ -1993,7 +2006,8 @@
   }
   /* タクシーの絵を「タクシー」「メーター」ではさむ：3段が48pxに収まるよう、絵と間を少しつめる */
   html:not(.fest):not(.rail) #trackFab.cab{gap:1px;}
-  html:not(.fest):not(.rail) #trackFab.cab .svgi{width:19px;height:19px;}
+  html:not(.fest):not(.rail) #trackFab.cab .svgi{width:20px;height:20px;}
+  html:not(.fest):not(.rail) #trackFab.cab small{font-size:7.8px;}
   /* ===== スマホ（縦）：右に並んでいた5つのボタンを、画面のいちばん下の帯に横一列で置く =====
      地図とルートのシートは帯の上で終わらせる（Google のロゴと出典を隠さない）。--spgap は、iPhone のホーム画面から開いたときに下に残る帯の高さ（下の spBarGap が測る） */
   #spBar{display:none;}
@@ -2006,9 +2020,12 @@
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#trackFab,#layerBtn,#myLocFab){right:auto;bottom:var(--bpad) !important;width:20%;height:51px;border-radius:0;background:none;box-shadow:none;color:var(--fg);gap:3px;padding:0;z-index:1056;touch-action:manipulation;}
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#layerBtn,#myLocFab) .svgi{width:23px;height:23px;stroke-width:1.7;}
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#layerBtn,#myLocFab) small{font-size:10px;font-weight:600;color:var(--fg);}
-    html.sp #imgBtn{left:0;} html.sp #settleBtn{left:20%;} html.sp #layerBtn{left:60%;} html.sp #myLocFab{left:80%;}
-    html.sp:not(.fest):not(.rail) body #trackFab.cab{left:calc(50% - 28px);width:56px;height:46px;bottom:calc(var(--bpad) + 2.5px) !important;border-radius:13px;gap:0;background:linear-gradient(180deg,#ffd83d,#ffc400);color:#1c1c1e;}   /* 真ん中はタクシーメーター（黄色のまま） */
-    html.sp:not(.fest):not(.rail) body #trackFab.cab.on{background:#1c1c1e;color:#ffd60a;box-shadow:inset 0 0 0 2px #ffd60a;}
+    html.sp #imgBtn{left:0;} html.sp #settleBtn{left:20%;} html.sp #layerBtn{left:60%;} html.sp #trackFab{left:80%;}
+    html.sp:not(.fest):not(.rail) body #myLocFab{left:calc(50% - 28px);width:56px;height:46px;bottom:calc(var(--bpad) + 2.5px) !important;border-radius:13px;gap:2px;background:var(--loc);color:#fff;}   /* 真ん中は現在地（緑で塗る） */
+    html.sp:not(.fest):not(.rail) body #myLocFab small{color:#fff;}
+    html.sp:not(.fest):not(.rail) body #trackFab.cab{gap:1px;} html.sp:not(.fest):not(.rail) body #trackFab.cab .svgi{width:20px;height:20px;stroke-width:1.7;}
+    html.sp:not(.fest):not(.rail) body #trackFab.cab small{font-size:8.4px;line-height:1.15;font-weight:600;color:inherit;}
+    html.sp:not(.fest):not(.rail) body #trackFab.cab.on{color:var(--accent);} html.sp:not(.fest):not(.rail) body #trackFab.cab.on .cab-lamp{fill:currentColor;filter:none;}   /* 追跡中は青（開いているボタンと同じ） */
     html.sp:not(.fest):not(.rail) body :is(#imgBtn,#settleBtn,#trackFab,#layerBtn,#myLocFab):active{opacity:.45;}
     html.sp body:has(#layerPanel.open) #layerBtn,html.sp body:has(#settlePanel.open) #settleBtn{color:var(--accent) !important;}   /* 開いているものは青 */
     html.sp body:has(#layerPanel.open) #layerBtn small,html.sp body:has(#settlePanel.open) #settleBtn small{color:var(--accent) !important;}
@@ -2105,7 +2122,7 @@
 </div>
 <div id="disasterBanner"><span id="dbText"></span><button class="db-x" id="dbClose" title="閉じる">✕</button></div>
 <div id="status"></div>
-<div id="spMark" aria-hidden="true">スマホver.</div>
+<div id="spMark" aria-hidden="true"></div><div id="appVer" aria-hidden="true"></div>
 <div id="mapLegend"></div>
 <div id="mapAttrib"></div><button type="button" id="attrBtn" aria-label="出典を表示">出典</button>
 <div id="controls">
@@ -2882,6 +2899,7 @@ function prefStrokeStyle(){
 function baseSegUi(){const seg=document.getElementById('baseSeg');const sch=document.documentElement.classList.contains('schem');if(seg)seg.querySelectorAll('button[data-b]').forEach(x=>{const on=!sch&&x.dataset.b===baseType;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});}
 // 地図の暗さに合わせて、重ねてある線・文字の色を直す（テーマや地図の種類を変えたとき）
 function mapToneSync(){const cs=mapIsDark()?'#000':'#ffffff';
+  if(!FEST){document.documentElement.classList.toggle('mapdark',mapIsDark());try{shkTone();}catch(e){}}
   if(!FEST){const m=document.querySelector('#map>div');if(m)m.style.backgroundColor=mapIsDark()?'#0c0e13':'#e5e3df';}   // 暗い地図のとき、読み込み中の下地が白く光らないように
   if(routeCasing)routeCasing.setOptions({strokeColor:cs});
   try{if(altShapes.length)drawAltLines();}catch(e){}
@@ -3217,6 +3235,9 @@ const TAB_ICONS={tour:'<path d="M2.8 19.2 9 9.6l4 6 2.4-3.4 5.8 7z"/><circle cx=
 const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
+// アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
+const APP_VERSION='1.0.0';
+if(!FEST&&!RAIL){document.getElementById('appVer').textContent=APP_VERSION;document.getElementById('spMark').textContent=APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 window.onSpChange=()=>{try{buildTabs();}catch(e){}};
 const mapBtm=()=>{const d=map&&map.getDiv();return d?d.getBoundingClientRect().bottom:innerHeight;};   // 地図の下端（スマホは下の帯の上）
@@ -3361,17 +3382,23 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=29';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=30';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
-  if(FEST||RAIL)return;let seen=null;try{seen=localStorage.getItem('tabi_help_hint');}catch(e){}if(seen)return;
-  setTimeout(()=>{const mb=document.getElementById('menuBtn'),mob=!!(mb&&mb.offsetParent),t=mob?mb:b;if(!t||!t.offsetParent||document.getElementById('helpHint'))return;
+  if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
+  const hint=()=>{if(!seen)setTimeout(hintShow,2500);};
+  // スマホで初めて開いたとき：PC をすすめるお知らせ（「OK」を押すまで。押したら次からは出さない）
+  if(isSp()&&!said){const o=document.createElement('div');o.className='overlay open';o.id='spNotice';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','spNoticeT');
+    o.innerHTML='<div class="modal" tabindex="-1"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg><b id="spNoticeT">PCでの利用を推奨します</b><p>スマートフォンでは一部機能がご利用頂けない場合がございます。予めご了承ください</p><button type="button" class="set-save">OK</button></div>';
+    document.body.appendChild(o);const ok=o.querySelector('button');ok.onclick=()=>{try{localStorage.setItem('tabi_sp_notice','1');}catch(e){}o.remove();hint();};try{o.firstChild.focus({preventScroll:true});}catch(e){}
+  }else hint();
+  function hintShow(){const mb=document.getElementById('menuBtn'),mob=!!(mb&&mb.offsetParent),t=mob?mb:b;if(!t||!t.offsetParent||document.getElementById('helpHint'))return;
     try{localStorage.setItem('tabi_help_hint','1');}catch(e){}
     const r=t.getBoundingClientRect(),h=document.createElement('div');h.id='helpHint';h.setAttribute('role','status');
     h.innerHTML=mob?'使い方は <b>≡</b> の「ヘルプ」で見られます':'<b>？</b> で使い方を見られます';
     h.style.top=(r.bottom+10)+'px';h.style.right=Math.max(8,innerWidth-r.right-6)+'px';document.body.appendChild(h);
     const off=()=>{h.classList.add('out');setTimeout(()=>h.remove(),300);document.removeEventListener('pointerdown',off,true);};
-    document.addEventListener('pointerdown',off,true);setTimeout(off,7000);},2500);
+    document.addEventListener('pointerdown',off,true);setTimeout(off,7000);}
 })();
 // どの画面からでも押せる「全消去」：レイヤー・ピン・アイソクロンマップ・距離円・保存車両・ルートをまとめて消去
 function clearAllObjects(){
@@ -3955,10 +3982,12 @@ async function fillRakuten(){
 
 // ===== 温泉郷 =====
 // 温泉郷の規模（入湯税収入＝観光客数・施設充実度の目安／2023年度・日本温泉協会）に応じてピンの色とサイズを変化
-const ONSEN_SCALE={1:{c:'#74c0fc',sz:0.8,l:'小規模・秘湯'},2:{c:'#4dabf7',sz:0.9,l:'中規模'},3:{c:'#f59f00',sz:1.0,l:'大規模'},4:{c:'#f76707',sz:1.12,l:'特大規模'},5:{c:'#c92a2a',sz:1.25,l:'最大級'}};
-// 温泉郷のピン：細身のしずく形（幅14×高さ26。規模に応じて0.8〜1.25倍＝高さ21〜33px）
+// 色は地図にある色（海・湖の水色、山の緑、国道の青）を避け、小さい所は紫、大きい所は橙〜赤にする
+const ONSEN_SCALE={1:{c:'#a13fc0',sz:1.0,l:'小規模・秘湯'},2:{c:'#7b2f9e',sz:1.06,l:'中規模'},3:{c:'#f08c00',sz:1.14,l:'大規模'},4:{c:'#e8500c',sz:1.24,l:'特大規模'},5:{c:'#b8101f',sz:1.36,l:'最大級'}};
+// 温泉郷のピン：細身のしずく形（幅14×高さ26。規模に応じて1〜1.36倍）。白いふちの外側に濃い線を1本足し、明るい地図でも輪郭が出るようにする
 const ONSEN_PIN='M7 0C3.13 0 0 3.13 0 7c0 5.25 7 19 7 19s7-13.75 7-19C14 3.13 10.87 0 7 0z';
-function onsenIcon(color,sz){return {path:ONSEN_PIN,fillColor:color,fillOpacity:1,strokeColor:'#ffffff',strokeWeight:1.1,scale:sz,anchor:new google.maps.Point(7,26),labelOrigin:new google.maps.Point(7,7.2)};}
+function onsenIcon(color,sz){const w=20*sz,h=32*sz,P=(x,y)=>new google.maps.Point(x*sz,y*sz);
+  return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="96" viewBox="-3 -3 20 32"><g stroke-linejoin="round"><path d="'+ONSEN_PIN+'" fill="none" stroke="#1f2937" stroke-width="5"/><path d="'+ONSEN_PIN+'" fill="'+color+'" stroke="#fff" stroke-width="3"/><path d="'+ONSEN_PIN+'" fill="'+color+'"/></g></svg>'),scaledSize:new google.maps.Size(w,h),anchor:P(10,30),labelOrigin:P(10,10.2)};}
 function onsenScale(o){return ONSEN_SCALE[o.s||2]||ONSEN_SCALE[2];}
 function taxOku(tx){return (tx/100000).toFixed(2)+'億円';}
 // ===== 数の多いピン（温泉街・スキー場）を軽くする =====
@@ -3976,7 +4005,7 @@ function massSyncAll(){try{if(onsenLayerOn)applyOnsenLod();if(skiLayerOn)skiSync
 let massIdleOn=false;function massHook(){if(massIdleOn||!map)return;massIdleOn=true;map.addListener('idle',massSyncAll);}
 function renderOnsenGo(){clearArr(onsengoMarkers);massHook();
   [...ONSEN_GO].sort((a,b)=>(b.s||2)-(a.s||2)).forEach(o=>{const sc=onsenScale(o);   /* 大きい温泉から（重なったときに大きい方を残す） */
-    const m=zoomPin(new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:null,icon:onsenIcon(sc.c,sc.sz),label:{text:'♨',fontSize:Math.round(4+sc.sz*5.5)+'px',color:'#fff',fontWeight:'700'},title:o.name+'（'+sc.l+'）',zIndex:(o.s||2)}));
+    const m=zoomPin(new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:null,icon:onsenIcon(sc.c,sc.sz),label:{text:'♨',fontSize:Math.round(4+sc.sz*5.5)+'px',color:'#fff',fontWeight:'700'},title:o.name+'（'+sc.l+'）',zIndex:(o.s||2)}),false,.74);   // 引いても小さくしすぎない（倍率の下限 .74）
     m._s=o.s||2;m.__ll={lat:o.lat,lng:o.lng};m.__on=false;m.addListener('click',()=>onsenOpen(m,o));onsengoMarkers.push(m);});
   guideLoad('onsen').catch(()=>{});   // 紹介文・写真の一覧（約60KB）を先に読んでおく。写真そのものは吹き出しを開いたときに読む
   applyOnsenLod();}
@@ -4533,11 +4562,11 @@ const SPOT_DEFS={
   air:{label:'空港',file:'airports.json?v=1',col:'#5f3dc4',unit:'か所',
     svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#5f3dc4" stroke="#fff" stroke-width="1.6"/><path transform="rotate(45 12 12)" d="M19.2 14.6v-1.5l-6-3.8V5.6a1.2 1.2 0 0 0-2.4 0v3.7l-6 3.8v1.5l6-1.9v3.6l-1.6 1.2v1.1l2.8-.8 2.8.8v-1.1l-1.6-1.2v-3.6z" fill="#fff"/></svg>',
     meta:a=>(a[3]===3?'空港（定期便なし）':'空港')+(a[4]?'（'+a[4]+'）':''),q:a=>a[0]},
-  shin:{label:'駅（新幹線）',file:'shinkansen.json?v=1',col:'#0c8599',unit:'駅',
-    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6" fill="#0c8599" stroke="#fff" stroke-width="1.6"/><path d="M4.5 14.6h11.4c2.2 0 3.6-.9 3.6-2 0-1.2-2.3-2.4-5.3-3.8L12 7.6H4.5z" fill="#fff"/><path d="M6.6 10.4h3.4" stroke="#0c8599" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 17.6h15" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  shin:{label:'駅（新幹線）',file:'shinkansen.json?v=1',col:'#1f3fa8',unit:'駅',big:1.2,   // big：地図の上の大きさ（ほかの地点の何倍か）
+    svg:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".6" y=".6" width="22.8" height="22.8" rx="6.4" fill="#0f1b3d"/><rect x="1.9" y="1.9" width="20.2" height="20.2" rx="5.2" fill="#1f3fa8" stroke="#fff" stroke-width="1.7"/><path d="M4.5 14.6h11.4c2.2 0 3.6-.9 3.6-2 0-1.2-2.3-2.4-5.3-3.8L12 7.6H4.5z" fill="#fff"/><path d="M6.6 10.4h3.4" stroke="#1f3fa8" stroke-width="1.5" stroke-linecap="round"/><path d="M4.5 17.6h15" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
     meta:a=>a[4],q:a=>a[0]+'駅',name:a=>a[0]+'駅'}};
 const spotOn={},spotData={},spotMarkers={air:[],shin:[]},spotIcS={};
-function spotIcon(k,z){const s=z>=9?24:z>=7?20:16,d=SPOT_DEFS[k];return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(d.svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" ')),scaledSize:new google.maps.Size(s,s),anchor:new google.maps.Point(s/2,s/2)};}
+function spotIcon(k,z){const d=SPOT_DEFS[k],s=Math.round((z>=9?24:z>=7?20:16)*(d.big||1));return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(d.svg.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" ')),scaledSize:new google.maps.Size(s,s),anchor:new google.maps.Point(s/2,s/2)};}
 async function spotLoad(k){if(spotData[k])return spotData[k];const r=await fetch(SPOT_DEFS[k].file);spotData[k]=(await r.json()).filter(a=>Array.isArray(a)&&isFinite(a[1])&&isFinite(a[2]));return spotData[k];}
 function spotName(k,a){const d=SPOT_DEFS[k];return d.name?d.name(a):a[0];}
 function spotPopup(k,a){const d=SPOT_DEFS[k],n=spotName(k,a),q=encodeURIComponent(d.q(a));return `<div class="popup"><h3><span class="ski-ic-s">${d.svg}</span>${escapeHtml(n)}</h3><div class="meta">${escapeHtml(d.meta(a)||'')}</div>${routeActionsHtml(a[1],a[2],n)}<div class="links">${circleIsoBtns(a[1],a[2],n)}<a class="official" target="_blank" rel="noopener" href="https://www.google.com/search?q=${q}">詳細</a></div></div>`;}
@@ -4554,7 +4583,9 @@ async function shkLineShow(on){shkLines.forEach(p=>p.setMap(null));shkLines=[];i
   try{if(!shkLine)shkLine=(await (await fetch('shinkansen-line.json?v=1')).json()).l||[];}catch(e){return;}
   if(!spotOn.shin)return;
   shkLine.forEach(a=>{const path=[];for(let i=0;i+1<a.length;i+=2)path.push({lat:a[i],lng:a[i+1]});
-    shkLines.push(new google.maps.Polyline({path,map,clickable:false,strokeColor:SPOT_DEFS.shin.col,strokeOpacity:.85,strokeWeight:1.3,zIndex:1}));});}
+    shkLines.push(new google.maps.Polyline({path,map,clickable:false,zIndex:1}),new google.maps.Polyline({path,map,clickable:false,zIndex:2}));});shkTone();}
+// 線の色：明るい地図は紺（白いふち付き）、暗い地図・航空写真は明るい水色（黒いふち付き）。細さはそのまま
+function shkTone(){if(!shkLines.length)return;const d=mapIsDark();shkLines.forEach((p,i)=>p.setOptions(i%2?{strokeColor:d?'#8ec5ff':SPOT_DEFS.shin.col,strokeOpacity:1,strokeWeight:1.5}:{strokeColor:d?'#000000':'#ffffff',strokeOpacity:.75,strokeWeight:3.4}));}
 async function setSpotLayer(k,on){spotOn[k]=on;const d=SPOT_DEFS[k];
   if(on){try{await spotLoad(k);}catch(e){spotOn[k]=false;showStatus(d.label+'のデータを読み込めませんでした',false);hideStatusLater();renderLayerPanel();return;}
     if(!spotOn[k])return;renderSpot(k);if(k==='shin')shkLineShow(true);fitNation(llBounds(spotData[k].map(a=>({lat:a[1],lng:a[2]}))));showStatus(d.label+' '+spotData[k].length+d.unit+'（引きでは主な所だけ表示・レイヤーで管理）',false);hideStatusLater();
@@ -4709,7 +4740,7 @@ function renderLayerPanel(){
 const MAX_LAYER_SETS=300;
 // ===== レイヤー保存のストレージ：IndexedDB（localStorageの数MB制限を回避＝大容量ルートも保存可能）。旧localStorageからは自動移行 =====
 let _lsDB=null,_lsMigrated=false;
-function lsDBOpen(){return new Promise((resolve,reject)=>{if(_lsDB)return resolve(_lsDB);if(!window.indexedDB)return reject(new Error('no-idb'));let req;try{req=indexedDB.open(FEST?'tabi_layers_fest':'tabi_layers',1);}catch(e){return reject(e);}req.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains('sets'))db.createObjectStore('sets',{keyPath:'id'});};req.onsuccess=e=>{_lsDB=e.target.result;resolve(_lsDB);};req.onerror=()=>reject(req.error||new Error('idb-open'));});}
+function lsDBOpen(){return new Promise((resolve,reject)=>{if(_lsDB)return resolve(_lsDB);if(!window.indexedDB)return reject(new Error('no-idb'));let req;try{req=indexedDB.open(FEST?'tabi_layers_fest':'tabi_layers',1);}catch(e){return reject(e);}req.onupgradeneeded=e=>{const db=e.target.result;if(!db.objectStoreNames.contains('sets'))db.createObjectStore('sets',{keyPath:'id'});};req.onsuccess=e=>{_lsDB=e.target.result;_lsDB.onversionchange=()=>{_lsDB.close();_lsDB=null;};resolve(_lsDB);};req.onerror=()=>reject(req.error||new Error('idb-open'));});}
 function idbAll(){return lsDBOpen().then(db=>new Promise((res,rej)=>{const r=db.transaction('sets','readonly').objectStore('sets').getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);}));}
 function idbGet(id){return lsDBOpen().then(db=>new Promise((res,rej)=>{const r=db.transaction('sets','readonly').objectStore('sets').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>rej(r.error);}));}
 function idbPut(set){return lsDBOpen().then(db=>new Promise((res,rej)=>{const tx=db.transaction('sets','readwrite');tx.objectStore('sets').put(set);tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error||new Error('idb-put'));tx.onabort=()=>rej(tx.error||new Error('idb-abort'));}));}
@@ -7827,7 +7858,7 @@ document.getElementById('geoBtn').onclick=doGeocode;
   ts.addEventListener('blur',()=>setTimeout(()=>{if(!ts.value.trim()){const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';}},220));
   tc.onclick=()=>{ts.value='';tc.classList.remove('show');const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';};
 })();
-if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='タクシーメーター（現在地の追跡）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';f.setAttribute('aria-label','タクシーメーター（追跡）');f.querySelector('small').textContent='メーター';f.insertAdjacentHTML('afterbegin','<small>タクシー</small>');   // ドライブ版：現在地と見分けられるように、タクシーの絵と黄色にする
+if(!FEST)(function(){const f=document.getElementById('trackFab');if(!f)return;f.classList.add('cab');f.title='タクシーメーター（現在地の追跡）の開始/停止。1分ごとに位置を記録し、精算で軌跡にします';f.setAttribute('aria-label','タクシーメーター（追跡）');f.querySelector('small').textContent='メーター';f.insertAdjacentHTML('afterbegin','<small>タクシー</small>');   // ドライブ版：現在地と見分けられるように、タクシーの絵にする
   f.querySelector('svg').innerHTML='<rect class="cab-lamp" x="9" y="2.6" width="6" height="3" rx="1"/><path d="M5 11.6 6.7 7.5a2 2 0 0 1 1.9-1.3h6.8a2 2 0 0 1 1.9 1.3L19 11.6"/><rect x="3.2" y="11.6" width="17.6" height="6.2" rx="2.1"/><path d="M5.8 17.8v2.1M18.2 17.8v2.1M10 14.7h4"/><circle class="cab-l" cx="6.9" cy="14.7" r="1.15"/><circle class="cab-l" cx="17.1" cy="14.7" r="1.15"/>';})();
 function routeFitPad(){return (routeSheet.classList.contains('side')&&routeSheet.classList.contains('open')&&!routeSheet.classList.contains('collapsed'))?(innerHeight<=520?{top:70,right:70,bottom:30,left:routeSheet.offsetWidth+30}:{top:110,right:90,bottom:50,left:430}):spFitPad();}   // 横長のスマホはパネルの幅に合わせる
 function spFitPad(){   // スマホ縦：上のタブと下のシートに隠れない所へ合わせる
@@ -10636,7 +10667,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:manipulation;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=19"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=22"><\/script><script src="img-export.js?v=28"><\/script><script src="road-wx.js?v=7"><\/script><script src="road-search.js?v=1"><\/script><script src="settings-ui.js?v=1"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=19"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=22"><\/script><script src="img-export.js?v=28"><\/script><script src="road-wx.js?v=7"><\/script><script src="road-search.js?v=1"><\/script><script src="settings-ui.js?v=2"><\/script>');</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script>');</script>
 </body>
 </html>

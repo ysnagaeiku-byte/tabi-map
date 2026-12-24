@@ -21,7 +21,7 @@ async function page(sp){
   if(sp){await send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5},s);await send('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'},s);}
   await send('Browser.grantPermissions',{origin:'https://ysnagaeiku-byte.github.io',permissions:['geolocation'],browserContextId});
   await send('Emulation.setGeolocationOverride',{latitude:35.6812,longitude:139.7671,accuracy:15},s);
-  await send('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('tabi_help_hint','1');localStorage.setItem('tabi_theme','light');}catch(e){}`},s);
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`try{localStorage.setItem('tabi_help_hint','1');localStorage.setItem('tabi_sp_notice','1');localStorage.setItem('tabi_theme','light');}catch(e){}`},s);
   await send('Page.navigate',{url:APP},s);
   const ev=async js=>{const r=await send('Runtime.evaluate',{expression:'(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const $=id=>document.getElementById(id);'+js+'})()',awaitPromise:true,returnByValue:true,userGesture:true},s);if(r.exceptionDetails)throw new Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
   for(let i=0;i<80;i++){await sleep(400);if(i===40)console.log('…地図待ち',await ev("return document.title+' '+document.readyState+' '+typeof map+' '+(document.body?document.body.innerText.slice(0,200):'')").catch(e=>e.message));try{if(await ev("return typeof map!=='undefined'&&!!map&&!!map.getBounds&&!!map.getBounds()"))break;}catch(e){}}

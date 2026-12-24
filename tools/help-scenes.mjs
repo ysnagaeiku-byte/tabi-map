@@ -6,7 +6,7 @@ const LONG=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:36.2387,lng
 const FIND=(q)=>`$('topSearch').focus();$('topSearch').value='${q}';$('topSearch').dispatchEvent(new Event('input'));await w(2500);`;
 const BTN=(t)=>`{const b=[...document.querySelectorAll('.gm-style-iw button')].find(b=>b.textContent.includes('${t}'));b.click();}`;
 const JP=(z,lat,lng)=>`map.setZoom(${z});map.setCenter({lat:${lat},lng:${lng}});`;
-const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r'];
+const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxReset@l'];
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
@@ -125,8 +125,8 @@ const groups={
   await shot(P,'ai-res',{w:1300});
   await P.close();},
  async sp({page,shot}){const P=await page(true);
-  await P.ev(JP(9,35.36,138.95)+`await w(3500);`);
-  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#imgBtn@t','#settleBtn@t','#trackFab@t','#layerBtn@t','#myLocFab@t']});
+  await P.ev(`const n=$('spNotice');if(n)n.querySelector('button').click();`+JP(9,35.36,138.95)+`await w(3500);`);
+  await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#imgBtn@t','#settleBtn@t','#myLocFab@t','#layerBtn@t','#trackFab@t']});
   await P.ev(`$('menuBtn').click();await w(700);`);
   await shot(P,'sp-menu',{w:660,clip:[0,0,390,420]});
   await P.ev(`$('menuBtn').click();await w(300);`+go(TRIP));
