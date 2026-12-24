@@ -7670,12 +7670,12 @@ const blobToUrl=b=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>o
 async function editsOut(e){if(!e||!e.items)return null;const imgs=[];for(const g of e.imgs||[]){try{imgs.push({id:g.id,url:g.blob instanceof Blob?await blobToUrl(g.blob):g.url});}catch(_){}}return {items:e.items,imgs};}
 async function editsIn(e){if(!e||!e.items)return null;const imgs=[];for(const g of e.imgs||[]){try{if(g.url){const b=await (await fetch(g.url)).blob();imgs.push({id:g.id,blob:b});}}catch(_){}}return {items:e.items,imgs};}
 async function setOut(s){const o={name:s.name,at:s.at||null,routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]};
-  if(s.tracks&&s.tracks.length)o.tracks=s.tracks;const e=await editsOut(s.edits);if(e)o.edits=e;return o;}   // 軌跡・マップの編集（テキスト・付箋・図形・写真）も
+  if(s.roads&&s.roads.length)o.roads=s.roads;if(s.tracks&&s.tracks.length)o.tracks=s.tracks;const e=await editsOut(s.edits);if(e)o.edits=e;return o;}   // 塗った道路・軌跡・マップの編集（テキスト・付箋・図形・写真）も
 // いまの地図（保存していないルート・距離円・軌跡・マップの編集も）を、保存レイヤー1件の形にする。何も無ければ null
 async function currentOut(){
-  let current=null;try{const cur=serializeCurrentLayer(),tr=window.trackLog?trackLog.serialize():[],ed=window.mapEdit&&mapEdit.count()?await mapEdit.pack():null;
-    if(cur.routes.length||cur.pins.length||cur.buffers.length||tr.length||ed){const d=new Date(),z=n=>String(n).padStart(2,'0');
-      current=await setOut({name:'共有元の地図（'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+'）',at:d.toISOString(),routes:cur.routes,pins:cur.pins,buffers:cur.buffers,tracks:tr,edits:ed});}}catch(e){current=null;}
+  let current=null;try{const cur=serializeCurrentLayer(),tr=window.trackLog?trackLog.serialize():[],rd=window.roadSearch?roadSearch.serialize():[],ed=window.mapEdit&&mapEdit.count()?await mapEdit.pack():null;
+    if(cur.routes.length||cur.pins.length||cur.buffers.length||tr.length||rd.length||ed){const d=new Date(),z=n=>String(n).padStart(2,'0');
+      current=await setOut({name:'共有元の地図（'+(d.getMonth()+1)+'/'+d.getDate()+' '+z(d.getHours())+':'+z(d.getMinutes())+'）',at:d.toISOString(),routes:cur.routes,pins:cur.pins,buffers:cur.buffers,roads:rd,tracks:tr,edits:ed});}}catch(e){current=null;}
   return current;
 }
 // 共有コードの期限は1年。過ぎたものは読み込めず、預けた内容も消す（発行した端末でも、期限が来たら片づける）
@@ -7760,6 +7760,7 @@ async function mergeSharedData(data){
     if(count>=MAX_LAYER_SETS)break;
     if(!s||!s.name||have.has(key(s)))continue;
     const set={id:Date.now()+Math.floor(Math.random()*1e6),name:s.name,at:s.at||new Date().toISOString(),routes:s.routes||[],pins:s.pins||[],buffers:s.buffers||[]};
+    if(Array.isArray(s.roads)&&s.roads.length)set.roads=s.roads.filter(r=>r&&r.n).map((r,i)=>({id:Date.now()+i,n:String(r.n),k:String(r.k||''),area:String(r.area||''),color:/^#[0-9a-f]{3,8}$/i.test(r.color)?r.color:null,visible:r.visible!==false,enc:Array.isArray(r.enc)?r.enc:undefined}));   // 塗った道路（受け取った値は形を確かめてから使う）
     if(s.tracks&&s.tracks.length)set.tracks=s.tracks;
     try{const e=await editsIn(s.edits);if(e)set.edits=e;}catch(e){}   // マップの編集（写真は Blob に戻す）
     try{await idbPut(set);have.add(key(s));count++;al++;if(s._cur)currentId=set.id;}catch(e){}
