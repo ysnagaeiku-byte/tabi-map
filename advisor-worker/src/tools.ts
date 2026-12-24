@@ -101,7 +101,8 @@ export const TOOLS: Anthropic.Tool[] = [
       "- set_role：index の地点の役割を role にする\n" +
       "- set_time：datetime（YYYY-MM-DDTHH:MM、日本時間）と time_mode（depart＝出発時刻、arrive＝最後の目的地への到着時刻）を設定\n" +
       "- clear：行程を空にする\n" +
-      "place_id には search_places・existing_pins・saved_pins の place_id か、\"origin\"（<context> の origin）を使う。",
+      "place_id には search_places・existing_pins・saved_pins の place_id か、\"origin\"（<context> の origin）、空港なら \"air_\" ＋3文字の空港番号（例：air_HND、air_CTS）を使う。\n" +
+      "clear をすると、add_flight で入れた航空便も一緒に外れる。",
     input_schema: {
       type: "object",
       properties: {
@@ -127,6 +128,53 @@ export const TOOLS: Anthropic.Tool[] = [
         },
       },
       required: ["operations"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_flights",
+    description:
+      "航空券の便と運賃を検索する（国内線・国際線）。便名・発着時刻・所要時間・乗り継ぎ回数・人数分の合計運賃（円・目安）・往復なら着いた先で過ごせる時間（time_at_destination_minutes）と flight_id を、安い順を中心に最大8件返す。" +
+      "往復（return_date あり）は、行きと帰りを組にした結果になる。1回の問い合わせに10秒ほどかかり、回数に上限があるので、同じ条件で何度も呼ばない。",
+    input_schema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "出発する空港。3文字の番号（HND、CTS など。東京のすべては TYO、大阪のすべては OSA）" },
+        to: { type: "string", description: "到着する空港。3文字の番号" },
+        date: { type: "string", description: "出発日 YYYY-MM-DD" },
+        return_date: { type: "string", description: "帰りの日 YYYY-MM-DD。往復のときだけ" },
+        adults: { type: "integer", minimum: 1, maximum: 9, description: "大人（12歳以上）の人数。省略時は1" },
+        children: { type: "integer", minimum: 0, maximum: 8, description: "子ども（2〜11歳）の人数" },
+        direct_only: { type: "boolean", description: "直行便だけにするか" },
+        depart_after: { type: "string", description: "行きは、この時刻以降に出る便（HH:MM）" },
+        arrive_before: { type: "string", description: "行きは、この時刻までに着く便（HH:MM）" },
+        return_depart_after: { type: "string", description: "帰りは、この時刻以降に出る便（HH:MM）" },
+        return_arrive_before: { type: "string", description: "帰りは、この時刻までに着く便（HH:MM）" },
+      },
+      required: ["from", "to", "date"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "add_flight",
+    description:
+      "search_flights で見つけた便を1つ、アプリの行程に入れる。地図に便の線を引き、費用に航空券を加え、行程の中の合う位置（出発地側の地点と、到着地側の地点の間）に、出発の空港・到着の空港をはさんでつなぐ。" +
+      "空港は自動で入るので、edit_itinerary で空港を足す必要はない。往復の便は、行きと帰りの両方がつながる。出発日時は、便に間に合う時刻に自動で決まる。" +
+      "先に edit_itinerary で、出発地・着いた先の立ち寄り先（帰りもあるなら最後に出発地）を入れておくこと。前にこのツールで入れた同じ区間の便は、入れ替わる。新しい行程と行程表を返す。",
+    input_schema: {
+      type: "object",
+      properties: { flight_id: { type: "string", description: "search_flights の結果の flight_id（F1 など）" } },
+      required: ["flight_id"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "remove_flight",
+    description: "行程に入れた航空便を外す（地図の線と費用も消える）。flight_key は get_itinerary・edit_itinerary・add_flight の結果の flights にある。",
+    input_schema: {
+      type: "object",
+      properties: { flight_key: { type: "string" } },
+      required: ["flight_key"],
       additionalProperties: false,
     },
   },

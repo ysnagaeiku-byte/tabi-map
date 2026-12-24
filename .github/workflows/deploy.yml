@@ -28,7 +28,7 @@ jobs:
           for f in index.html index-google.html index-senshu.html index-rail.html rail-fare.js rail-mode.js rail-schem.js rail-dia.js manifest.json sw.js \
                    apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png favicon.png .nojekyll \
                    manifest-senshu.json manifest-owner.json icon-senshu-192.png icon-senshu-512.png icon-senshu-maskable-512.png apple-touch-icon-senshu.png \
-                   ai-advisor.js track-log.js road-wx.js road-search.js settings-ui.js map-edit.js flight-search.js flight-airports.json transit-search.js stations.json sched-anno.js img-export.js jp-places.json ski-areas.json airports.json shinkansen.json hyakumeizan.json shinkansen-line.json help.js account-sync.js fest-vehicle-tracking.js fest-schedule.js fest-advanced.js fest-floor.js quake-live.js shutoko-od.json \
+                   ai-advisor.js track-log.js road-wx.js road-search.js settings-ui.js map-edit.js flight-search.js flight-airports.json transit-search.js stations.json interchanges.json sched-anno.js img-export.js jp-places.json ski-areas.json airports.json shinkansen.json hyakumeizan.json shinkansen-line.json help.js account-sync.js ride-sense.js fest-map.js fest-vehicle-tracking.js fest-schedule.js fest-advanced.js fest-floor.js quake-live.js shutoko-od.json \
                    fest-3d.json fest-dem.json fest-rail.json fest-shiro.json fest-terr.json \
                    fest-map-style.json fest-map-style-dark.json; do
             cp "$f" dist-pages/
@@ -52,6 +52,13 @@ jobs:
             cp "shift/$f" dist-pages/shift/
           done
           ls -a dist-pages dist-pages/shift
+
+      # コメントと余分な空白だけを取り除いて軽くする（キーを差し込む前に行う。失敗したときは、そのまま公開する）
+      - name: Slim the scripts (comments and blanks only)
+        run: |
+          npm install --no-save --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/slim" esbuild@0.28.2 \
+            && node tools/slim.mjs dist-pages "$RUNNER_TEMP/slim" \
+            || echo "::warning::軽量化を飛ばして、そのまま公開します"
 
       - name: Inject API keys from secrets (repo に実キーは残さない)
         env:

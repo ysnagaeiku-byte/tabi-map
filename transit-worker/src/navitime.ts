@@ -5,7 +5,7 @@
 import { arr, color, getJson, minutes, num, str, thin, UpstreamError, type Avoid, type Item, type Leg, type Mode, type Place, type Provider, type RouteQuery, type RouteResult, type Stop } from "./types";
 
 const HOST = "navitime-route-totalnavi.p.rapidapi.com";
-const UNUSE: Record<Avoid, string[]> = { shinkansen: ["superexpress_train"], ltd: ["ultraexpress_train", "sleeper_ultraexpress", "semiexpress_train"], air: ["domestic_flight"], shuttle: ["shuttle_bus"] };
+const UNUSE: Partial<Record<Avoid, string[]>> = { shinkansen: ["superexpress_train"], ltd: ["ultraexpress_train", "sleeper_ultraexpress", "semiexpress_train"], air: ["domestic_flight"], shuttle: ["shuttle_bus"] };
 const MODE: Record<string, Mode> = {
   walk: "walk",
   superexpress_train: "shinkansen",
@@ -28,7 +28,7 @@ const point = (p: Place) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
 export function buildUrl(q: RouteQuery): string {
   const u = new URLSearchParams({ start: point(q.from), goal: point(q.to), limit: "8", term: "1440", datum: "wgs84", coord_unit: "degree", shape: "true", options: "railway_calling_at" });
   u.set(q.by === "arr" ? "goal_time" : "start_time", q.at + ":00");
-  const no = q.avoid.flatMap((a) => UNUSE[a]);
+  const no = q.avoid.flatMap((a) => UNUSE[a] ?? []);
   if (no.length) u.set("unuse", no.join("."));
   if (q.direct) u.set("order", "transit");
   return `https://${HOST}/route_transit?${u}`;

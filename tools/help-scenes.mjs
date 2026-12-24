@@ -6,7 +6,7 @@ const LONG=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:36.2387,lng
 const FIND=(q)=>`$('topSearch').focus();$('topSearch').value='${q}';$('topSearch').dispatchEvent(new Event('input'));await w(2500);`;
 const BTN=(t)=>`{const b=[...document.querySelectorAll('.gm-style-iw button')].find(b=>b.textContent.includes('${t}'));b.click();}`;
 const JP=(z,lat,lng)=>`map.setZoom(${z});map.setCenter({lat:${lat},lng:${lng}});`;
-const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxReset@l'];
+const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxInst@l','#sxReset@l'];
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
@@ -27,6 +27,7 @@ const groups={
  async lbl({page,shot}){const P=await page(false);
   await P.ev(JP(12,35.36,139.05)+`await w(3500);`);await shot(P,'lbl-on',{clip:[330,0,850,500],w:800});
   await P.ev(`document.querySelectorAll('#lblSeg button').forEach(b=>b.click());await w(4000);`);await shot(P,'lbl-off',{clip:[330,0,850,500],w:800});
+  await P.ev(`document.querySelector('#baseSeg [data-b="white"]').click();await w(4500);`);await shot(P,'lbl-white',{clip:[330,0,850,500],w:800});
   await P.close();},
  async alt({page,shot}){const P=await page(false);
   await P.ev(go([{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:35.2333,lng:139.1036,label:'箱根湯本駅',stay:0}]));
@@ -59,7 +60,7 @@ const groups={
  async transit({page,shot}){const P=await page(false);   // 本物のバスをさがす（1回）。列車はデータの規約で画面の写しを載せられないので使わない
   const D=new Date(Date.now()+14*864e5);D.setDate(D.getDate()+(6-D.getDay()));const d=D.toISOString().slice(0,10);
   await P.ev(`selectTab('transit');await w(1500);const s=transitSearch._s().S;Object.assign(s,{kind:'bus',by:'dep',date:'${d}',time:'09:00',from:{n:'那覇空港',lat:26.2065,lng:127.6465,s:'沖縄県'},to:{n:'沖縄美ら海水族館',lat:26.6943,lng:127.8780,s:'沖縄県'}});transitSearch.tone();document.querySelector('#transitPanel [data-a=by][data-v=dep]').click();await w(1500);`);
-  await shot(P,'tr-in',{clip:'#transitPanel',pad:8,w:760,m:['#transitPanel .tr-seg.k@l','#transitPanel .tr-od@l','#transitPanel [data-a=by] + #transitPanel [data-a=by][data-v=arr]@l','#transitPanel .tr-bt.go@l']});
+  await shot(P,'tr-in',{clip:'#transitPanel',pad:8,w:760,m:['#transitPanel .tr-seg.k@l','#transitPanel .tr-od@l','#transitPanel [data-a=by] + #transitPanel [data-a=by][data-v=arr]@l','#transitPanel [data-a=off][data-v=route] + #transitPanel [data-a=off][data-v=night] + #transitPanel [data-a=off][data-v=airport]@r','#transitPanel .tr-bt.go@l']});
   await P.ev(`document.querySelector('#transitPanel [data-a=search]').click();for(let i=0;i<60;i++){await w(400);const r=transitSearch._s().R;if(r&&!r.busy)break;}await w(3500);`);
   await shot(P,'tr-list',{w:1500,m:['#transitPanel .tr-seg.s@r','#transitPanel .tr-rw@r','#transitPanel .tr-ft [data-a=detail]@r']});
   await P.ev(`document.querySelector('#transitPanel [data-a=detail]').click();await w(1200);`);
@@ -142,8 +143,9 @@ const groups={
   await shot(P,'weather',{clip:'#wxOverlay .modal',pad:14,w:760});
   await P.close();},
  async ai({page,shot}){const P=await page(false);
-  await P.ev(`$('aiBtn').click();await w(2500);const c=(q)=>{const b=document.querySelector(q);b&&b.click();};c('[data-ct="easy"]');await w(200);c('[data-cl="温泉"]');await w(200);c('[data-cl="景勝地"]');await w(400);`);
-  await shot(P,'ai-form',{clip:'#aiLog',pad:60,w:760,m:['.ai-cp-opt.on@l','[data-cl="温泉"] + [data-cl="その他"] + [data-cl="景勝地"]@l','#aiCpGo@l']});
+  await P.ev(`$('aiBtn').click();await w(2500);const c=(q)=>{const b=document.querySelector(q);b&&b.click();};c('[data-ct="easy"]');await w(200);c('[data-cg="車"]');await w(400);$('aiLog').scrollTop=0;await w(300);`);
+  await shot(P,'ai-form',{clip:'#aiLog',pad:60,w:760,m:['.ai-cp-opt.on@l','[data-cg="車"] + [data-cg="フェリー"] + [data-cg="夜行バス"]@l']});
+  await P.ev(`const c=(q)=>{const b=document.querySelector(q);b&&b.click();};c('[data-cl="温泉"]');await w(200);c('[data-cl="景勝地"]');await w(300);`);
   await P.ev(`$('aiCpGo').click();await w(700);const t=$('aiText');t.value='箱根で日帰り旅行を組んで。新宿駅から車で、9時ごろ出発します。';t.dispatchEvent(new Event('input',{bubbles:true}));$('aiSend').click();await w(1500);`);
   for(let i=0;i<14;i++){if(await P.ev(`for(let i=0;i<12;i++){if(!$('aiBusy')&&!$('aiSend').disabled)return true;await w(400);}return false;`))break;}
   await P.ev(`const st=document.createElement('style');st.textContent='.ai-cards{display:none!important}';document.head.append(st);await w(3000);`);
@@ -154,13 +156,14 @@ const groups={
   await shot(P,'sp-home',{w:660,m:['#topSearch@b','#menuBtn@b','.tab::カスタム + .tab::ルート@l','#toolFab@t','#settleBtn@t','#myLocFab@t','#layerBtn@t','#trackFab@t']});
   await P.ev(`$('menuBtn').click();await w(700);`);
   await shot(P,'sp-menu',{w:660,clip:[0,0,390,420]});
-  await P.ev(`$('menuBtn').click();await w(300);`+JP(11,35.36,138.95)+`await w(3000);$('toolFab').click();await w(600);`);await shot(P,'sp-tool',{w:660});
+  await P.ev(`$('menuBtn').click();await w(300);selectTab('custom');await w(900);`);await shot(P,'sp-custom',{w:660});await P.ev(`selectTab('custom');await w(300);`);
+  await P.ev(JP(11,35.36,138.95)+`await w(3000);$('toolFab').click();await w(600);`);await shot(P,'sp-tool',{w:660});
   await P.ev(`$('tmClean').click();await w(3200);`);await shot(P,'sp-clean',{w:660});
   await P.ev(`mapClean(false);await w(300);`+go(TRIP));
   await P.ev(`const rs=$('routeSheet');if(rs.classList.contains('collapsed'))toggleRouteSheet();await w(1500);`);
   await shot(P,'sp-route',{w:660});
   await P.ev(`clearAllObjects();await w(600);selectTab(activeTab);await w(400);$('trackFab').click();await w(2500);`);
-  for(let i=1;i<=7;i++){await P.move(35.6812-i*.0011,139.7671-i*.0004);await new Promise(r=>setTimeout(r,1100));}
+  for(let i=1;i<=7;i++){await P.move(35.6812-i*.0011,139.7671-i*.0004);await P.ev(`const t0=performance.now();while(performance.now()-t0<1100){const t=(performance.now()-t0)/1000,v=.18,a={x:.7+v*Math.sin(t*31),y:v*Math.sin(t*47),z:.9+v*Math.sin(t*23)};dispatchEvent(new DeviceMotionEvent('devicemotion',{acceleration:a,accelerationIncludingGravity:{x:a.x,y:a.y+9.81,z:a.z},interval:16}));await new Promise(r=>setTimeout(r,16));}`);}
   await shot(P,'taxi',{w:660,m:['#txmStart@t','#txmPay@t','#txmTblBtn@t']});
   await P.ev(`$('txmPay').click();await w(1500);`);
   await shot(P,'receipt',{w:660});

@@ -3,8 +3,10 @@
 
 /** 何をさがすか。列車とバスで、別々の提供元を使える */
 export type Kind = "train" | "bus";
-/** 使わない列車（画面の「使う列車」で外したもの） */
-export type Avoid = "shinkansen" | "ltd" | "air" | "shuttle";
+/** バスの種類。路線バス・高速バス・夜行バス・空港連絡バス */
+export type BusType = "route" | "highway" | "night" | "airport";
+/** 使わないもの（画面の「使う」で外したもの）。前の4つは列車、後ろの4つはバスをさがすとき */
+export type Avoid = "shinkansen" | "ltd" | "air" | "shuttle" | BusType;
 
 export interface Place {
   lat: number;
@@ -32,6 +34,7 @@ export interface Stop {
 export type Mode = "walk" | "shinkansen" | "ltd" | "express" | "rapid" | "liner" | "local" | "bus" | "shuttle" | "ferry" | "air" | "other";
 export interface Leg {
   k: Mode;
+  bt?: BusType; // バスの種類（バスだけ）
   n: string; // 路線・列車の名前（徒歩は「徒歩」）
   ty: string | null; // 普通・快速・特急など
   co: string | null; // 会社

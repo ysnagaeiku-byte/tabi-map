@@ -36,7 +36,7 @@ const LIMITS = {
 const SUGGEST_TTL = 7 * 86400;
 const CACHE_V = "2|"; // 返す形や直し方を変えたら増やす（古い結果を使い回さない）
 const MAX_BODY = 4 * 1024;
-const AVOID = new Set<string>(["shinkansen", "ltd", "air", "shuttle"]);
+const AVOID = { train: new Set<string>(["shinkansen", "ltd", "air", "shuttle"]), bus: new Set<string>(["route", "highway", "night", "airport"]) };
 
 const BASE_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store, private",
@@ -79,7 +79,7 @@ export function parseQuery(b: Record<string, unknown>, now: number): RouteQuery 
   if (n < -1 || n > 180) throw new BadInput("at_range");
   if (b.by !== undefined && b.by !== "dep" && b.by !== "arr") throw new BadInput("by");
   const av = b.avoid === undefined ? [] : b.avoid;
-  if (!Array.isArray(av) || av.length > 4 || av.some((x) => typeof x !== "string" || !AVOID.has(x))) throw new BadInput("avoid");
+  if (!Array.isArray(av) || av.length > 4 || av.some((x) => typeof x !== "string" || !AVOID[b.kind as Kind].has(x)) || (b.kind === "bus" && new Set(av).size === 4)) throw new BadInput("avoid"); // バスを全部外したら、さがすものがない
   return { kind: b.kind, from, to, at, by: b.by === "arr" ? "arr" : "dep", avoid: [...new Set(av as Avoid[])].sort(), direct: b.direct === true };
 }
 

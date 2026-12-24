@@ -4,7 +4,7 @@
 //   ・結果の使い回し（キャッシュ）は、利用する側で用意するよう規約が求めている
 //   ・列車もさがせる（wrangler.jsonc の TRAIN_PROVIDER を "transit-ls8h" にすると切り替わる）。
 //     列車の時刻には、鉄道会社のサイトから集めたものが含まれるため、いまは使っていない
-import { arr, color, getJson, num, str, thin, UpstreamError, type Credit, type Item, type Leg, type Mode, type Place, type Provider, type RouteQuery, type RouteResult, type Stop, type Suggest } from "./types";
+import { arr, color, getJson, num, str, thin, UpstreamError, type BusType, type Credit, type Item, type Leg, type Mode, type Place, type Provider, type RouteQuery, type RouteResult, type Stop, type Suggest } from "./types";
 
 const BASE = "https://api.transit.ls8h.com/api/v1/";
 const UA = { "User-Agent": "tabimap-transit-relay/1.0" };
@@ -46,6 +46,20 @@ const modeOf = (l: any): Mode => {
   return "local";
 };
 
+/** バスの種類を、路線名・行き先・距離・走る時間帯から見分ける（元のデータに種類が無いため）
+    夜行：午前2時をまたいで4時間以上　空港：空港行き・空港発で、番号の付いた路線バスではないもの　高速：名前に高速などとあるか、長い距離を速く走るもの */
+export function busType(name: string, head: string, l: Pick<Leg, "f" | "t" | "d" | "a" | "m">): BusType {
+  const t = `${name} ${head}`,
+    km = meters(l.f, l.t) / 1000,
+    far = km < 5000 ? km : 0,
+    h2 = Date.parse(l.d.slice(0, 10) + "T02:00Z") + (l.d.slice(11, 13) >= "02" ? 86_400_000 : 0), // 出発のあと、最初に来る午前2時
+    over2 = Date.parse(l.a + "Z") > h2;
+  if ((over2 && l.m >= 240) || /夜行|ナイトライナー|ドリーム号/.test(t)) return "night";
+  if (/空港|エアポート|リムジン/.test(name) || (/空港|エアポート|エアターミナル/.test(`${head} ${l.f.n} ${l.t.n}`) && !/\d/.test(name) && far >= 8)) return "airport";
+  if (/高速|ハイウェイ|都市間/.test(t) || (/特急|急行|エクスプレス|ライナー/.test(t) && far >= 20) || (far >= 35 && far / (l.m / 60) >= 22)) return "highway";
+  return "route";
+}
+
 function item(o: any, q: RouteQuery, day: string, no: number): Item | null {
   const j = o?.journey ?? o,
     ls = arr(j?.legs),
@@ -68,18 +82,17 @@ function item(o: any, q: RouteQuery, day: string, no: number): Item | null {
     };
     const d = num(l?.departureSecs) ?? d0,
       a = num(l?.arrivalSecs) ?? d;
+    const k = walk ? ("walk" as const) : modeOf(l),
+      ends = { f: st(l?.from, s?.fromPointId, line[0], true), t: st(l?.to, s?.toPointId, line[line.length - 1], false), d: clock(day, d), a: clock(day, a, true), m: Math.max(0, Math.round((a - d) / 60)) };
     return {
-      k: walk ? "walk" : modeOf(l),
+      k,
+      ...(k === "bus" ? { bt: busType(tidyName(l?.routeName, 80) ?? "", tidyName(l?.headsign) ?? "", ends) } : {}),
       n: walk ? "徒歩" : (tidyName(l?.routeName, 80) ?? "バス"),
       ty: walk ? null : str(l?.trainType, 20),
       co: null,
       c: walk ? null : color(l?.color),
       to: walk ? null : tidyName(l?.headsign),
-      f: st(l?.from, s?.fromPointId, line[0], true),
-      t: st(l?.to, s?.toPointId, line[line.length - 1], false),
-      d: clock(day, d),
-      a: clock(day, a, true),
-      m: Math.max(0, Math.round((a - d) / 60)),
+      ...ends,
       km: null,
       fare: null,
       ex: null,
@@ -193,16 +206,38 @@ export const transitLs8h: Provider = {
   secret: null,
   cache: 15 * 60,
   async search(q): Promise<RouteResult> {
-    const r = await getJson(buildUrl(q), UA, 25_000);
-    if (r.status === 429) throw new UpstreamError("busy", 429);
-    if (r.status === 400) throw new UpstreamError("bad", 400);
-    const j = r.status === 422 || r.status === 404 ? { options: [] } : r.body;
-    if (!j || r.status >= 500) throw new UpstreamError("busy", r.status);
-    const day = /^\d{8}$/.test(j.date) ? j.date : q.at.slice(0, 10).replace(/-/g, "");
-    let items = arr(j.options)
-      .map((o, i) => item(o, q, day, i))
-      .filter((x): x is Item => !!x);
-    if (q.kind === "bus") items = tidy(items.map((i) => shorten(i, q)));
+    const get = async (at: string) => {
+      const r = await getJson(buildUrl({ ...q, at }), UA, 25_000);
+      if (r.status === 429) throw new UpstreamError("busy", 429);
+      if (r.status === 400) throw new UpstreamError("bad", 400);
+      const j = r.status === 422 || r.status === 404 ? { options: [] } : r.body;
+      if (!j || r.status >= 500) throw new UpstreamError("busy", r.status);
+      const day = /^\d{8}$/.test(j.date) ? j.date : at.slice(0, 10).replace(/-/g, "");
+      return {
+        j,
+        items: arr(j.options)
+          .map((o, i) => item(o, q, day, i))
+          .filter((x): x is Item => !!x),
+      };
+    };
+    const { j, items: got } = await get(q.at);
+    let items = got;
+    if (q.kind === "bus") {
+      const use = (l: Item[]) => tidy(l.map((i) => shorten(i, q))).filter((i) => !i.legs.some((x) => x.bt && q.avoid.includes(x.bt)) && !(q.direct && i.x));
+      let all = got,
+        last = got;
+      items = use(all);
+      // 種類を選んでいるとき：1回に返るのは6件までなので、合う便が少なければ、続きの時刻を2回までさがす
+      for (let n = 0; n < 2 && q.avoid.length && items.length < 3 && last.length; n++) {
+        const at = q.by === "arr" ? later(last.map((i) => i.a).sort()[0], -1) : later(last.map((i) => i.d).sort()[last.length - 1], 1);
+        if (Math.abs(Date.parse(at + "Z") - Date.parse(q.at + "Z")) > 18 * 3600_000) break;
+        const more = await get(at).catch(() => null);
+        if (!more?.items.length) break;
+        last = more.items;
+        j.options = [...arr(j.options), ...arr(more.j.options)];
+        items = use((all = [...all, ...last]));
+      }
+    }
     if (q.direct) items = items.filter((i) => i.x === 0);
     if (q.kind === "train" && q.avoid.length) items = items.filter((i) => !i.legs.some((l) => (q.avoid.includes("shinkansen") && l.k === "shinkansen") || (q.avoid.includes("ltd") && l.k === "ltd") || (q.avoid.includes("air") && l.k === "air")));
     const ids = [...new Set(arr(j.options).flatMap((o) => arr(o?.journey?.legs).flatMap((l) => arr(l?.feedIds).map(String))))].slice(0, 20),

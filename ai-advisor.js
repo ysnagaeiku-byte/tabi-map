@@ -26,7 +26,7 @@ const apiBase=()=>{let a='';try{a=localStorage.getItem(LS_API)||'';}catch(e){}re
 /* ---------- 状態 ---------- */
 // msgs：APIへ送る会話（受け取ったままの形で送り返す）／reg：place_id→場所（ツールで取得したものだけ）／pins：地図のピン／view：画面の表示
 let S={msgs:[],reg:{},pins:[],view:[],concept:null};   // concept：最初に選ぶ旅のコンセプト（日帰り/宿泊・重視したいもの）
-let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];let pendingCards=null;
+let busy=false,ctxOrigin=null,undoSeq=0;const undos={};let pinMarkers=[];let pendingCards=null,pendingFl=null;
 const PHOTO_KEEP_MS=30*86400000;   // 写真（Googleの施設写真のURL）は30日を過ぎたら出さない
 // 会話は端末に保存しない（再読み込み・更新で初期画面に戻す）。長くなりすぎたときだけ、ここから新しい相談として続ける
 function save(){try{const t=JSON.stringify(S);if(t.length>MAX_CONV_BYTES){S.msgs=[];S.view.push({k:'note',t:'会話が長くなったため、ここから新しい相談として続けます。'});}}catch(e){}}
@@ -51,6 +51,11 @@ const css=document.createElement('style');css.textContent=`
 #aiPanel .ai-e{align-self:stretch;color:#d33;font-size:13px;}
 #aiPanel .ai-n{align-self:center;color:var(--muted);font-size:12px;}
 #aiPanel .ai-ed{align-self:stretch;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--surface-2);font-size:13px;}
+#aiPanel .ai-fl{align-self:stretch;flex:none;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:13px;overflow:hidden;}
+#aiPanel .ai-fl>b{display:block;padding:8px 11px 6px;font-size:12.5px;} #aiPanel .ai-fl>b small{font-weight:600;color:var(--muted);margin-left:6px;}
+#aiPanel .ai-fl button{display:flex;align-items:center;gap:8px;width:100%;border:none;border-top:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;padding:8px 11px;cursor:pointer;} #aiPanel .ai-fl button>span{flex:1;min-width:0;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.4;}
+#aiPanel .ai-fl button small{display:block;font-weight:600;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} #aiPanel .ai-fl button em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;} #aiPanel .ai-fl button em small{color:var(--accent);font-weight:700;}
+#aiPanel .ai-fl button.on em small{color:var(--muted);} #aiPanel .ai-fl button.all{justify-content:center;color:var(--accent);font-weight:700;font-size:12.5px;} #aiPanel .ai-fl button:active{background:var(--surface);}
 #aiPanel .ai-ed ul{margin:4px 0 6px;padding-left:18px;}
 #aiPanel .ai-ed .ai-eb{display:flex;gap:6px;}
 #aiPanel .ai-ed button{border:1px solid var(--line);background:var(--panel,var(--surface));color:var(--fg);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;}
@@ -156,21 +161,22 @@ const SUGGEST=['近くで雨の日も楽しめる場所','片道1時間以内の
    任意：重視したいもの（複数選択）。選んだ内容は依頼ごとに <context> の trip_concept として AI に渡す。 */
 const C_TYPES=[['easy','日帰り旅①','当日中の帰宅が目安'],['long','日帰り旅②','翌朝までの帰宅が目安'],['stay','宿泊を伴う旅行','泊数と、各泊の泊まり方を選びます'],['other','その他・未定','旅のかたちを自由に書きます']];   // 注釈は画面用。AI に渡す定義は cContext
 const C_LIKES=['温泉','夜景','レジャー','体験','グルメ','景勝地','ウィンタースポーツ','旅館','ホテル','ドライブ','お酒','その他'];
+const C_GO=['車','タクシー','路線バス・高速バス','夜行バス','在来線','新幹線','飛行機','フェリー'];   // 使用する交通手段（任意・複数）
 const C_MAXN=7;
 let cDraft=null;   // 選んでいる途中の内容（決定すると S.concept に入る）
-function cNew(){const c=S.concept;return c?JSON.parse(JSON.stringify(c)):{type:null,nights:1,stays:['inn'],likes:[],other:'',typeText:''};}
+function cNew(){const c=S.concept;return c?JSON.parse(JSON.stringify(c)):{type:null,nights:1,stays:['inn'],likes:[],go:[],other:'',typeText:''};}
 const cReady=c=>!!c.type;   // 「その他・未定」は、未定のまま（空欄）でも進める
 function cSummary(c){if(!c)return '';
   let s=c.type==='stay'?('宿泊を伴う旅行 '+c.nights+'泊（'+c.stays.map((x,i)=>(i+1)+'泊目'+(x==='car'?'車中泊':'施設宿泊')).join('・')+'）'):c.type==='other'?(c.typeText?'その他（'+c.typeText+'）':'その他・未定'):(C_TYPES.find(x=>x[0]===c.type)||[0,''])[1];
   const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
-  return s+(lk.length?' ／ 重視：'+lk.join('・'):'');}
+  return s+((c.go||[]).length?' ／ 交通：'+c.go.join('・'):'')+(lk.length?' ／ 重視：'+lk.join('・'):'');}
 function cContext(){const c=S.concept;if(!c||!c.type)return '';
   let d=c.type==='easy'?'日帰り旅①：出発当日の午前0時までに帰宅（最終目的地に到着）できる行程にする'
     :c.type==='long'?'日帰り旅②：出発翌日の午前5時までに帰宅（最終目的地に到着）できる行程にする'
     :c.type==='other'?(c.typeText?'その他（ユーザーの記述）：'+c.typeText:'未定：旅のかたちはまだ決まっていない')
     :'宿泊を伴う旅行 '+c.nights+'泊：'+c.stays.map((x,i)=>(i+1)+'泊目＝'+(x==='car'?'車中泊（道の駅・RVパーク等）':'施設に宿泊')).join('、');
   const lk=c.likes.map(x=>x==='その他'&&c.other?'その他（'+c.other+'）':x);
-  return 'trip_concept: '+d+(lk.length?'／重視したいもの：'+lk.join('、'):'')+'\n';}
+  return 'trip_concept: '+d+((c.go||[]).length?'／使用する交通手段：'+c.go.join('、'):'')+(lk.length?'／重視したいもの：'+lk.join('、'):'')+'\n';}
 function cFormHtml(){const c=cDraft;
   let h='<div class="ai-cp"><div class="ai-a">はじめに旅のコンセプトを選んでください。条件に合わせてご提案します。</div>';
   h+='<div><div class="ai-cp-q">旅のかたち<small>必須</small></div><div class="ai-cp-opts">'+C_TYPES.map(x=>`<button type="button" class="ai-cp-opt${c.type===x[0]?' on':''}" data-ct="${x[0]}">${esc(x[1])}<span>${esc(x[2])}</span></button>`).join('')+'</div>';
@@ -178,6 +184,7 @@ function cFormHtml(){const c=cDraft;
   if(c.type==='stay'){
     h+='<div class="ai-cp-sub" style="margin-top:6px;"><div class="ai-cp-row"><b>泊数</b><span class="ai-cp-seg">'+Array.from({length:C_MAXN},(_,i)=>`<button type="button" data-cn="${i+1}"${c.nights===i+1?' class="on"':''}>${i+1}泊</button>`).join('')+'</span></div>';
     h+=c.stays.map((s,i)=>`<div class="ai-cp-row"><b>${i+1}泊目</b><span class="ai-cp-seg"><button type="button" data-cs="${i}" data-v="inn"${s!=='car'?' class="on"':''}>施設宿泊</button><button type="button" data-cs="${i}" data-v="car"${s==='car'?' class="on"':''}>車中泊</button></span></div>`).join('')+'</div>';}
+  h+='</div><div><div class="ai-cp-q">使用する交通手段<small>任意・複数選択可</small></div><div class="ai-cp-chips">'+C_GO.map(x=>`<button type="button" data-cg="${esc(x)}" aria-pressed="${(c.go||[]).includes(x)}"${(c.go||[]).includes(x)?' class="on"':''}>${esc(x)}</button>`).join('')+'</div>';
   h+='</div><div><div class="ai-cp-q">重視したいもの<small>任意・複数選択可</small></div><div class="ai-cp-chips">'+C_LIKES.map(x=>`<button type="button" data-cl="${esc(x)}"${c.likes.includes(x)?' class="on"':''}>${esc(x)}</button>`).join('')+'</div>';
   if(c.likes.includes('その他'))h+=`<input class="ai-cp-other" id="aiCpOther" maxlength="40" placeholder="その他の希望（例：美術館、子ども連れ）" value="${esc(c.other||'')}">`;
   h+=`</div><button type="button" class="ai-cp-go" id="aiCpGo"${cReady(c)?'':' disabled'}>${S.concept?'この内容に変更':'この内容で相談をはじめる'}</button>${S.concept?'<button type="button" class="ai-cp-opt" id="aiCpCancel" style="text-align:center;">変更しない</button>':''}</div>`;
@@ -187,6 +194,7 @@ function cBind(log){
   log.querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>{const n=+b.dataset.cn;cDraft.nights=n;const s=cDraft.stays.slice(0,n);while(s.length<n)s.push('inn');cDraft.stays=s;render();});
   log.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{cDraft.stays[+b.dataset.cs]=b.dataset.v;render();});
   log.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{const v=b.dataset.cl,i=cDraft.likes.indexOf(v);if(i<0)cDraft.likes.push(v);else cDraft.likes.splice(i,1);render();});
+  log.querySelectorAll('[data-cg]').forEach(b=>b.onclick=()=>{const v=b.dataset.cg,a=cDraft.go||(cDraft.go=[]),i=a.indexOf(v);if(i<0)a.push(v);else a.splice(i,1);cDraft.go=C_GO.filter(x=>a.includes(x));render();});
   const o=$('aiCpOther');if(o)o.oninput=()=>{cDraft.other=o.value.trim();};
   const ty=$('aiCpType');if(ty)ty.oninput=()=>{cDraft.typeText=ty.value.trim();const g=$('aiCpGo');if(g)g.disabled=!cReady(cDraft);};
   const g=$('aiCpGo');if(g)g.onclick=()=>{if(!cReady(cDraft))return;if(cDraft.type!=='stay'){cDraft.nights=0;cDraft.stays=[];}if(cDraft.type!=='other')cDraft.typeText='';if(!cDraft.likes.includes('その他'))cDraft.other='';
@@ -206,10 +214,13 @@ function render(){
     if(v.k==='t')return `<div class="ai-t">${esc(v.t)}</div>`;
     if(v.k==='e')return `<div class="ai-e">${esc(v.t)}</div>`;
     if(v.k==='ed')return `<div class="ai-ed"><b>行程を変更しました</b><ul>${v.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="ai-eb"><button type="button" data-undo="${v.u}"${undos[v.u]?'':' disabled'}>元に戻す</button><button type="button" data-show="1">行程を見る</button></div></div>`;
+    if(v.k==='fl')return `<div class="ai-fl"><b>${esc(v.from)} → ${esc(v.to)}<small>${esc(flDay(v.q.date))}${v.q.ret?'〜'+esc(flDay(v.q.ret))+'・往復':'・片道'}・${v.q.adults+v.q.children}人</small></b>${v.items.map(x=>`<button type="button" data-fl="${x.id}"${S.flOn===x.id?' class="on"':''}><span>${x.out[0]} → ${x.out[1]}${x.in?' ／ '+x.in[0]+' → '+x.in[1]:''}<small>${esc(x.al)}${x.in?'':' '+esc(x.no)}・${Math.max(x.out[2],x.in?x.in[2]:0)?'乗継':'直行'}</small></span><em>¥${x.p.toLocaleString('ja-JP')}<small>${S.flOn===x.id?'行程に入れました':'行程に入れる'}</small></em></button>`).join('')}<button type="button" class="all" data-fls="${v.items[0].id}">すべての便を見る（${v.n}便）</button></div>`;
     if(v.k==='cards'){const old=Date.now()-(v.ts||0)>PHOTO_KEEP_MS;
       return '<div class="ai-cards">'+v.items.map(c=>`<div class="ai-card" role="button" tabindex="0" data-n="${c.n}"><span class="ai-ph${(c.photo&&!old)?'':' none'}">${(c.photo&&!old)?`<img loading="lazy" decoding="async" alt="" src="${esc(c.photo)}">`:''}<i>${c.n}</i></span><span class="ai-cn">${esc(c.name)}</span>${(c.attr&&!old)?`<span class="ai-at">写真：${c.attr.href?`<a href="${esc(c.attr.href)}" target="_blank" rel="noopener noreferrer">${esc(c.attr.name)}</a>`:esc(c.attr.name)}</span>`:''}</div>`).join('')+'</div>';}
     return `<div class="ai-n">${esc(v.t)}</div>`;}).join('')+(busy?'<div class="ai-t ai-dots" id="aiBusy">考えています</div>':'');
   log.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undo(b.dataset.undo));
+  log.querySelectorAll('[data-fl]').forEach(b=>b.onclick=async()=>{if(busy||S.flOn===b.dataset.fl||!window.flightSearch)return;busy=true;b.disabled=true;try{await addFlight({flight_id:b.dataset.fl});}finally{busy=false;render();}});
+  log.querySelectorAll('[data-fls]').forEach(b=>b.onclick=()=>{if(busy)return;close();flightSearch.ai.show(b.dataset.fls);});
   log.querySelectorAll('.ai-card img').forEach(img=>img.onerror=()=>{const ph=img.parentNode;img.remove();if(ph)ph.classList.add('none');});
   log.querySelectorAll('.ai-card').forEach(c=>{const go=e=>{if(e.target.closest('a'))return;const n=+c.dataset.n;if(!S.pins.some(p=>p.number===n))return;if(window.innerWidth<700)close();window.aiAdvisor.focus(n);};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go(e);};});
   log.querySelectorAll('[data-show]').forEach(b=>b.onclick=showRoute);
@@ -219,6 +230,7 @@ function render(){
 }
 function add(v){S.view.push(v);if(S.view.length>200)S.view=S.view.slice(-200);render();}
 function setBusyText(t){const b=$('aiBusy');if(b)b.textContent=t;}
+const flDay=s=>{const d=new Date(s+'T00:00:00');return (d.getMonth()+1)+'/'+d.getDate()+'（'+'日月火水木金土'[d.getDay()]+'）';};
 function showRoute(){if(typeof selectTab==='function'&&typeof activeTab!=='undefined'&&activeTab!=='route')selectTab('route');const rs=$('routeSheet');if(rs)rs.classList.remove('collapsed');if(window.matchMedia('(max-width:767px)').matches)close();}
 
 /* ---------- 依頼の前に付ける情報（<context>） ---------- */
@@ -237,7 +249,7 @@ function itinLines(){
   if(!points.length)return ['なし'];
   const roles=computePointRoles(),dv=($('depTime')||{}).value||'';
   const out=[`出発日時 ${dv||'未設定'}（${timeMode==='arrive'?'最後の目的地への到着時刻を指定':'出発時刻を指定'}）`];
-  points.forEach((p,i)=>out.push(`${i} ${roles[i]} ${p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4))}${(i>0&&i<points.length-1&&p.stay)?`（滞在${p.stay}分）`:''}`));
+  points.forEach((p,i)=>out.push(`${i} ${roles[i]} ${p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4))}${(i>0&&i<points.length-1&&p.stay)?`（滞在${p.stay}分）`:''}${p.fly&&points[i+1]?`（ここから次の地点まで飛行機：${p.fly.n} ${p.fly.d.replace('T',' ')}→${p.fly.a.replace('T',' ')}）`:''}`));
   return out;
 }
 async function buildContext(){
@@ -308,11 +320,11 @@ async function ask(text){
     S.msgs.length=mark;   // 途中で失敗した依頼は会話から外す（次の依頼を正しい形で送るため）
     add({k:'e',t:e instanceof ApiErr?e.message:'エラーが起きました。もう一度送ってください。'});
     if(!(e instanceof ApiErr))console.warn('ai',e);
-  }finally{if(pendingCards){add(pendingCards);pendingCards=null;}busy=false;save();render();}
+  }finally{if(pendingFl){pendingFl.slice(-3).forEach(add);pendingFl=null;}if(pendingCards){add(pendingCards);pendingCards=null;}busy=false;save();render();}
 }
 
 /* ---------- ツールの実行 ---------- */
-const TOOL_LABEL={search_places:'施設を検索',get_drive_times:'所要時間を確認',place_pins:'地図にピンを立てる',get_itinerary:'行程を確認',edit_itinerary:'行程を編集'};
+const TOOL_LABEL={search_places:'施設を検索',get_drive_times:'所要時間を確認',place_pins:'地図にピンを立てる',get_itinerary:'行程を確認',edit_itinerary:'行程を編集',search_flights:'飛行機の便を検索',add_flight:'便を行程に入れる',remove_flight:'便を外す'};
 async function runTools(uses){
   // 検索と所要時間は同時に、地図・行程を変えるものは順番に実行する
   let chain=Promise.resolve();
@@ -320,27 +332,32 @@ async function runTools(uses){
     const run=()=>{setBusyText(TOOL_LABEL[u.name]||'確認');return execTool(u.name,u.input||{}).then(
       out=>({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(out.error?{error:out.error}:out),...(out.error?{is_error:true}:{})}),
       e=>({type:'tool_result',tool_use_id:u.id,content:JSON.stringify({error:String(e&&e.message||e)}),is_error:true}));};
-    if(u.name==='search_places'||u.name==='get_drive_times')return run();
+    if(u.name==='search_places'||u.name==='get_drive_times'||u.name==='search_flights')return run();
     const p=chain.then(run);chain=p.catch(()=>{});return p;});
   const res=await Promise.all(jobs);
   const qs=uses.filter(u=>u.name==='search_places').map(u=>String((u.input||{}).query||'')).filter(Boolean);
   if(qs.length)add({k:'t',t:'検索：'+qs.join('、')});
   if(uses.some(u=>u.name==='get_drive_times'))add({k:'t',t:'所要時間を確認しました'});
+  if(uses.some(u=>u.name==='search_flights'))add({k:'t',t:'飛行機の便を検索しました'});
   return res;
 }
-function execTool(name,inp){
+async function execTool(name,inp){
+  if(window.flightSearch&&(/"air_[A-Z]{3}"/.test(JSON.stringify(inp))))await flightSearch.ready().catch(()=>{});   // 空港（air_HND など）の位置
   switch(name){
     case 'search_places':return searchPlaces(inp);
     case 'get_drive_times':return driveTimes(inp);
     case 'place_pins':return placePins(inp);
     case 'get_itinerary':return getItinerary();
     case 'edit_itinerary':return editItinerary(inp);
+    case 'search_flights':return searchFlights(inp);
+    case 'add_flight':return addFlight(inp);
+    case 'remove_flight':return removeFlight(inp);
   }
-  return Promise.resolve({error:'知らないツールです'});
+  return {error:'知らないツールです'};
 }
 const okLL=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
 function straightKm(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
-function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;return S.reg[id]||null;}
+function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;if(/^air_[A-Z]{3}$/.test(id)&&window.flightSearch)return flightSearch.ai.place(id.slice(4));return S.reg[id]||null;}
 
 function fillPhoto(pid,card){if(typeof placesSvc==='undefined'||!placesSvc||!pid)return;
   try{placesSvc.getDetails({placeId:pid,fields:['photos']},(r,st)=>{const ph=r&&r.photos&&r.photos[0];if(!ph||!ph.getUrl)return;
@@ -425,7 +442,8 @@ function placePins(inp){
 
 /* ---------- 行程 ---------- */
 function itinState(){const roles=computePointRoles();
-  return points.map((p,i)=>({index:i,role:roles[i],name:p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4)),stay_minutes:(i>0&&i<points.length-1)?(p.stay||0):undefined}));}
+  return points.map((p,i)=>({index:i,role:roles[i],name:p.label||(p.lat.toFixed(4)+', '+p.lng.toFixed(4)),stay_minutes:(i>0&&i<points.length-1)?(p.stay||0):undefined,...(p.fly&&points[i+1]?{flight_to_next:p.fly.n+' '+p.fly.d.replace('T',' ')+'→'+p.fly.a.replace('T',' ')}:{})}));}
+const flState=()=>{try{const a=window.flightSearch?flightSearch.ai.state():[];return a.length?{flights:a}:{};}catch(e){return {};}};
 function timetable(){
   const box=$('itinerary');if(!box||!lastLegs||!lastLegs.length||points.length<2)return null;
   const rows=[];box.querySelectorAll('.sch-row').forEach(r=>{
@@ -442,10 +460,27 @@ function routeSummary(){
   out.time_setting=`${dv}（${timeMode==='arrive'?'到着時刻を指定':'出発時刻を指定'}）`;
   return out;
 }
-function getItinerary(){return Promise.resolve({points:itinState(),route:routeSummary()});}
+function getItinerary(){return Promise.resolve({points:itinState(),route:routeSummary(),...flState()});}
+/* 飛行機：さがす・行程に入れる・外す（中身は flight-search.js の ai） */
+const noFly=()=>window.flightSearch&&flightSearch.ai?null:{error:'飛行機の検索を使えません'};
+async function searchFlights(inp){const n=noFly();if(n)return n;const r=await flightSearch.ai.search(inp);if(r._ui){if(r._ui.items.length)(pendingFl=pendingFl||[]).push(Object.assign({k:'fl',n:r.found},r._ui,{items:r._ui.items.slice(0,5)}));delete r._ui;}return r;}
+function flUndo(before,u,items){const k='u'+(++undoSeq);undos[k]=Object.assign(before,{fl:u});add({k:'ed',items,u:k});}
+async function addFlight(inp){const n=noFly();if(n)return n;
+  const before=snap(),prevLegs=lastLegs,r=await flightSearch.ai.add(String(inp.flight_id||''));if(r.error)return r;
+  S.flOn=String(inp.flight_id);flUndo(before,r.undo,[`航空便（${r.title} ${r.date}）を行程に${r.old?'入れ替え':'追加'}`]);
+  const ok=await waitRoute(prevLegs,20000);if(typeof persistState==='function')persistState();
+  const st=flState().flights||[],me=st.find(f=>f.flight_key===r.key)||{},lk=me.linked_to_route||{};
+  const out={ok:true,added:me,points:itinState(),route:ok?routeSummary():null};
+  if(!lk.outbound||lk.inbound===false)out.note='便の一部が行程につながっていません（'+(!lk.outbound?'行き':'帰り')+'）。行程に、着いた先の立ち寄り先と、出発地への戻りが入っているか確かめてください。';
+  return out;}
+async function removeFlight(inp){const n=noFly();if(n)return n;await flightSearch.ready().catch(()=>{});
+  const before=snap(),prevLegs=lastLegs,r=flightSearch.ai.remove(inp.flight_key);if(!r)return {error:'flight_key が分かりません',...flState()};
+  S.flOn=null;flUndo(before,r.undo,[`航空便（${r.title}）を外す`]);const ok=points.length>1&&await waitRoute(prevLegs,20000);if(typeof persistState==='function')persistState();
+  return {ok:true,points:itinState(),route:ok?routeSummary():null,...flState()};}
 
 function snap(){return {pts:JSON.parse(JSON.stringify(points)),dep:($('depTime')||{}).value||'',man:depTimeManual,mode:timeMode};}
 function restore(s){
+  if(s.fl&&window.flightSearch&&flightSearch.ai){flightSearch.ai.undo(s.fl);S.flOn=null;}
   points=s.pts;const dt=$('depTime');if(dt)dt.value=s.dep;depTimeManual=s.man;timeMode=s.mode;
   if(typeof updateTimeModeUI==='function')updateTimeModeUI();renderPoints();computeRoute();if(typeof persistState==='function')persistState();
 }
@@ -456,7 +491,7 @@ function waitRoute(prev,ms){return new Promise(res=>{const t0=Date.now();(functi
 
 async function editItinerary(inp){
   const ops=Array.isArray(inp.operations)?inp.operations.slice(0,20):[];if(!ops.length)return {error:'operations が空です'};
-  const before=snap();const work=JSON.parse(JSON.stringify(points));let dep=before.dep,mode=before.mode,timeSet=false;const items=[];
+  const before=snap();const work=JSON.parse(JSON.stringify(points));let dep=before.dep,mode=before.mode,timeSet=false,cleared=false;const items=[];
   const nm=p=>p.label||'地点';
   const fail=(i,msg)=>({error:`operations[${i}]（${ops[i].op}）：${msg}。行程は変えていません。`,itinerary:itinState()});
   for(let i=0;i<ops.length;i++){const o=ops[i]||{};const idx=o.index,pos=o.position;
@@ -473,18 +508,19 @@ async function editItinerary(inp){
       case 'set_time':{const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(o.datetime||''));if(!m)return fail(i,'datetime は YYYY-MM-DDTHH:MM');
         if(o.time_mode&&o.time_mode!=='depart'&&o.time_mode!=='arrive')return fail(i,'time_mode は depart か arrive');
         dep=o.datetime;if(o.time_mode)mode=o.time_mode;timeSet=true;items.push(`${mode==='arrive'?'到着':'出発'}を${+m[2]}/${+m[3]} ${m[4]}:${m[5]}に`);break;}
-      case 'clear':{work.length=0;items.push('行程を空に');break;}
+      case 'clear':{work.length=0;cleared=true;items.push('行程を空に');break;}
       default:return fail(i,'知らない op です');
     }
   }
   if(work.length>27)return {error:'地点が多すぎます（27か所まで）。行程は変えていません。',itinerary:itinState()};
   const prevLegs=lastLegs;
+  if(cleared&&window.flightSearch&&flightSearch.ai){await flightSearch.ready().catch(()=>{});const r=flightSearch.ai.dropAll();if(r.titles.length){before.fl=r.undo;S.flOn=null;items.push('航空便（'+r.titles.join('・')+'）を外す');}}   // 行程を空にするときは、前に入れた便も外す
   points=work;if(timeSet){const dt=$('depTime');if(dt)dt.value=dep;depTimeManual=true;timeMode=mode;if(typeof updateTimeModeUI==='function')updateTimeModeUI();}
   renderPoints();computeRoute();if(typeof persistState==='function')persistState();
   const u='u'+(++undoSeq);undos[u]=before;add({k:'ed',items,u});
   const ok=await waitRoute(prevLegs,20000);
   if(typeof persistState==='function')persistState();
-  const out={ok:true,changes:items,points:itinState(),route:ok?routeSummary():null};
+  const out={ok:true,changes:items,points:itinState(),route:ok?routeSummary():null,...flState()};
   if(points.length>=2&&!ok)out.note='ルートの計算が終わっていないか、失敗しました。到着時刻は画面の行程で確認してください。';
   if(points.length===1)out.note='地点が1つだけなので、ルートはまだありません。';
   return out;

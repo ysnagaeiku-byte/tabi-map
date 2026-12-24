@@ -24,12 +24,12 @@
     out: '<path d="M13.500 5H19v5.500M19 5l-8.500 8.500M17 14v4.500H5.500V7H10"/>', walk: '<circle cx="13" cy="4.300" r="1.700" fill="currentColor" stroke="none"/><path d="M12.500 8.500 10.500 14l3 2.600 1 4.400M10.500 14 8 21M12.500 8.500 9 10.500V13.500M12.500 8.500l2.500 3 2.500.8"/>', ok: '<path d="M5 12.500l4.500 4.500L19 7.500"/>', time: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5.300l3.300 2"/>',
   };
   const MODE = { walk: ['徒歩', '#8e8e93'], shinkansen: ['新幹線', '#1c56a8'], ltd: ['特急', '#c92a2a'], express: ['急行', '#c2571a'], rapid: ['快速', '#c2571a'], liner: ['有料列車', '#7048c6'], local: ['列車', '#3b6e8f'], bus: ['バス', '#2b8a3e'], shuttle: ['空港連絡バス', '#2b8a3e'], ferry: ['フェリー', '#1971c2'], air: ['飛行機', '#5f3dc4'], other: ['', '#5b6472'] };
-  const AVOID = [['shinkansen', '新幹線'], ['ltd', '特急'], ['air', '飛行機'], ['shuttle', '空港連絡バス']];
+  const AVOID = [['shinkansen', '新幹線'], ['ltd', '特急'], ['air', '飛行機']], BTYPE = [['route', '路線バス'], ['highway', '高速バス'], ['night', '夜行バス'], ['airport', '空港連絡バス']];   // 「使う」で選べるもの（列車／バス）
 
   /* ---------- 駅の一覧（stations.json）。タブを開いたときに1回だけ読む ---------- */
   let ST = null, stP = null;
   // 名前・よみのそろえ方。よみは長音をつめる（とうきょう→ときょ）。tools/build-stations.py の squash と同じ規則
-  const nn = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-‐−]/g, '').replace(/ヶ|ヵ/g, 'ケ').replace(/(?<=.)駅$/, '');
+  const nn = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-‐−]/g, '').replace(/ヶ|ヵ/g, 'ケ').replace(/(.)駅$/, '$1');
   const O = 'おこそとのほもよろをごぞどぼぽょぉ', U = 'うくすつぬふむゆるぐずづぶぷゅぅ';
   function yomi(s) {
     let o = ''; const h = String(s || '').normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[^ぁ-ゖー]/g, '').replace(/ぢ/g, 'じ').replace(/づ/g, 'ず').replace(/を/g, 'お');
@@ -39,7 +39,7 @@
   function stLoad() {
     return stP || (stP = fetch(ST_FILE).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { ST = j.s.map(s => ({ n: s[0], y: s[1], p: j.p[s[2]], lat: s[3] / 1e4, lng: s[4] / 1e4, k: nn(s[0]) })); }).catch(e => { stP = null; throw e; }));
   }
-  const bare = p => String(p.label || '').replace(/（.*）/g, '').replace(/(?<=.)駅$/, '');   // 鉄道マップの地点の名前から、駅名だけを取り出す
+  const bare = p => String(p.label || '').replace(/（.*）/g, '').replace(/(.)駅$/, '$1');   // 鉄道マップの地点の名前から、駅名だけを取り出す
   const place = s => ({ n: s.n, lat: s.lat, lng: s.lng, st: 1, s: s.p });
   // 名前の一致 → 前方一致 → よみの一致 → よみの前方一致 → 途中の一致。同じ順位なら大きな駅から（一覧の並び）
   function stFind(q, max = 14) {
@@ -59,7 +59,7 @@
   const plus = (a, b) => { const n = Math.round((new Date(b.slice(0, 10)) - new Date(a.slice(0, 10))) / 864e5); return n > 0 ? `<sup>+${n}</sup>` : ''; };
 
   /* ---------- 状態 ---------- */
-  const FIRST = () => { const d = new Date(); return { kind: 'train', from: null, to: null, by: 'now', date: iso(d), time: hmOf(d), off: { air: 1, shuttle: 1 }, direct: false }; };
+  const FIRST = () => { const d = new Date(); return { kind: 'train', from: null, to: null, by: 'now', date: iso(d), time: hmOf(d), off: { air: 1 }, direct: false }; };
   const okP = p => p && typeof p.n === 'string' && p.n && isFinite(p.lat) && isFinite(p.lng) ? { n: p.n.slice(0, 60), lat: +p.lat, lng: +p.lng, st: p.st ? 1 : 0, s: p.s ? String(p.s).slice(0, 60) : '' } : null;
   const S = Object.assign(FIRST(), { hist: [] });
   try { const o = JSON.parse(localStorage.getItem(K) || '{}') || {}; if (!RL && o.kind === 'bus') S.kind = 'bus'; S.hist = (Array.isArray(o.hist) ? o.hist : []).map(h => ({ kind: h && h.kind === 'bus' ? 'bus' : 'train', from: okP(h && h.from), to: okP(h && h.to) })).filter(h => h.from && h.to).slice(0, 8); } catch (e) {}
@@ -103,7 +103,7 @@
     if (!S.from.cur && !S.to.cur) { S.hist = [{ kind: S.kind, from: okP(S.from), to: okP(S.to) }, ...S.hist.filter(h => !(h.kind === S.kind && same(h.from, S.from) && same(h.to, S.to)))].slice(0, 8); }
     save();
     try {
-      const j = await call('search', { kind: q.kind, from: LP(q.from), to: LP(q.to), at: q.at, by: q.by, avoid: q.kind === 'train' ? AVOID.map(a => a[0]).filter(k => S.off[k]) : [], direct: S.direct }); if (my !== seq) return;
+      const j = await call('search', { kind: q.kind, from: LP(q.from), to: LP(q.to), at: q.at, by: q.by, avoid: q.kind === 'train' ? [...AVOID.map(a => a[0]).filter(k => S.off[k]), 'shuttle'] : BTYPE.map(a => a[0]).filter(k => S.off[k]), direct: S.direct }); if (my !== seq) return;
       R = { q, items: (j.items || []).map((i, n) => Object.assign(i, { id: String(n) })), real: !!j.real, official: !!j.official, credit: j.credit || [], src: j.src };
       if (sort === 's' && !R.items.some(i => i.sum != null)) sort = 'a'; const r = rows(); sel = r.length ? r[0].id : null;
     } catch (e) { if (my !== seq) return; R = { q, items: [], err: e.code || 'upstream_busy' }; }
@@ -121,13 +121,13 @@
   function inputHtml() {
     const t = S.kind === 'train', ng = !ready(S.kind);
     const hs = S.hist.filter(h => !RL || h.kind === 'train');
-    return `<div class="tr-h"><b>${RL ? '列車検索' : '列車・バスをさがす'}</b>${CLR}</div>
+    return `<div class="tr-h"><b>${RL ? '列車検索' : '列車・バスをさがす<small class="tr-al">(α ver.)</small>'}</b>${CLR}</div>
       ${RL ? '' : `<div class="tr-seg k">${[['train', '列車', TRAIN], ['bus', 'バス', BUS]].map(([k, l, i]) => `<button type="button" data-a="kind" data-v="${k}" class="${S.kind === k ? 'on' : ''}" aria-pressed="${S.kind === k}">${sv(i)}${l}</button>`).join('')}</div>`}
       ${od()}
       <div class="tr-seg">${[['now', 'いま出発'], ['dep', '出発時刻'], ['arr', '到着時刻']].map(([k, l]) => `<button type="button" data-a="by" data-v="${k}" class="${S.by === k ? 'on' : ''}" aria-pressed="${S.by === k}">${l}</button>`).join('')}</div>
       ${S.by === 'now' ? '' : `<div class="tr-dt"><input type="date" id="trDate" value="${S.date}" min="${iso(new Date())}" aria-label="日付"><input type="time" id="trTime" value="${S.time}" aria-label="時刻"></div>`}
-      ${t ? `<div class="tr-ch"><small>使う</small>${AVOID.map(([k, l]) => `<button type="button" data-a="off" data-v="${k}" class="${S.off[k] ? '' : 'on'}" aria-pressed="${!S.off[k]}">${S.off[k] ? '' : sv(IC.ok)}${l}</button>`).join('')}</div>` : ''}
-      <div class="tr-ch${t ? ' b' : ''}"><button type="button" data-a="direct" class="${S.direct ? 'on' : ''}" aria-pressed="${S.direct}">${S.direct ? sv(IC.ok) : ''}乗り換えなし</button></div>
+      ${`<div class="tr-ch"><small>使う</small>${(t ? AVOID : BTYPE).map(([k, l]) => `<button type="button" data-a="off" data-v="${k}" class="${S.off[k] ? '' : 'on'}" aria-pressed="${!S.off[k]}">${S.off[k] ? '' : sv(IC.ok)}${l}</button>`).join('')}</div>`}
+      <div class="tr-ch b"><button type="button" data-a="direct" class="${S.direct ? 'on' : ''}" aria-pressed="${S.direct}">${S.direct ? sv(IC.ok) : ''}乗り換えなし</button></div>
       <button type="button" class="tr-bt go" data-a="search" ${ng ? 'disabled' : ''}>${ng ? '準備中' : 'さがす'}</button>
       <div class="tr-ls in">${ng ? `<p class="tr-p">${esc(ERR.not_configured)}${RL ? '' : 'バスの検索は使えます。'}</p>` : ''}${hs.length ? `<div class="tr-h2">最近の検索<button type="button" class="tr-clr" data-a="hclr">消す</button></div>${hs.slice(0, 6).map(h => `<button type="button" class="tr-hs" data-a="hist" data-v="${S.hist.indexOf(h)}">${RL ? '' : sv(h.kind === 'bus' ? BUS : TRAIN)}<span>${esc(h.from.n)} → ${esc(h.to.n)}</span>${sv(IC.next, 'gt')}</button>`).join('')}` : ''}</div>`;
   }
@@ -136,17 +136,20 @@
   const xTx = n => n ? '乗り換え' + n + '回' : '乗り換えなし', rides = i => i.legs.filter(l => l.k !== 'walk');
   const colOf = l => l.c && !/^#f[a-f0-9]f[a-f0-9]f[a-f0-9]$/i.test(l.c) ? l.c : (MODE[l.k] || MODE.other)[1];
   const lum = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return v[0] * .299 + v[1] * .587 + v[2] * .114; };
-  const chip = l => { const c = colOf(l); return `<span class="tr-ln" style="background:${c};color:${lum(c) > 165 ? '#1c1c1e' : '#fff'}">${esc(l.n || (MODE[l.k] || MODE.other)[0])}</span>`; };
+  const BT = Object.fromEntries(BTYPE), nameOf = l => l.k !== 'bus' ? l.n : /^(高速|空港|夜行)$/.test(l.n) ? BT[l.bt] || l.n + 'バス' : l.n.replace(/^([^：:]{1,14})[：:].*→.*$/, '$1');   // 「高速」「空港」だけの路線名は、種類の名前にする。「会社：起点→終点」の長い名前は、前だけ
+  const btTx = i => [...new Set(i.legs.filter(l => l.bt && l.bt !== 'route' && nameOf(l) !== BT[l.bt]).map(l => BT[l.bt]))].map(t => t + '・').join('');
+  const chip = l => { const c = colOf(l); return `<span class="tr-ln" style="background:${c};color:${lum(c) > 165 ? '#1c1c1e' : '#fff'}">${esc(nameOf(l) || (MODE[l.k] || MODE.other)[0])}</span>`; };
   function rowHtml(i) {
     const r = rides(i);
     return `<button type="button" class="tr-rw${i.id === sel ? ' on' : ''}" data-a="row" data-v="${i.id}"><span class="tr-l1"><b>${hm(i.d)}</b><i></i><b>${hm(i.a)}</b>${plus(i.d, i.a)}<em>${dur(i.m)}</em><span class="pr">${i.sum != null ? yen(i.sum) : '<small>運賃は不明</small>'}</span></span>
-      <span class="tr-lc">${r.length ? r.map(chip).join('') : '<span class="tr-ln w">徒歩だけ</span>'}</span><small>${r.length ? xTx(i.x) : ''}${i.w ? (r.length ? '・' : '') + '徒歩' + i.w + '分' : ''}${i.ex ? '・特急料金など' + yen(i.ex) + 'を含む' : ''}</small></button>`;
+      <span class="tr-lc">${r.length ? r.map(chip).join('') : '<span class="tr-ln w">徒歩だけ</span>'}</span><small>${btTx(i)}${r.length ? xTx(i.x) : ''}${i.w ? (r.length ? '・' : '') + '徒歩' + i.w + '分' : ''}${i.ex ? '・特急料金など' + yen(i.ex) + 'を含む' : ''}</small></button>`;
   }
   const no = (t, b = '') => `<div class="tr-no">${t}${b}</div>`, link = (c = 'g') => R && R.q ? `<a class="tr-bt ${c}" href="${gmap(R.q)}" target="_blank" rel="noopener">${sv(IC.out)}Googleマップで調べる</a>` : '';
   function listHtml() {
     if (R.busy) return `<div class="tr-wait">${sv(S.kind === 'bus' ? BUS : TRAIN)}<span>経路をさがしています</span></div>` + '<div class="tr-sk"><i></i><i></i></div>'.repeat(3);
     if (R.err) return no(esc(ERR[R.err] || ERR.upstream_busy), /limit|total|quota|configured|auth/.test(R.err) ? link() : `<button type="button" class="tr-bt" data-a="retry">もう一度さがす</button>${link()}`);
-    if (!R.items.length) return no(S.kind === 'bus' ? `この条件のバスは見つかりませんでした。<br><small>まだ対応していない会社のバスもあります。</small>` : 'この条件の経路は見つかりませんでした。', (S.direct ? '<button type="button" class="tr-bt" data-a="nodirect">乗り換えありでさがす</button>' : '') + (S.kind === 'bus' && ready('train') ? '<button type="button" class="tr-bt" data-a="other" data-v="train">列車でさがす</button>' : '') + link());
+    const cut = S.kind === 'bus' && BTYPE.some(b => S.off[b[0]]), kinds = BTYPE.filter(b => !S.off[b[0]]).map(b => b[1]).join('・');
+    if (!R.items.length) return no(S.kind === 'bus' ? `この条件の${cut ? esc(kinds) : 'バス'}は見つかりませんでした。<br><small>${cut && !S.off.night && S.off.route ? '高速バス・夜行バスは、時刻表のデータが公開されていない会社が多くあります。' : 'まだ対応していない会社のバスもあります。'}</small>` : 'この条件の経路は見つかりませんでした。', (cut ? '<button type="button" class="tr-bt" data-a="allbt">すべてのバスでさがす</button>' : '') + (S.direct ? '<button type="button" class="tr-bt" data-a="nodirect">乗り換えありでさがす</button>' : '') + (S.kind === 'bus' && ready('train') ? '<button type="button" class="tr-bt" data-a="other" data-v="train">列車でさがす</button>' : '') + link());
     return (R.q.note ? `<p class="tr-p">${esc(R.q.note)}</p>` : '') + rows().map(rowHtml).join('') + (R.real ? `<div class="tr-mv"><button type="button" data-a="prev">前の便</button><button type="button" data-a="nextt">あとの便</button></div>` : '') + crHtml();
   }
   const crHtml = () => (view === 'detail' && cur() && cur().legs.some(rough) ? '<p class="tr-p">地図の点線は、停留所どうしを結んだ線です（実際に通る道とは違います）。</p>' : '') + (R.credit && R.credit.length ? `<p class="tr-cr">${R.official ? '' : '交通事業者の公式の情報ではありません。正確さは保証されません。<br>'}データ：${R.credit.map(c => c.u && /^https:\/\//.test(c.u) ? `<a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.t)}</a>` : esc(c.t)).join('、')}</p>` : '');
@@ -160,7 +163,7 @@
     L.forEach((l, n) => {
       const p = L[n - 1]; h += st(l.f.n || !p ? l.f : p.t, p && p.a, l.d, !n);
       const w = l.k === 'walk', fare = [l.fare != null && l.fare > 0 ? '運賃' + yen(l.fare) : '', l.ex ? '特急料金など' + yen(l.ex) : ''].filter(Boolean).join('・');
-      h += `<div class="tr-lg${w ? ' w' : ''}" style="--lc:${colOf(l)}"><span class="t"></span><span class="o"></span><span class="b">${w ? `<span class="wk">${sv(IC.walk)}徒歩 ${dur(l.m)}</span>` : `${chip(l)}<small>${[l.ty && !l.n.includes(l.ty) ? l.ty : '', l.to ? (/行き?$/.test(l.to) ? l.to : l.to + '行き') : '', l.co && !l.n.includes(l.co) ? l.co : ''].filter(Boolean).map(esc).join('・')}</small><small>${dur(l.m)}${l.km ? '・' + (l.km < 10 ? l.km.toFixed(1) : Math.round(l.km)) + 'km' : ''}${fare ? '・' + fare : ''}</small>${l.st && l.st.length ? `<details><summary>途中の${l.st.length}駅</summary><p>${l.st.map(esc).join('、')}</p></details>` : ''}`}</span></div>`;
+      h += `<div class="tr-lg${w ? ' w' : ''}" style="--lc:${colOf(l)}"><span class="t"></span><span class="o"></span><span class="b">${w ? `<span class="wk">${sv(IC.walk)}徒歩 ${dur(l.m)}</span>` : `${chip(l)}<small>${[l.bt && l.bt !== 'route' && nameOf(l) !== BT[l.bt] ? BT[l.bt] : '', l.ty && !l.n.includes(l.ty) ? l.ty : '', l.to ? (/行き?$/.test(l.to) ? l.to : l.to + '行き') : '', l.co && !l.n.includes(l.co) ? l.co : ''].filter(Boolean).map(esc).join('・')}</small><small>${dur(l.m)}${l.km ? '・' + (l.km < 10 ? l.km.toFixed(1) : Math.round(l.km)) + 'km' : ''}${fare ? '・' + fare : ''}</small>${l.st && l.st.length ? `<details><summary>途中の${l.st.length}駅</summary><p>${l.st.map(esc).join('、')}</p></details>` : ''}`}</span></div>`;
       open = l;
     });
     h += st(open.t, open.a, null, true);
@@ -220,8 +223,8 @@
   }
   const ACT = {
     mini() { mini = !mini; render(); }, reset() { const k = S.kind; zero(); S.kind = k; render(); draw(true); },
-    kind(v) { S.kind = v; save(); render(); }, by(v) { const n = new Date(); if (v !== 'now' && S.by === 'now') { S.date = iso(n); S.time = hmOf(n); } S.by = v; render(); }, off(v) { S.off[v] = S.off[v] ? 0 : 1; render(); }, direct() { S.direct = !S.direct; render(); },
-    pick, swap() { [S.from, S.to] = [S.to, S.from]; render(); draw(false); }, search() { search(); }, retry() { search(R && R.q && R.q.at, R && R.q && R.q.by); }, nodirect() { S.direct = false; ACT.retry(); }, other(v) { S.kind = v; ACT.retry(); },
+    kind(v) { S.kind = v; save(); render(); }, by(v) { const n = new Date(); if (v !== 'now' && S.by === 'now') { S.date = iso(n); S.time = hmOf(n); } S.by = v; render(); }, off(v) { if (!S.off[v] && BTYPE.some(b => b[0] === v) && BTYPE.every(b => b[0] === v || S.off[b[0]])) { say('バスの種類を、1つ以上選んでください'); return; } S.off[v] = S.off[v] ? 0 : 1; render(); }, direct() { S.direct = !S.direct; render(); },
+    pick, swap() { [S.from, S.to] = [S.to, S.from]; render(); draw(false); }, search() { search(); }, retry() { search(R && R.q && R.q.at, R && R.q && R.q.by); }, nodirect() { S.direct = false; ACT.retry(); }, allbt() { BTYPE.forEach(b => { delete S.off[b[0]]; }); ACT.retry(); }, other(v) { S.kind = v; ACT.retry(); },
     hist(v) { const h = S.hist[+v]; if (!h) return; S.kind = h.kind; S.from = h.from; S.to = h.to; search(); }, hclr() { S.hist = []; save(); render(); },
     edit() { seq++; view = 'input'; mini = false; render(); draw(false); }, list() { view = 'list'; render(); draw(false); }, sort(v) { sort = v; const r = rows(); sel = r.length ? r[0].id : null; render(); draw(false); },
     row(v) { if (sel === v) { ACT.detail(); return; } sel = v; render(); draw(false); }, detail() { if (!cur()) return; view = 'detail'; mini = false; render(); draw(false); },
@@ -299,7 +302,7 @@ body:has(.tr.open) :is(#mapLegend,#bufClear,#isoClearFab){visibility:hidden;}
 @media (max-width:600px){
 .tr{left:0;right:0;top:auto;width:auto;bottom:var(--bbh,0px);height:min(470px,62dvh);border-radius:22px 22px 0 0;padding:0 14px;} .tr.open:not(.v-pick){overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;} .tr:not(.v-pick)>.tr-ls{flex:1 0 auto;overflow:visible;} .tr>.tr-ft{position:sticky;bottom:0;z-index:2;background:var(--tr-bg);} .tr.v-input>.go{position:sticky;bottom:10px;z-index:2;}
 .tr .tr-grip{display:block;flex:none;width:100%;height:21px;} .tr-grip i{display:block;width:38px;height:4.5px;border-radius:9px;background:var(--fill-2,rgba(120,120,128,.3));margin:0 auto 1px;} .tr.mini{height:auto;} .tr.mini>:not(.tr-grip):not(.tr-top):not(.tr-h){display:none;} .tr.mini>:is(.tr-top,.tr-h){margin-bottom:10px;}
-.tr.v-pick{z-index:1300;top:calc(env(safe-area-inset-top) + 8px);height:auto;padding-top:10px;} body:has(.tr.open) #spMark{display:none;}
+.tr-al{font-size:.78em;font-weight:600;letter-spacing:0;opacity:.75;margin-left:1px;} .tr.v-pick{z-index:1300;top:calc(env(safe-area-inset-top) + 8px);height:auto;padding-top:10px;} body:has(.tr.open) #spMark{display:none;}
 }
 @media (max-width:600px) and (orientation:portrait){body:has(.tr.open) #liveClock{display:none!important;}}
 /* 鉄道マップ：四角いキーと等幅の数字 */
@@ -317,7 +320,7 @@ html.rail .tr :is(.tr-od,.tr-seg,.tr-seg button,.tr-dt input,.tr-ch button,.tr-b
   }
   function close() { if (!on) return; on = false; zero(); panel.className = 'tr'; panel.innerHTML = ''; draw(false); }   // 閉じたら検索は初期画面に戻す（結果は残さない）
 
-  TAB_META.transit = { label: NAME, emoji: '', cv: '--c-transit' }; TAB_ICONS.transit = TRAIN;
+  TAB_META.transit = { label: RL ? NAME : NAME + '<small class="tr-al">(α ver.)</small>', emoji: '', cv: '--c-transit' }; TAB_ICONS.transit = TRAIN;
   if (!TAB_ORDER.includes('transit')) { const i = TAB_ORDER.indexOf('flight'); if (i >= 0) TAB_ORDER.splice(i + 1, 0, 'transit'); else TAB_ORDER.push('transit'); }   // 航空券のすぐ右
   window.transitSearch = { open, close, limits, tone() { shpK = ''; if (on) draw(false); }, track() { if (on) { draw(false); if (view === 'detail') render(); } }, _s: () => ({ S, R, view, sel, LIM, rows: rows(), ST }), _find: q => stFind(q).map(s => s.n + '/' + s.p), _yomi: yomi };
   buildTabs();

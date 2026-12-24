@@ -22,6 +22,11 @@
     bus: '<rect x="4" y="5" width="16" height="12" rx="2.400"/><path d="M4 11.500h16M12 5v6.500M7 17v2.200M17 17v2.200"/><path d="M7.500 14.300v.1M16.500 14.300v.1"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     go: '<path d="M9.5 6l6 6-6 6"/>',
+    app: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3"/>',
+    key: '<circle cx="8" cy="15.500" r="3.700"/><path d="m10.700 12.800 8.300-8.300M15.500 8l2.700 2.700"/>',
+    user: '<circle cx="12" cy="8.300" r="3.600"/><path d="M4.800 20c.6-4 3.400-6 7.200-6s6.600 2 7.200 6"/>',
+    copy: '<rect x="8.500" y="8.500" width="11" height="11" rx="2.200"/><path d="M15.500 8.500V6.700a2.200 2.200 0 0 0-2.200-2.200H6.700a2.200 2.200 0 0 0-2.200 2.200v6.600a2.200 2.200 0 0 0 2.200 2.200h1.800"/>',
+    share: '<path d="M12 14.500V3.500M8.300 7 12 3.500 15.700 7M7 10.500H5.500V20h13v-9.500H17"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
   };
   const inj = n => { const v = (window.__TABI_KEYS__ || {})[n]; return !!v && !/^__.*__$/.test(v); }, ls = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -66,6 +71,7 @@
   const box = document.createElement('div'); box.id = 'sxBox';
   box.innerHTML = `
   <div class="sx-sec owner-only"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
+  <div class="sx-sec owner-only"><div class="sx-h">アプリのURL<span>押すとコピーします</span></div><div class="sx-card" id="sxUrl"></div></div>
   <div class="sx-sec" id="sxAcct"></div>
   <div class="sx-sec"><div class="sx-h">地図のデータ</div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxLs">${tile('layer', '#1c7ed6')}<span class="sx-tx"><b>保存したレイヤー</b><small>まとめて保存した地図を開く</small></span><span class="sx-n" id="sxLsN"></span><i class="sx-go">${svg(IC.go)}</i></button></div>
@@ -75,12 +81,39 @@
       <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
-  <div class="sx-sec"><div class="sx-h">この端末のデータ</div><div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
+  <div class="sx-sec"><div class="sx-h">この端末</div>
+    <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app', '#1c7ed6')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
+    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
   modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
   modal.appendChild(box); root.classList.add('sx');
 
   // アプリの切り替え
   [['verGoogle', 'car', '#1c7ed6', 'ドライブ'], ['verTest', 'fest', '#e8590c', '本祭支援'], ['verRail', 'rail', '#2f9e44', '鉄道マップ']].forEach(([id, ic, c, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic, c) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
+  // アプリのURL（管理者だけ）：管理者用（?owner=1）と、ふつうのURL。押すだけでコピーし、スマホは共有もできる
+  [['key', '#f08c00', '管理者用のURL', 'APIキーや版の切り替えの設定が出ます', true], ['user', '#1c7ed6', 'ふつうのURL', '友人などに送るとき', false]].forEach(([ic, c, n, use, own]) => {
+    const url = location.origin + ownerUrl(own), d = document.createElement('div'); d.className = 'sx-url';
+    d.innerHTML = `<button type="button" class="sx-row">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-cp">${svg(IC.copy)}<em>コピー</em></span></button>${navigator.share && matchMedia('(pointer:coarse)').matches ? `<button type="button" class="sx-shr" aria-label="${n}を共有" title="共有">${svg(IC.share)}</button>` : ''}`;
+    const b = d.querySelector('.sx-row'), em = d.querySelector('em'); b.title = url;
+    b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
+      if (!ok) { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; modal.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); }
+      if (!ok) { prompt(n + '（コピーしてお使いください）', url); return; }
+      em.textContent = 'コピーしました'; d.classList.add('done'); clearTimeout(d.__t); d.__t = setTimeout(() => { em.textContent = 'コピー'; d.classList.remove('done'); }, 1800); };
+    const sh = d.querySelector('.sx-shr'); if (sh) sh.onclick = () => navigator.share({ title: 'たびマップ', url }).catch(() => {});
+    $('sxUrl').appendChild(d);
+  });
+  // アプリとして追加：ブラウザが対応していればその場で追加の画面を出し、そうでなければ手順を出す。追加したアプリで開いているときは出さない
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('sxInst').onclick = async () => {
+    const ev = window.tabiInstallEv, bx = $('sxInsBox'); if (ev) { window.tabiInstallEv = null; try { ev.prompt(); await ev.userChoice; } catch (e) { /* 閉じたときは何もしない */ } return; }
+    const ua = navigator.userAgent, st = isIOS ? [`画面の共有ボタン ${svg(IC.share)} を押す`, '「ホーム画面に追加」を選び、「追加」を押す', 'ホーム画面の「たびマップ」から開く']
+      : /Android/.test(ua) ? ['ブラウザのメニュー（︙）を開く', '「ホーム画面に追加」または「アプリをインストール」を選ぶ', 'ホーム画面の「たびマップ」から開く']
+      : /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrom|Edg|Firefox/.test(ua) ? ['画面上のメニューの「ファイル」を開く', '「Dockに追加」を選ぶ', 'Dock の「たびマップ」から開く']
+      : /Firefox/.test(ua) ? ['このブラウザは、アプリとしての追加に対応していません', 'Chrome か Edge でたびマップを開く', 'もう一度「アプリとして追加」を押す']
+      : ['アドレスバーの右端にある、追加のボタンを押す', '出ていないときは、メニューの「インストール」「アプリ」から選ぶ（追加済みのときは出ません）', 'デスクトップやスタートの「たびマップ」から開く'];
+    const op = bx.hidden; bx.hidden = !op; $('sxInst').setAttribute('aria-expanded', op); $('sxAppCard').classList.toggle('open', op); if (!op) return;
+    bx.innerHTML = '<ol>' + st.map(x => `<li><span>${x}</span></li>`).join('') + '</ol>' + (isIOS ? '<p>ホーム画面のアプリは、ブラウザと保存場所が別です。ピンやルートは「ほかの端末に引き継ぐ」のコードで移せます。</p>' : '');
+    setTimeout(() => bx.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0);
+  };
   // データの引き継ぎ：もとのボタンと入力欄をはめ込む
   const mv = (id, to) => { const e = $(id); if (e) $(to).appendChild(e); return e; };
   const pub = mv('sharePublish', 'sxPub'); if (pub) pub.textContent = 'コードを発行';
@@ -129,7 +162,7 @@
   function refresh() {
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
-    trReady();
+    trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
@@ -143,6 +176,11 @@
 html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
 #overlay.sx .modal-h{position:sticky;top:-16px;z-index:3;margin:-16px -14px 6px;padding:16px 18px 8px;background:#f3f4f8;} html[data-theme="dark"] #overlay.sx .modal-h{background:#1c1c1f;} #overlay.sx .modal-h b{font-size:19px;}
 #overlay.sx .sx-old{display:none!important;}
+.sx-url{display:flex;align-items:stretch;} .sx-url+.sx-url{box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-url .sx-row{flex:1;min-width:0;}
+.sx-cp{flex:none;display:flex;align-items:center;gap:4px;color:var(--accent);font-size:12.5px;font-weight:600;} .sx-cp .svgi{width:15px;height:15px;} .sx-cp em{font-style:normal;} .sx-url.done .sx-cp{color:var(--open);}
+.sx-shr{flex:none;width:44px;border:none;background:none;color:var(--accent);cursor:pointer;display:flex;align-items:center;justify-content:center;} .sx-shr .svgi{width:19px;height:19px;}
+.sx-ins{padding:0 14px 13px 14px;} .sx-ins ol{margin:0;padding:0;list-style:none;counter-reset:n;} .sx-ins li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;counter-increment:n;padding:4px 0;} .sx-ins li::before{content:counter(n);flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.sx-ins .svgi{display:inline-block;width:16px;height:16px;vertical-align:-3px;color:var(--accent);} .sx-ins p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} #sxAppCard .sx-go{transition:transform .15s;} #sxAppCard.open .sx-go{transform:rotate(90deg);}
 .sx-sec+.sx-sec{margin-top:16px;}
 .sx-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 7px;font-size:12.5px;font-weight:600;color:var(--muted);} .sx-h span{font-size:11px;font-weight:500;}
 .sx-card{border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-card{background:#2b2b2f;box-shadow:none;}

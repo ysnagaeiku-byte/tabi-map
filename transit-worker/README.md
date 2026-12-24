@@ -34,7 +34,7 @@
 
 | メソッド・パス | 内容 |
 | --- | --- |
-| `POST /api/v1/transit/search` | `{kind,from,to,at,by,avoid?,direct?}` → 経路の一覧（`kind` は `train`／`bus`、`by` は `dep`／`arr`） |
+| `POST /api/v1/transit/search` | `{kind,from,to,at,by,avoid?,direct?}` → 経路の一覧（`kind` は `train`／`bus`、`by` は `dep`／`arr`、`avoid` は使わないもの：列車 `shinkansen,ltd,air,shuttle`、バス `route,highway,night,airport`） |
 | `GET /api/v1/transit/suggest?q=` | バス停・駅の候補 |
 | `GET /api/v1/transit/limits` | 上限と、呼び出し元の今日の回数（設定画面に出す） |
 | `GET /health` | `{"ok":true,"train":true,"bus":true}`（それぞれ、使える状態か） |

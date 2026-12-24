@@ -2,6 +2,7 @@
 // 地図タイル/Places/Routes 等のクロスオリジンは常にネットワーク（キャッシュしない）。
 const CACHE = 'tabimap-v9';   // アプリ情報（manifest）を変えたら上げる（保存済みの古いアプリ情報を使い続けないように）
 const PHOTO_CACHE = 'tabimap-photos-v1';   // 温泉郷・観光特集の写真（guide/photos/）。見た分だけ保存し、件数に上限を設ける
+const NAV_WAIT = 4000;                     // 画面の取り寄せを待つ長さ（ミリ秒）
 const PHOTO_MAX = 200;                     // 写真の保存は新しい順に200枚まで（1枚おおむね50KB＝約10MB）。古いものから消す
 const SHELL = ['./index-google.html', './manifest.json', './icon-192.png?v=2', './icon-512.png?v=2', './icon-maskable-512.png?v=2', './apple-touch-icon.png?v=2', './favicon.png?v=2',
   './manifest-senshu.json', './icon-senshu-192.png', './icon-senshu-512.png', './icon-senshu-maskable-512.png', './apple-touch-icon-senshu.png'];   // 本祭支援ツール（別アプリ）
@@ -35,10 +36,15 @@ self.addEventListener('fetch', e => {
   if (/\/(api|ingest)\//.test(url.pathname)) return;  // 位置のAPIは同じオリジンでも保存しない
   if (/\/shift\//.test(url.pathname)) return;        // シフト管理（shift/）は別のページ：地図のキャッシュに混ぜず、いつもネットワークから
   if (req.mode === 'navigate') {                      // ページ遷移：ネット優先・失敗時はキャッシュのシェル
-    e.respondWith(
-      fetch(req).then(r => { if (url.pathname.endsWith('index-google.html')) { const cp = r.clone(); caches.open(CACHE).then(c => c.put('./index-google.html', cp)); } return r; })
-                .catch(() => caches.match('./index-google.html'))
-    );
+    // 電波が弱くて返事が来ないときは、NAV_WAIT だけ待って保存済みの画面で開く（届いた新しい版は次回から使う）
+    const app = url.pathname.endsWith('index-google.html');
+    const net = fetch(req).then(r => { if (app && r.ok) { const cp = r.clone(); return caches.open(CACHE).then(c => c.put('./index-google.html', cp)).then(() => r, () => r); } return r; });
+    const old = caches.match('./index-google.html');
+    e.waitUntil(net.catch(() => {}));
+    e.respondWith(!app ? net.catch(() => old) : Promise.race([
+      net.catch(() => old),
+      new Promise(ok => setTimeout(ok, NAV_WAIT)).then(() => old).then(h => h || net)
+    ]));
     return;
   }
   if (/\/guide\/photos\/[0-9a-f]{16}\.webp$/.test(url.pathname)) {   // 写真：名前＝中身のハッシュなので保存分をそのまま使える

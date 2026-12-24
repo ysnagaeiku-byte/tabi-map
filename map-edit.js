@@ -527,7 +527,8 @@ function panel(){
   p.classList.toggle('mini',mini);
   if(mini){p.innerHTML=`<button type="button" class="me-unfold" data-a="mini" title="パネルを広げる">${UNFOLD}<span>マップの編集${penMode?'（'+({thin:'細いペン',thick:'太いペン',marker:'マーカー',eraser:'消しゴム'}[penMode]||'ペン')+'）':''}</span><b>広げる</b></button>`;return;}
   const tool=(k,l)=>`<button type="button" class="me-tool${(k==='shape'&&shMenu)||(k==='photo'&&phMenu)||(k==='draw'&&penMenu)?' on':''}" data-a="${k}">${IC[k]}<span>${l}</span></button>`;
-  let h=`<div class="me-row me-tools">${tool('text','テキスト')}${tool('note','付箋')}${tool('shape','図形')}${tool('photo','写真')}${tool('draw','ペン')}<span class="me-sp"></span><button type="button" class="me-ib" data-a="undo" aria-label="元に戻す" title="元に戻す"${hp<=0?' disabled':''}>${IC.undo}</button><button type="button" class="me-ib" data-a="redo" aria-label="やり直す" title="やり直す"${hp>=hist.length-1?' disabled':''}>${IC.redo}</button></div>`;
+  const SP=inCustom(),tools=tool('text','テキスト')+tool('note','付箋')+tool('shape','図形')+tool('photo','写真')+tool('draw','ペン');   // スマホ：カスタムの中の画面なので、戻るボタンと見出しを付ける
+  let h=(SP?'<div class="me-row me-head"><button type="button" class="me-backto" data-a="custom" aria-label="カスタムに戻る">‹ カスタム</button><b>マップの編集</b>':'<div class="me-row me-tools">'+tools)+`<span class="me-sp"></span><button type="button" class="me-ib" data-a="undo" aria-label="元に戻す" title="元に戻す"${hp<=0?' disabled':''}>${IC.undo}</button><button type="button" class="me-ib" data-a="redo" aria-label="やり直す" title="やり直す"${hp>=hist.length-1?' disabled':''}>${IC.redo}</button>${SP?`<button type="button" class="me-ib me-foldb" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`:''}</div>`+(SP?'<div class="me-row me-tools">'+tools+'</div>':'');
   if(shMenu)h+='<div class="me-row me-shapes">'+SHAPES.map(([k,l])=>{const ln=k==='line'||k==='arrow';return (k==='inn'?'<span class="me-lab">アイコン</span>':'')+`<button type="button" class="me-shp" data-sh="${k}" title="${l}" aria-label="${l}"><span>${shapeSvg({sh:k,w:24,h:k==='rect'||k==='round'?18:24,stroke:'#8e8e93',sw:ln?2.4:2,fill:'none'})}</span></button>`;}).join('')+'</div>';
   if(phMenu)h+='<div class="me-row me-phm"><span class="me-lab">写真の枠</span>'+[['w','白い枠'],['k','黒い枠'],['','枠なし']].map(([k,l])=>`<button type="button" class="me-tb me-frb" data-ph="${k}"><i class="fr-${k||'n'}"></i>${l}</button>`).join('')+'</div>';
   if(penMenu){
@@ -558,8 +559,8 @@ function panel(){
   }
   if(G)h+=`<div class="me-row me-props"><b class="me-lab me-cnt">${wholeGroup(G)?'グループ（'+G.length+'個）':G.length+'個を選択中'}</b>${wholeGroup(G)?'<button type="button" class="me-tb" data-a="ungroup" title="グループ解除（⌘/Ctrl+Shift+G）">グループ解除</button>':'<button type="button" class="me-tb" data-a="group" title="グループ化（⌘/Ctrl+G）">グループ化</button>'}<button type="button" class="me-tb" data-a="copy" title="コピー（⌘/Ctrl+C）">コピー</button><button type="button" class="me-tb" data-a="unsel">選択を解除</button><span class="me-fix"><button type="button" class="me-ib" data-a="dup" aria-label="まとめて複製" title="まとめて複製">${IC.copy}</button><button type="button" class="me-ib me-del" data-a="del" aria-label="まとめて削除" title="まとめて削除">${IC.del}</button></span></div><div class="me-hint">ドラッグや矢印キーで、まとめて動かせます。Shift を押しながら押すと、選択に足す・外すができます。グループにすると、次から1回押すだけで全部選べます。</div>`;
   if(clip&&!shMenu&&!phMenu&&!penMenu){let cn='';try{cn=clipName(JSON.parse(clip));}catch(e){}h+=`<div class="me-row me-clip"><button type="button" class="me-tb" data-a="paste" title="貼り付け（⌘/Ctrl+V）">${IC.copy}貼り付け</button><span class="me-lab">${esc(cn)}</span></div>`;}
-  if(!it&&!G&&!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。PCは Shift を押しながら押すと、複数選んでまとめて動かせます。文字と付箋は、このタブを閉じていても動かせます。「コピー」で覚え、「貼り付け」で置けます（PCは ⌘/Ctrl+C・V）。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
-  h+=`<button type="button" class="me-fold" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`;
+  if(!it&&!G&&!shMenu&&!phMenu&&!penMenu)h+=`<div class="me-hint">${items.length?'置いたものを押すと、色や大きさを変えられます。ドラッグで移動、文字はダブルタップで編集。PCは Shift を押しながら押すと、複数選んでまとめて動かせます。文字と付箋は、この画面を閉じていても動かせます。「コピー」で覚え、「貼り付け」で置けます（PCは ⌘/Ctrl+C・V）。':'追加したいものを選んでください。地図の上に置かれ、地図と一緒に動きます。「ペン」で地図に直接書き込めます。'}</div>`;
+  if(!SP)h+=`<button type="button" class="me-fold" data-a="mini" title="パネルをたたむ（地図を広く使う）" aria-label="パネルをたたむ">${FOLD}</button>`;
   const old=p.querySelector('.me-props'),x=old?old.scrollLeft:0;p.innerHTML=h;const nw=p.querySelector('.me-props');if(nw)nw.scrollLeft=x;
   const op=$('meOp');if(op){op.oninput=()=>mod(i=>{i.op=Math.round((1-op.value/100)*100)/100;});op.onchange=()=>commit();}
   const mc=$('meCol');if(mc){mc.oninput=()=>mod(i=>{i[pal]=mc.value;});mc.onchange=()=>commit();}
@@ -580,7 +581,7 @@ function onPanel(e){
     draw(){endText();shMenu=false;phMenu=false;if(penMenu){penOff();panel();}else{penMenu=true;setPen(penLast);}},undo:()=>step(-1),redo:()=>step(1),
     penclr(){const n=items.filter(i=>i.t==='draw').length;if(!n)return;items=items.filter(i=>i.t!=='draw');if(sel&&!get(sel))sel=null;drawId=null;rebuild();commit();panel();say('手書きを'+n+'個消しました（「元に戻す」で戻せます）');},
     edit(){if(editing)endText();else if(sel)startText(sel);},bold(){mod(i=>{i.b=!i.b;});commit();},align(){mod(i=>{i.al={left:'center',center:'right',right:'left'}[i.al];});commit();},
-    mini(){mini=!mini;panel();},copy(){copyItem(copyTarget());},unsel(){msel.clear();select(null);},group:groupSel,ungroup:ungroupSel,paste(){pasteClip(false);},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del:removeSel};
+    mini(){mini=!mini;panel();},custom(){selectTab('custom');},copy(){copyItem(copyTarget());},unsel(){msel.clear();select(null);},group:groupSel,ungroup:ungroupSel,paste(){pasteClip(false);},sm:resizeMode,front:()=>order(true),back:()=>order(false),dup,del:removeSel};
   if(A[d.a])A[d.a]();
 }
 function onKey(e){
@@ -595,6 +596,13 @@ function onKey(e){
     selIds().forEach(id=>{const it=get(id),p=toPx(it);setPx(it,p.x+dx,p.y+dy);place(it);});frame();commit();}
   else hit=false;
   if(hit){e.preventDefault();e.stopPropagation();}
+}
+const inCustom=()=>typeof editInCustom==='function'&&editInCustom();
+// スマホ：カスタムのいちばん上に置く道具の列（押すと編集の画面になり、そのまま道具が使える）
+function quick(el){
+  try{ensureOv();}catch(e){}   // 押したときにすぐ置けるよう、重ねる面を先に用意しておく（iPhoneは押した瞬間でないとキーボードが出ない）
+  el.className='me-quick';el.innerHTML='<button type="button" class="mq-t" data-q=""><b>マップの編集</b><small>'+(items.length?items.length+'個を配置中':'')+'</small><i>›</i></button><div class="mq-r">'+[['text','テキスト'],['note','付箋'],['shape','図形'],['photo','写真'],['draw','ペン']].map(([k,l])=>'<button type="button" data-q="'+k+'">'+IC[k]+'<span>'+l+'</span></button>').join('')+'</div>';
+  el.onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const k=b.dataset.q;selectTab('edit');if(!k)return;let n=0;(function run(){if(!proj()&&n++<20)return setTimeout(run,100);const t=on&&$('editPanel').querySelector('.me-tools [data-a='+k+']');if(t)t.click();})();};
 }
 function open(){on=true;mini=false;ensureOv();if(box)box.classList.add('on');$('editPanel').classList.add('open');closeInfo();panel();layout();}
 function close(){if(!on)return;endText();penOff();on=false;sel=null;pal=null;shMenu=false;if(box)box.classList.remove('on');const ep=$('editPanel');ep.classList.remove('open');ep.classList.remove('mini');mini=false;frame();}
@@ -635,6 +643,9 @@ const css=document.createElement('style');css.textContent=`
 #editPanel .me-tool:hover,#editPanel .me-ib:hover{background:var(--fill);}
 #editPanel .me-tool.on,#editPanel .me-ib.on,#editPanel .me-tb.on,#editPanel .me-sw.on{background:var(--c-edit);color:#fff;}
 #editPanel .me-row .me-sp{flex:1 1 0;min-width:0;}
+#editPanel .me-head{gap:4px;margin-bottom:2px;}#editPanel .me-head b{font-size:13.5px;}#editPanel .me-backto{color:var(--accent);font-weight:700;font-size:13px;padding:6px 6px 6px 2px;}#editPanel .me-foldb{color:var(--muted);}html.sp #editPanel .me-tools{justify-content:space-between;}html.sp #editPanel .me-tools .me-tool{flex:1 1 0;min-width:0;}
+.me-quick{width:100%;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:1px;}.me-quick button{font:inherit;color:inherit;border:none;background:none;cursor:pointer;padding:0;}.me-quick .mq-t{display:flex;align-items:center;gap:6px;width:100%;padding:1px 2px 4px;text-align:left;}.me-quick .mq-t b{font-size:12.5px;font-weight:700;}.me-quick .mq-t small{flex:1;color:var(--muted);font-size:10.5px;}.me-quick .mq-t i{font-style:normal;color:var(--muted);font-size:15px;line-height:1;}
+.me-quick .mq-r{display:flex;gap:5px;}.me-quick .mq-r button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 5px;border-radius:11px;background:var(--fill);font-size:10.5px;font-weight:600;}.me-quick svg{width:19px;height:19px;fill:none;stroke:var(--c-edit);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;}
 #editPanel .me-ib{width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:10px;}#editPanel .me-ib:disabled{opacity:.28;cursor:default;background:none;}
 #editPanel .me-b{font-weight:800;font-size:16px;}#editPanel .me-del{color:#ff3b30;}
 #editPanel .me-tb,#editPanel .me-sw{display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;background:var(--fill);font-size:12.5px;font-weight:600;white-space:nowrap;}#editPanel .me-tb svg{width:16px;height:16px;}
@@ -688,7 +699,7 @@ const css=document.createElement('style');css.textContent=`
 `;document.head.appendChild(css);
 
 function clearAll(){endText();items=[];sel=null;rebuild();commit();}   // 「すべて消去」ボタン：置いたものを全部消す
-window.mapEdit={clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>items.length,layerCount:()=>lyItems().length,
+window.mapEdit={quick,refresh:()=>{if(on)panel();},clearAll,open,close,layerHtml,layerBind,pack,load,count:()=>items.length,layerCount:()=>lyItems().length,
   exportList:()=>items.filter(i=>i.vis&&els.get(i.id)).map(i=>({name:nameOf(i),hide:()=>{const e=els.get(i.id);if(!e)return()=>{};const d=e.style.display;e.style.display='none';return()=>{e.style.display=d;};}}))};   // 画像出力で、写すものを個別に選ぶ
 (function wait(n){
   if(typeof map!=='undefined'&&map&&window.google&&google.maps&&google.maps.OverlayView){

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle, jstDay, netOf, type Env } from "../src/app";
 import { buildUrl as nvUrl, navitime, parse } from "../src/navitime";
 import { pickProvider, PROVIDERS } from "../src/providers";
-import { _resetFeeds, buildUrl as tlUrl, clock, shorten, tidy, transitLs8h } from "../src/transit-ls8h";
+import { _resetFeeds, buildUrl as tlUrl, busType, clock, shorten, tidy, transitLs8h } from "../src/transit-ls8h";
 import { thin, UpstreamError, type Item, type Provider, type RouteQuery } from "../src/types";
 
 const NOW = Date.UTC(2026, 11, 25, 3, 0); // 2026-12-25 12:00 JST
@@ -69,6 +69,8 @@ describe("入力の確かめ", () => {
     ["過ぎた日", { ...Q, at: "2026-12-20T09:00" }, "at_range"],
     ["向き", { ...Q, by: "x" }, "by"],
     ["使わない列車", { ...Q, avoid: ["ghost"] }, "avoid"],
+    ["列車に、バスの種類", { ...Q, kind: "train", avoid: ["highway"] }, "avoid"],
+    ["バスを全部外す", { ...Q, kind: "bus", avoid: ["route", "highway", "night", "airport"] }, "avoid"],
     ["JSONでない", "{", "json"],
   ];
   it.each(bad)("%s は 400", async (_n, b, field) => {
@@ -316,6 +318,36 @@ describe("バス（Transit API）", () => {
     await handle(get("suggest?q=" + encodeURIComponent("河口湖")), E(), NOW);
     expect(await used("suggest")).toBe(1);
     expect((await handle(get("suggest?q="), E(), NOW)).status).toBe(400);
+  });
+  it("バスの種類を見分ける", () => {
+    const at = (lat: number, lng: number, n: string) => ({ n, lat, lng, no: null, pf: null }),
+      l = (f: ReturnType<typeof at>, t: ReturnType<typeof at>, d: string, a: string) => ({ f, t, d, a, m: (Date.parse(a + "Z") - Date.parse(d + "Z")) / 60000 });
+    const sby = at(35.658, 139.701, "渋谷駅"),
+      hnd = at(35.549, 139.78, "羽田空港（第1ターミナル）"),
+      kwg = at(35.498, 138.769, "河口湖駅"),
+      osk = at(34.702, 135.496, "大阪駅");
+    expect(busType("渋66", "渋谷駅前", l(at(35.69, 139.65, "高円寺陸橋"), sby, "2027-01-16T09:00", "2027-01-16T09:48"))).toBe("route");
+    expect(busType("空港", "羽田空港行", l(sby, hnd, "2027-01-16T09:00", "2027-01-16T10:00"))).toBe("airport");
+    expect(busType("蒲95", "羽田空港", l(at(35.562, 139.716, "蒲田駅"), hnd, "2027-01-16T09:00", "2027-01-16T09:30"))).toBe("route");
+    expect(busType("高速", "河口湖駅行", l(sby, kwg, "2027-01-16T10:30", "2027-01-16T13:10"))).toBe("highway");
+    expect(busType("山梨線", "河口湖駅行", l(sby, kwg, "2027-01-16T22:30", "2027-01-17T00:30"))).toBe("highway");
+    expect(busType("大阪線", "大阪", l(sby, osk, "2027-01-16T22:30", "2027-01-17T06:40"))).toBe("night");
+    expect(busType("大阪線", "大阪", l(sby, osk, "2027-01-17T00:10", "2027-01-17T07:40"))).toBe("night");
+    expect(busType("大阪線", "大阪", l(sby, osk, "2027-01-16T08:30", "2027-01-16T16:40"))).toBe("highway");
+    const spr = at(43.068, 141.351, "札幌駅前");
+    expect(busType("札幌～函館", "函館", l(spr, at(41.774, 140.727, "函館駅前"), "2027-01-16T06:45", "2027-01-16T12:05"))).toBe("highway"); // 遠回りなので、直線では遅く見える
+    expect(busType("八木新宮線", "新宮駅", l(at(34.513, 135.793, "大和八木駅"), at(33.724, 135.993, "新宮駅"), "2027-01-16T09:15", "2027-01-16T15:51"))).toBe("route");
+  });
+  it("使わない種類のバスに乗る候補は出さない。少なければ、続きの時刻もさがす（2回まで）", async () => {
+    let n = 0;
+    vi.stubGlobal("fetch", async (u: string) => {
+      if (String(u).includes("/guidance/plan")) n++;
+      return new Response(JSON.stringify(String(u).includes("/feeds") ? { feeds: [] } : TL));
+    });
+    expect((await transitLs8h.search({ ...BQ, avoid: ["highway"] }, "")).items).toEqual([]);
+    expect(n).toBe(3);
+    n = 0;
+    expect((await transitLs8h.search({ ...BQ, avoid: ["route", "night", "airport"] }, "")).items.map((i) => i.legs[1].bt)).toEqual(["highway"]);
   });
   it("時刻の計算", () => {
     expect(clock("20261231", 86400 + 60)).toBe("2027-01-01T00:01");
