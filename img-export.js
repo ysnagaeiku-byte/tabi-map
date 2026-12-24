@@ -37,7 +37,7 @@ function buildCatalog(){
   if(typeof SPOT_DEFS!=='undefined')Object.keys(SPOT_DEFS).forEach(k=>add('pin','spot:'+k,SPOT_DEFS[k].label,safe(()=>(spotMarkers[k]||[]).map(m=>({name:titleOf(m,SPOT_DEFS[k].label),objs:[m]})))));
   add('pin','live','現在地',safe(()=>liveMarker?[{name:'現在地',objs:[liveMarker,liveCircle]}]:[]));
   // ルート
-  add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...(typeof altShapes!=='undefined'?altShapes:[]),...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
+  add('route','cur','行程（ルート・費用タブ）',safe(()=>{const o=[routeLine,routeCasing,...(typeof routeCas2!=='undefined'?routeCas2:[]),...(typeof altShapes!=='undefined'?altShapes:[]),...routeSegs,...routeMarkers,...restMarkers];return o.some(onMap)?[{name:'表示中の行程',objs:o}]:[];}));
   add('route','routes','保存したルート',safe(()=>savedRoutes.map(r=>({name:(r.car?r.car+'号車 ':'')+(r.name||r.label||'ルート'),objs:[...(r.polys||[]),...(r.markers||[])]}))));
   if(window.roadSearch)add('route','road','塗った道路',safe(()=>roadSearch.exportList()));
   if(window.flightSearch)add('route','fly','航空便',safe(()=>flightSearch.exportList()));

@@ -437,7 +437,7 @@ function timetable(){
 function routeSummary(){
   if(lastDistanceKm==null||points.length<2)return null;
   const dv=($('depTime')||{}).value||'';const out={distance_km:Math.round(lastDistanceKm*10)/10,timetable:timetable()};
-  if(lastDurationSec!=null)out.drive_minutes=Math.round(lastDurationSec/60);
+  if(lastDurationSec!=null)out.drive_minutes=Math.round((lastDurationSec-(typeof flySecAll==='function'?flySecAll():0))/60);
   if(typeof getEffDep==='function'){const d=getEffDep();out.departure=jstIso(d).slice(0,16).replace('T',' ');}
   out.time_setting=`${dv}（${timeMode==='arrive'?'到着時刻を指定':'出発時刻を指定'}）`;
   return out;

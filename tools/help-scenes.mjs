@@ -62,6 +62,11 @@ const groups={
   await P.ev(`document.querySelector('.cd-header').click();const r=$('restSec');r.classList.contains('fold')&&r.querySelector('[role=button],.rs-h,h4,h3,b').click();await w(600);r.scrollIntoView({block:'start'});await w(600);`);
   await shot(P,'rest',{clip:'#routeSheet',pad:6,w:840,m:['#restSec@t','.sch-row.rst@l']});
   await P.close();},
+ async flink({page,shot}){const P=await page(false);   // 便と車のルートをつないだところ（例の便。運賃の検索はしない）
+  await P.ev(`await flightSearch.ready();const d=new Date(Date.now()+45*864e5);d.setDate(d.getDate()+(6-d.getDay()));const e=new Date(+d+2*864e5),D=x=>x.toISOString().slice(0,10),s=(n,f,t,a,b,m)=>({m,s:[{c:'NH',cn:null,n,f,t,d:a,a:b,m}]});
+   flightSearch._add({p:54800,out:s('461','HND','OKA',D(d)+'T10:30',D(d)+'T13:20',170),in:s('478','OKA','HND',D(e)+'T18:00',D(e)+'T20:15',135)});selectTab('route');
+   points=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:35.55275,lng:139.78847,label:'羽田空港',stay:0},{lat:26.6943,lng:127.8780,label:'美ら海水族館',stay:120},{lat:26.3166,lng:127.7576,label:'北谷のホテル',stay:0,role:'lodge'},{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0}];renderPoints();computeRoute();for(let i=0;i<50&&lastLegs.length<7;i++)await w(300);await w(2500);`);
+  await shot(P,'fl-link',{clip:'#routeSheet',pad:8,w:760,m:['.pt-buf@l','.pt-fly@l','#ptList .pt-row:nth-of-type(4)@l','#ptList .pt-row:nth-of-type(9)@l']});},
  async custom({page,shot}){const P=await page(false);
   await P.ev(JP(8,36.2,138.6)+`selectTab('custom');await w(1500);`);
   await shot(P,'custom',{clip:'#customPanel',pad:8,w:900,m:['#cSearch + #cSearchBtn','.chk::温泉街 + .chk::新幹線 + .chk::空港@l','.chk::温泉・銭湯 + .chk::ガソリン@l','.chk::高速道路 + .chk::航路@l','#cIsoBtn@l']});

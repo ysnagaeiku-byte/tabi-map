@@ -31,14 +31,14 @@
   function pathWithTime(){
     const P=(typeof lastFullPath!=='undefined'&&lastFullPath)||[],TL=(typeof lastRouteTimeline!=='undefined'&&lastRouteTimeline)||[];
     if(P.length<2)return null;
-    const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+km(P[i-1],P[i]));
+    const cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+(P[i].gap?0:km(P[i-1],P[i])));
     const tt=new Array(P.length).fill(null);tt[0]=0;let j=0;
     for(let i=1;i<P.length&&j<TL.length;i++){if(Math.abs(P[i].lat-TL[j].lat)<2e-5&&Math.abs(P[i].lng-TL[j].lng)<2e-5){tt[i]=TL[j].t;j++;}}
     const total=(typeof lastDurationSec!=='undefined'&&lastDurationSec)||(TL.length?TL[TL.length-1].t:0);
     if(j<TL.length*0.6||!total){const D=cum[cum.length-1]||1;return P.map((p,i)=>({lat:p.lat,lng:p.lng,d:cum[i],t:total*cum[i]/D}));}   // 合わせられないときは距離に比例
     if(tt[P.length-1]==null)tt[P.length-1]=TL[TL.length-1].t;
     let a=0;for(let i=1;i<P.length;i++){if(tt[i]==null)continue;for(let k=a+1;k<i;k++){const f=(cum[i]-cum[a])>0?(cum[k]-cum[a])/(cum[i]-cum[a]):0;tt[k]=tt[a]+(tt[i]-tt[a])*f;}a=i;}
-    return P.map((p,i)=>({lat:p.lat,lng:p.lng,d:cum[i],t:tt[i]}));
+    return P.map((p,i)=>({lat:p.lat,lng:p.lng,d:cum[i],t:tt[i],gap:p.gap}));   // gap：飛行機の便の後の、走り始めの頂点（手前とは線をつながない）
   }
   function samples(pt){
     const D=pt[pt.length-1].d,step=Math.max(STEP_KM,D/MAX_PTS),out=[];let next=0;
@@ -152,8 +152,8 @@
   function draw(pt){
     clear();if(!on||typeof map==='undefined'||!map)return;
     sections.forEach(s=>{
-      const path=pt.slice(s.i0,s.i1+1).map(p=>({lat:p.lat,lng:p.lng}));if(path.length<2)return;
-      shapes.push(new google.maps.Polyline({path,strokeColor:C[s.kind].c,strokeOpacity:.42,strokeWeight:15,map,zIndex:2,clickable:false}));
+      const ps=[[]];pt.slice(s.i0,s.i1+1).forEach(p=>{if(p.gap&&ps[ps.length-1].length)ps.push([]);ps[ps.length-1].push({lat:p.lat,lng:p.lng});});const ok=ps.filter(a=>a.length>1);if(!ok.length)return;
+      ok.forEach(path=>shapes.push(new google.maps.Polyline({path,strokeColor:C[s.kind].c,strokeOpacity:.42,strokeWeight:15,map,zIndex:2,clickable:false})));
       const mid=pt[Math.round((s.i0+s.i1)/2)];
       const m=new google.maps.Marker({position:{lat:mid.lat,lng:mid.lng},map,icon:icon(s.kind),title:C[s.kind].lab+'（目安）',zIndex:40});
       m.addListener('click',()=>{try{openInfo(m,popup(s));}catch(e){}});shapes.push(m);s._m=m;

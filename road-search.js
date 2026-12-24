@@ -158,6 +158,8 @@
   function pick(btn, id) { const o = get(id); if (o) openColorPalette(btn, o.color, c => { paint(o, c); const d = btn.querySelector('.rd-dot') || btn; d.style.background = c; }); }
   function del(id) { const o = get(id); if (!o) return; if (anchor && curInfoMarker === anchor) closeInfo(); if (o === temp) return clearTemp(); wipe(o); kept.splice(kept.indexOf(o), 1); save(); after(); }
   function toggle(id) { const o = get(id); if (!o) return; o.visible = o.visible === false; (o.lines || []).forEach(l => l.setMap(o.visible ? map : null)); if (!o.visible && anchor && curInfoMarker === anchor) closeInfo(); save(); after(); }
+  /** 「消去」ボタン：仮表示も、地図に残した道路もすべて消す */
+  function clearAll() { if (anchor && curInfoMarker === anchor) closeInfo(); kept.forEach(wipe); kept = []; clearTemp(); save(); after(); }
   async function load(a, first) {
     kept.forEach(wipe); kept = (a || []).filter(r => r && r.n).map((r, i) => ({ id: r.id || Date.now() + i, n: r.n, k: r.k, area: r.area || '', color: r.color || COL, visible: r.visible !== false, enc: r.enc }));
     if (!first) save(); if (!kept.length) return after();
@@ -180,7 +182,7 @@
   css.textContent = '.rd-go{cursor:pointer;}.rd-dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px;}.popup .rd-tmp{color:var(--muted);font-size:11px;}.rd-src{margin-top:8px;font-size:10px;color:#7b8794;}html:not(.fest) .tr-road .tr-ic{color:#e03131;}.tr-road .tr-ic .svgi{width:17px;height:17px;}';
   document.head.appendChild(css);
   window.roadSearch = {
-    rows, select, fromHist, keep, pick, del, clearTemp, layerHtml, layerBind, load, ready: loadIdx,
+    rows, select, fromHist, keep, pick, del, clearTemp, clearAll, layerHtml, layerBind, load, ready: loadIdx,
     count: () => kept.length, serialize: () => kept.map(plain), restore() { let a = []; try { a = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {} if (a.length) load(a, true); },
     attr: () => temp || kept.some(o => o.visible !== false) ? '道路の線: © OpenStreetMap contributors' : '',
     exportList: () => kept.concat(temp ? [temp] : []).map(o => ({ name: o.n + (o === temp ? '（仮表示）' : ''), objs: o.lines || [] })),

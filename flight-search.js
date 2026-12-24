@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const API = 'https://tabimap-flight.festival-vehicle-tracking.workers.dev/api/v1/flights/';
-  const K = 'tabi_flight', KS = 'tabi_flights', COL = '#5f3dc4', AIR_FILE = 'flight-airports.json?v=1';
+  const K = 'tabi_flight', KS = 'tabi_flights', COL = '#5f3dc4', AIR_FILE = 'flight-airports.json?v=2';
   const $ = id => document.getElementById(id), esc = s => escapeHtml(s == null ? '' : s);
   const say = t => { showStatus(t, false); hideStatusLater(); };
   const phone = () => matchMedia('(max-width:600px)').matches;
@@ -58,7 +58,7 @@
     }).catch(e => { airP = null; throw e; }));
   }
   const ap = c => M[c] || null, apName = c => (M[c] || {}).n || c || '';
-  const short = c => apName(c).replace(/（.*）$/, '');
+  const short = c => apName(c).replace(/（.*）$/, ''), apFull = c => ((/（(.+)）$/.exec(apName(c)) || [])[1] || apName(c)) + '空港';   // apFull：「ソウル（仁川）」→「仁川空港」
 
   /* ---------- 日付 ---------- */
   const p2 = n => String(n).padStart(2, '0'), D = s => new Date(s + 'T00:00:00'), iso = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
@@ -264,11 +264,12 @@
   function addedHtml() {
     const f = added, a = f.out.s[0].f, b = last(f.out.s).t;
     return `<div class="fl-dh"><button type="button" class="fl-bk" data-a="back" aria-label="一覧に戻る">${sv(IC.back)}</button><b>行程に入れました</b></div><div class="fl-ls dt"><div class="fl-sv">${logo(f.out.s[0].c)}<span><b>${esc(short(a))} → ${esc(short(b))}${f.in ? '（往復）' : ''}</b><small>${jd(depOf(f.out).slice(0, 10))} ${hm(depOf(f.out))}発 → ${hm(arrOf(f.out))}着・${yen(f.p)}</small></span></div>
-      <ul class="fl-ck"><li>${sv(IC.ok)}<span>地図に線を残しました<small>レイヤーから隠す・消すことができます</small></span></li><li>${sv(IC.ok)}<span>運賃 ${yen(f.p)} を割り勘に入れました<small>割り勘のボタンから金額や人数を直せます</small></span></li><li>${sv(IC.ok)}<span>行程表にも載ります<small>ルートに${esc(short(a))}か${esc(short(b))}の空港が入っているとき</small></span></li></ul>
-      <div class="fl-h"><b>車でのルートも作る</b></div>
-      <button type="button" class="fl-nx" data-a="drive" data-v="to">${sv(IC.route)}<span>${esc(short(a))}空港までのルート<small>${points.length ? 'いまのルートの最後に空港を足します' : '出発する所を選ぶと、空港までの道と費用が出ます'}</small></span>${sv(IC.next, 'gt')}</button>
-      <button type="button" class="fl-nx" data-a="drive" data-v="from">${sv(IC.route)}<span>${esc(short(b))}空港からのルート<small>${points.length ? 'いまのルートは保存して、新しく始めます' : '着いてからの行き先を足していきます'}</small></span>${sv(IC.next, 'gt')}</button></div>
-      <div class="fl-ft"><button type="button" class="fl-bt x" data-a="undo">取り消す</button><span style="flex:1"></span><button type="button" class="fl-bt" data-a="back">一覧に戻る</button></div>`;
+      <ul class="fl-ck"><li>${sv(IC.ok)}<span>地図に線を残しました<small>レイヤーから隠す・消すことができます</small></span></li><li>${sv(IC.ok)}<span>運賃 ${yen(f.p)} を割り勘に入れました<small>割り勘のボタンから金額や人数を直せます</small></span></li><li>${sv(IC.ok)}<span>${linked(f) ? 'いまのルートとつなげました' : '車のルートとつながります'}<small>${linked(f) ? '出発時刻は、便に間に合うように決まります' : esc(short(a)) + 'か' + esc(short(b)) + 'の空港をルートに入れたとき'}</small></span></li></ul>
+      ${linked(f) ? `<button type="button" class="fl-nx" data-a="drive" data-v="see">${sv(IC.route)}<span>行程を見る<small>ルート・費用タブを開きます</small></span>${sv(IC.next, 'gt')}</button></div>
+      <div class="fl-ft"><button type="button" class="fl-bt x" data-a="undo">取り消す</button><span style="flex:1"></span><button type="button" class="fl-bt" data-a="back">一覧に戻る</button></div>` : `<div class="fl-h"><b>車でのルートも作る</b></div>
+      <button type="button" class="fl-nx" data-a="drive" data-v="to">${sv(IC.route)}<span>${esc(apFull(a))}までのルート<small>${points.length ? 'いまのルートの最後に空港を足します' : '出発する所を選ぶと、空港までの道と費用が出ます'}</small></span>${sv(IC.next, 'gt')}</button>
+      <button type="button" class="fl-nx" data-a="drive" data-v="from">${sv(IC.route)}<span>${esc(apFull(b))}からのルート<small>${points.length ? 'いまのルートは保存して、新しく始めます' : '着いてからの行き先を足していきます'}</small></span>${sv(IC.next, 'gt')}</button></div>
+      <div class="fl-ft"><button type="button" class="fl-bt x" data-a="undo">取り消す</button><span style="flex:1"></span><button type="button" class="fl-bt" data-a="back">一覧に戻る</button></div>`}`;
   }
 
   /* ---------- 描く ---------- */
@@ -312,8 +313,7 @@
     trip: () => { S.trip = S.trip === 'rt' ? 'ow' : 'rt'; pop = ''; if (ret() && ret() > maxDay()) S.stay = 0; save(); if (view === 'cal') { calFor = 'date'; calLoad(calM); } if (view === 'list' || prev === 'list' && view === 'cal') search(); else render(); },
     tripset: v => { if (S.trip === v) return; S.trip = v; save(); render(); },
     ppl: v => { const k = v.slice(0, 2), d = v[2] === '+' ? 1 : -1; S[k] = Math.max(k === 'ad' ? 1 : 0, Math.min(9 - S[k === 'ad' ? 'ch' : 'ad'], S[k] + d)); save(); render(); },
-    // 初期画面へ：条件・結果・しぼり込みを消す。行程に入れた便と「最近えらんだ空港」は残す
-    reset: () => { seqS++; clearTimeout(calT); Object.assign(S, FIRST()); save(); R = null; sel = detail = added = null; sort = 'p'; nShow = 60; prev = 'input'; fitK = ''; for (const k in SC) delete SC[k]; resetF(); go('input'); draw(true); },
+    reset: () => { zero(); go('input'); draw(true); },
     cheap: () => { S.cheap = !S.cheap; save(); if (view === 'input') { render(); return; } first(); render(); draw(false); const l = scBox(); if (l && l !== panel) l.scrollTop = 0; },
     direct: () => { S.direct = !S.direct; save(); render(); }, near: () => { S.near = !S.near; save(); if (S.near && view === 'list') calLoad(S.date.slice(0, 7), true); render(); },
     go: () => { if (view === 'detail' || view === 'added') view = 'list'; if (view === 'input') prev = 'list'; if (view === 'cal' && prev !== 'list') prev = 'list'; search(); },
@@ -338,6 +338,8 @@
     add: () => addTrip(view === 'detail' ? detail : cur()), rm: v => { remove(+v); render(); }, undo: () => { if (added) remove(added.id); added = null; go(R ? 'list' : 'input'); say('取り消しました'); },
     drive: v => drive(v),
   };
+  // 初期画面の状態に戻す（「クリア」と、タブを閉じたとき）：条件・結果・しぼり込みを消す。行程に入れた便と「最近えらんだ空港」は残す
+  function zero() { seqS++; clearTimeout(calT); Object.assign(S, FIRST()); save(); R = null; sel = detail = added = null; sort = 'p'; nShow = 60; prev = view = 'input'; fitK = pop = ''; calFor = 'date'; mini = false; for (const k in SC) delete SC[k]; resetF(); }
   function onClick(e) { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !panel.contains(b)) return; const f = ACT[b.dataset.a]; if (f) f(b.dataset.v); }
   function onInput(e) {
     if (e.target.id === 'flQ') { const l = $('flAir'); l.innerHTML = airList(e.target.value.trim()); l.scrollTop = 0; }
@@ -358,15 +360,15 @@
     return out;
   }
   const dark = () => { try { return mapIsDark(); } catch (e) { return false; } }, lineCol = () => dark() ? '#a78bfa' : COL;
-  function pill(c, z) {
+  function pill(c, z, tap) {
     const t = short(c), w = [...t].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 13.5 : 23), 0) + 47;
-    return new google.maps.Marker({ position: { lat: M[c].lat, lng: M[c].lng }, zIndex: z, clickable: false, icon: { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="52"><rect x="2" y="2" width="${w - 4}" height="48" rx="24" fill="${COL}" stroke="#fff" stroke-width="4"/><text x="${w / 2}" y="34" font-family="Hiragino Sans,Noto Sans JP,sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="middle">${esc(t)}</text></svg>`), scaledSize: new google.maps.Size(w / 2, 26), anchor: new google.maps.Point(w / 4, 13) } });
+    return new google.maps.Marker({ position: { lat: M[c].lat, lng: M[c].lng }, zIndex: z, clickable: !!tap, title: tap ? apFull(c) : undefined, icon: { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="52"><rect x="2" y="2" width="${w - 4}" height="48" rx="24" fill="${COL}" stroke="#fff" stroke-width="4"/><text x="${w / 2}" y="34" font-family="Hiragino Sans,Noto Sans JP,sans-serif" font-size="23" font-weight="700" fill="#fff" text-anchor="middle">${esc(t)}</text></svg>`), scaledSize: new google.maps.Size(w / 2, 26), anchor: new google.maps.Point(w / 4, 13) } });
   }
-  function shape(legs, z) {   // legs：[[空港,空港],…]
+  function shape(legs, z, tap) {   // legs：[[空港,空港],…]　tap：空港の名前を押せるようにする（行程に入れた便）
     const o = [], seen = new Set(), cs = new Set();
     legs.forEach(([f, t]) => { if (!M[f] || !M[t] || f === t) return; const k = [f, t].sort().join(); cs.add(f); cs.add(t); if (seen.has(k)) return; seen.add(k); const path = arc(M[f], M[t]).map(p => new google.maps.LatLng(p[0], p[1]));   // 経度は-180〜180にそろえる（日付変更線をまたいでも線が切れない）
       o.push(new google.maps.Polyline({ path, clickable: false, strokeColor: dark() ? '#0c0e13' : '#ffffff', strokeOpacity: .95, strokeWeight: 7, zIndex: z }), new google.maps.Polyline({ path, clickable: false, strokeColor: lineCol(), strokeOpacity: 1, strokeWeight: 3.6, zIndex: z + 1 })); });
-    cs.forEach(c => o.push(pill(c, z + 4))); return o;
+    cs.forEach(c => { const m = pill(c, z + 4, tap); if (tap) m.addListener('click', () => openInfo(m, airHtml(c))); o.push(m); }); return o;
   }
   const pairs = i => i.out.s.concat(i.in ? i.in.s : []).map(s => [s.f, s.t]);
   let shapes = [], shapeK = '', fitK = '';
@@ -390,12 +392,12 @@
   // 保存・共有されたものは、形を確かめてから使う（他の人の端末から来ることがある）
   const cS = s => s && /^[A-Z]{3}$/.test(s.f) && /^[A-Z]{3}$/.test(s.t) && [s.d, s.a].every(t => /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(t)) ? { c: s.c ? String(s.c).slice(0, 3) : null, cn: s.cn ? String(s.cn).slice(0, 80) : null, n: s.n ? String(s.n).slice(0, 6) : null, f: s.f, t: s.t, d: s.d, a: s.a, m: +s.m || 0 } : null;
   const cL = l => { const a = l && Array.isArray(l.s) ? l.s.slice(0, 6).map(cS) : []; return a.length && a.every(Boolean) ? { m: +l.m || 0, s: a } : null; };
-  const clean = a => (Array.isArray(a) ? a : []).slice(0, 60).map((f, i) => { const o = f && cL(f.out), n = f && f.in ? cL(f.in) : null; return !o || (f.in && !n) ? null : { id: +f.id || Date.now() + i * 2, k: segKey(o) + '/' + segKey(n), out: o, in: n, p: Math.max(0, +f.p || 0), ppl: +f.ppl || 1, on: f.on !== false, cost: +f.cost || 0 }; }).filter(Boolean);
+  const clean = a => (Array.isArray(a) ? a : []).slice(0, 60).map((f, i) => { const o = f && cL(f.out), n = f && f.in ? cL(f.in) : null; return !o || (f.in && !n) ? null : { id: +f.id || Date.now() + i * 2, k: segKey(o) + '/' + segKey(n), out: o, in: n, p: Math.max(0, +f.p || 0), ppl: +f.ppl || 1, on: f.on !== false, cost: +f.cost || 0, sk: f.sk ? { out: f.sk.out == null ? undefined : +f.sk.out || 0, in: f.sk.in == null ? undefined : +f.sk.in || 0 } : undefined }; }).filter(Boolean);
   let flights = (() => { try { return clean(JSON.parse(localStorage.getItem(KS) || '[]')); } catch (e) { return []; } })();
   const lines = new Map();
   const saveF = () => { try { localStorage.setItem(KS, JSON.stringify(flights)); } catch (e) {} };
   const slim = l => l ? { m: legMin(l), s: l.s.map(s => ({ c: s.c, cn: s.cn, n: s.n, f: s.f, t: s.t, d: s.d, a: s.a, m: s.m })) } : null;
-  function paint(f) { if (lines.has(f.id)) wipe(lines.get(f.id)); lines.delete(f.id); if (f.on === false || !map) return; airLoad().then(() => { if (!flights.includes(f) || f.on === false || lines.has(f.id)) return; const o = shape(pairs(f), 30); o.forEach(x => x.setMap(map)); lines.set(f.id, o); }).catch(() => {}); }
+  function paint(f) { if (lines.has(f.id)) wipe(lines.get(f.id)); lines.delete(f.id); if (f.on === false || !map) return; airLoad().then(() => { if (!flights.includes(f) || f.on === false || lines.has(f.id)) return; const o = shape(pairs(f), 30, true); o.forEach(x => x.setMap(map)); lines.set(f.id, o); }).catch(() => {}); }
   const title = f => short(f.out.s[0].f) + (f.in ? '⇄' : '→') + short(last(f.out.s).t);
   function addTrip(i) {
     if (!i) return; const k = segKey(i.out) + '/' + segKey(i.in), dup = flights.find(f => f.k === k && f.ppl === ppl());
@@ -403,33 +405,118 @@
     const id = Date.now(), f = { id, k, out: slim(i.out), in: slim(i.in), p: i.p, ppl: ppl(), on: true, cost: id + 1 };
     flights.push(f); saveF();
     savedRoutes.push({ id: f.cost, label: '航空券', name: '航空券 ' + title(f), polys: [], markers: [], color: COL, distKm: 0, trafSec: 0, toll: 0, gas: 0, other: 0, total: i.p, people: 1, manual: true, split: true, visible: true });
-    paint(f); added = f; renderSettlePanel(); renderLayerPanel(); persistState(); go('added'); draw(false);
+    paint(f); added = f; renderSettlePanel(); renderLayerPanel(); persistState(); go('added'); draw(false); relink(() => { if (on && view === 'added') render(); });
   }
   function remove(id) {
     const n = flights.findIndex(f => f.id === id); if (n < 0) return; const f = flights[n]; if (lines.has(id)) wipe(lines.get(id)); lines.delete(id); flights.splice(n, 1); saveF();
     const c = savedRoutes.findIndex(r => r.manual && r.id === f.cost); if (c >= 0) savedRoutes.splice(c, 1);
+    if (points.some(p => p.fly && p.fly.id === id)) { points.forEach(p => { if (p.fly && p.fly.id === id) delete p.fly; }); tidy(points); renderPoints(); computeRoute(); }   // つながっていた便を外す
     renderSettlePanel(); renderLayerPanel(); persistState();
   }
+  /* ---------- 便と車のルートをつなぐ ----------
+     地点（points）の並びに、行程に入れた便をはさむ。出発する空港の地点に fly（便）を持たせ、次の地点を到着する空港にする。
+     ・ルートに、便の出発か到着の空港が入ったときだけつなぐ（空港かどうかは index の airSpot）。足りない側の空港は自動で足す（auto）
+     ・便は出発時刻の順。往復は、行きがつながったら帰りも入れる（着いた後の地点は、その間に入っていく）
+     ・手で外した便は sk（外したときの空港の地点の数）を持ち、空港が新しく足されるまでつなぎ直さない */
+  const legOf = (f, k) => k === 'in' ? f.in : f.out, legT = l => last(l.s).t, HR = 36e5;
+  const nr = (c, p) => !!(M[c] && p) && airSpot(p, km(M[c], p)), nk = (c, p) => !!(M[c] && p) && km(M[c], p) < 6;   // nr：その空港の地点か　nk：つないだ後に、ピンを少し動かしただけか
+  const linked = (f, k) => points.some((p, i) => p.fly && i < points.length - 1 && p.fly.id === f.id && (!k || p.fly.k === k));
+  const flyOf = (f, k) => { const l = legOf(f, k), a = l.s[0], c = a.f, t = legT(l); return { id: f.id, k, f: c, t, d: a.d, a: arrOf(l), m: legMin(l), n: alName(a.c, a.cn) + ' ' + l.s.map(s => (s.c || '') + (s.n || '')).join('・'), fn: short(c), tn: short(t), b: intl(c) || intl(t) ? 120 : 60 }; };
+  const intl = c => (M[c] || {}).g >= 8;   // 地域の番号 0〜7 が国内
+  const apt = (c, auto, stay) => ({ lat: +M[c].lat.toFixed(6), lng: +M[c].lng.toFixed(6), label: apFull(c), stay: stay || 0, auto: auto ? 1 : undefined });
+  const cnt = (P, l) => P.filter(p => nr(l.s[0].f, p) || nr(legT(l), p)).length;
+  // 合わなくなった便の印と、便に合わせて足しただけの空港を片づける
+  function tidy(P) {
+    let ch = false;
+    P.forEach((p, i) => { const f = p.fly; if (f && (!P[i + 1] || !nk(f.f, p) || !nk(f.t, P[i + 1]))) { delete p.fly; ch = true; } });
+    for (let i = P.length - 1; i >= 0; i--) if (P[i].auto && !P[i].fly && !(P[i - 1] && P[i - 1].fly)) { P.splice(i, 1); ch = true; }
+    return ch;
+  }
+  function link(P) {
+    if (!flights.length && !P.some(p => p.fly || p.auto)) return null;
+    if (!A) { airLoad().then(() => relink()).catch(() => {}); return null; }
+    let ch = tidy(P), n = 0; const names = [];
+    const legs = flights.flatMap(f => [['out', f.out], ['in', f.in]].filter(x => x[1]).map(([k, l]) => ({ f, k, l, a: l.s[0].f, z: legT(l), d: new Date(depOf(l)).getTime() }))).sort((x, y) => x.d - y.d);
+    legs.forEach(L => { const s = L.f.sk; if (s && s[L.k] != null) { const c = cnt(P, L.l); if (c > s[L.k]) { delete s[L.k]; saveF(); } else if (c < s[L.k]) { s[L.k] = c; saveF(); } } });
+    if (P.length < 2) return ch ? { n: 0 } : null;
+    const at = L => P.findIndex((p, i) => p.fly && i < P.length - 1 && p.fly.id === L.f.id && p.fly.k === L.k), day = (document.getElementById('depTime') || {}).value || '', from = depTimeManual && day ? new Date(day.slice(0, 10) + 'T00:00').getTime() : 0;
+    legs.forEach((L, li) => {
+      if (at(L) >= 0 || (L.f.sk && L.f.sk[L.k] != null) || !M[L.a] || !M[L.z]) return;
+      // 前後の便の間だけを見る
+      let lo = 0, hi = P.length - 1, prevL = null, hiL = false;
+      legs.forEach((x, xi) => { const i = at(x); if (i < 0) return; if (xi < li) { if (i + 1 >= lo) { lo = i + 1; prevL = x; } } else if (i <= hi) { hi = i; hiL = true; } });
+      if (lo > hi) return;
+      if (L.d < Date.now() - 12 * HR || (!prevL && !P.some(p => p.fly) && L.d < from)) return;   // もう過ぎた便・指定した出発日より前の便
+      const F = p => km(M[L.a], p) <= km(M[L.z], p), free = i => !P[i].fly, set = i => { P[i].fly = flyOf(L.f, L.k); n++; names.push(short(L.a) + '→' + short(L.z)); };
+      const air = i => { if (P[i].stay == null) P[i].stay = 0; };
+      // 着いた空港からそのまま次の便へ：別に取った便は、帰る向きか、36時間以内の乗り継ぎだけ
+      const back = km(P[0], M[L.z]) < km(P[0], M[L.a]), chain = i => !(i === lo && prevL && P[i].auto && prevL.f !== L.f) || (L.d - new Date(arrOf(prevL.l)).getTime() < (back ? 60 * 24 : 36) * HR && L.d > new Date(arrOf(prevL.l)).getTime());
+      for (let i = lo; i < hi; i++) if (free(i) && nr(L.a, P[i]) && nr(L.z, P[i + 1])) { if (chain(i)) { air(i); set(i); } return; }   // 両方の空港が並んでいる
+      const W = []; for (let i = lo; i <= hi; i++) W.push(i); if (!W.some(i => nr(L.a, P[i]) || nr(L.z, P[i]))) return;   // どちらの空港も入っていない
+      const y = W.find(i => i > lo && !F(P[i]) && F(P[i - 1]));
+      if (y != null) {   // 出発側から到着側へ移る所に入れる
+        let d = y - 1; if (!(nr(L.a, P[d]) && free(d))) { if (nr(L.a, P[d])) return; P.splice(y, 0, apt(L.a, true)); d = y; } if (!chain(d)) return;
+        if (!nr(L.z, P[d + 1])) P.splice(d + 1, 0, apt(L.z, true, 30)); set(d); return; }
+      if (W.every(i => F(P[i]))) {
+        if (hiL) return; const own = prevL && nr(L.a, P[lo]);   // 直前の便で着いた空港の側に居る
+        if (nr(L.a, P[hi]) && free(hi)) { if (!chain(hi)) return; P.push(apt(L.z, true, 30)); set(hi); return; }
+        if (own && chain(lo)) { P.push(apt(L.a, true), apt(L.z, true, 30)); set(P.length - 2); return; }
+        const i = W.find(x => nr(L.a, P[x]) && free(x)), ret = legs.slice(li + 1).find(x => km(M[x.a], M[L.z]) < 150 && km(M[x.z], M[L.a]) < 150 && !(x.f.sk && x.f.sk[x.k] != null));
+        if (i != null && ret && P[i + 1]) { P.splice(i + 1, 0, apt(L.z, true, 30)); set(i); }   // 自宅→空港→自宅：行きと帰りの便を、その空港の所に入れる
+        return; }
+      if (!prevL && lo === 0 && W.every(i => !F(P[i])) && nr(L.z, P[0])) { P.unshift(apt(L.a, true)); if (!P[1].stay) P[1].stay = 30; set(0); }   // 着いた空港から始まるルート
+    });
+    return n || ch ? { n, msg: n ? '航空便（' + [...new Set(names)].join('・') + '）を行程につなげました' : '' } : null;
+  }
+  // 便を足した・空港の一覧を読み終えたとき
+  function relink(cb) { airLoad().then(() => { const k = P => P.map(p => p.lat + ',' + p.lng + (p.fly ? p.fly.id + p.fly.k : '')).join('|'), q = points.map(p => Object.assign({}, p)), b = k(points), r = q.length > 1 && link(q); if (r && k(q) !== b) { const o = k(q); renderPoints(); if (k(points) === o || points.length) computeRoute(); } if (cb) cb(); }).catch(() => { if (cb) cb(); }); }
+  // 地点 i の前後の便を外す。whole＝地点そのものも消す（地点の✕）
+  function unlink(P, i, whole) {
+    const hit = whole ? [i, i - 1] : [i], me = P[i];
+    const ls = hit.filter(j => P[j] && P[j].fly && P[j + 1]).map(j => P[j].fly); hit.forEach(j => { if (P[j]) delete P[j].fly; });
+    if (whole) P.splice(P.indexOf(me), 1); if (A) tidy(P);
+    ls.forEach(x => { const f = flights.find(y => y.id === x.id); if (f) (f.sk = f.sk || {})[x.k] = cnt(P, legOf(f, x.k)); }); saveF();
+  }
+  // 吹き出しの「行程につなげる」：同じ区間でつながっている別の便は外して、この便に入れ替える
+  function connect(id) {
+    const f = flights.find(x => x.id === id); if (!f) return; closeInfo(); if (f.on === false) { f.on = true; paint(f); renderLayerPanel(); } delete f.sk;
+    points.forEach((p, i) => { const x = p.fly; if (!x || x.id === id || !points[i + 1]) return; if ([f.out, f.in].some(l => l && l.s[0].f === x.f && legT(l) === x.t)) { delete p.fly; const o = flights.find(y => y.id === x.id); if (o) (o.sk = o.sk || {})[x.k] = 99; } });
+    if (depTimeManual && points.length > 1 && depOf(f.out).slice(0, 10) !== document.getElementById('depTime').value.slice(0, 10)) depTimeManual = false;
+    const c = [f.out.s[0].f, legT(f.out)]; if (!points.some(p => c.some(q => nr(q, p)))) {   // 空港がまだ入っていない：ルートの最後（出発側に近いとき）か最初に足す
+      const e = points[points.length - 1]; if (!e) points.push(apt(c[0]), apt(c[1])); else if (km(M[c[0]], e) <= km(M[c[1]], e)) points.push(apt(c[0], false)); else points.unshift(apt(c[1], false)); }
+    saveF(); if (activeTab !== 'route') selectTab('route'); renderPoints(); if (points.length > 1) computeRoute(); if (!linked(f)) say('この行程には、つなげられる所がありません（便の空港をルートに入れてください）');
+  }
+  const costOf = f => { const r = savedRoutes.find(x => x.manual && x.id === f.cost); return r && +r.total >= 0 ? Math.ceil(+r.total) : f.p; };
+  const fare = () => flights.filter(f => linked(f)).reduce((a, f) => a + costOf(f), 0);
+  // 空港の名前の吹き出し：その空港を使う便と、ルートに入れるボタン
+  function airHtml(c) {
+    const a = M[c], nm = apFull(c), L = flights.flatMap(f => [['out', f.out], ['in', f.in]].filter(x => x[1] && x[1].s.some(s => s.f === c || s.t === c)).map(([k, l]) => ({ f, k, l }))), fs = [...new Set(L.map(x => x.f))];
+    return `<div class="popup"><h3>${esc(nm)}</h3>${L.map(({ l }) => { const s = l.s[0]; return `<div class="meta fl-pm">${sv(PLANE)}<span><b>${esc(short(s.f))} ${hm(s.d)} → ${esc(short(legT(l)))} ${hm(arrOf(l))}</b><br>${jd(s.d.slice(0, 10), true)} ${esc(alName(s.c, s.cn))} ${esc(l.s.map(x => (x.c || '') + (x.n || '')).join('・'))}</span></div>`; }).join('')}${routeActionsHtml(a.lat, a.lng, nm)}<div class="links">${fs.map(f => { const i = points.findIndex((p, j) => p.fly && p.fly.id === f.id && j < points.length - 1), t = fs.length > 1 ? '（' + title(f) + ' ' + jd(depOf(f.out).slice(0, 10), true) + '）' : ''; return i >= 0 ? `<button type="button" onclick="flightSearch.cut(${f.id})">便を行程から外す${esc(t)}</button>` : `<button type="button" class="dest" onclick="flightSearch.connect(${f.id})">便を行程につなげる${esc(t)}</button>`; }).join('')}${circleIsoBtns(a.lat, a.lng, nm)}</div>${intl(c) ? '' : '<div class="meta" style="font-size:10px;margin-top:4px;">空港の位置: © OpenStreetMap contributors</div>'}</div>`;
+  }
+  function cut(id) { closeInfo(); let i; while ((i = points.findIndex((p, j) => p.fly && p.fly.id === id && j < points.length - 1)) >= 0) unlink(points, i, false); renderPoints(); computeRoute(); say('便を行程から外しました'); }
   function drive(v) {
-    const f = added; if (!f) return; const c = v === 'to' ? f.out.s[0].f : last(f.out.s).t, a = M[c]; if (!a) return;
+    const f = added; if (!f) return; if (v === 'see') { selectTab('route'); return; } const c = v === 'to' ? f.out.s[0].f : last(f.out.s).t, a = M[c]; if (!a) return;
+    if (v === 'to' && !points.length) { selectTab('route'); routeUse(a.lat, a.lng, encodeURIComponent(apFull(c)), 'end'); return; }   // 目的地として置き、出発する所を待つ
     if (v === 'from' && points.length) { if (points.length >= 2 && lastDistanceKm != null && !curRouteSaved()) saveCurrentRoute(); points = []; lastDistanceKm = null; clearRouteLine(); renderPoints(); }
-    selectTab('route'); addPoint(a.lat, a.lng, short(c) + '空港'); }
+    selectTab('route'); addPoint(a.lat, a.lng, apFull(c)); }
   function layerHtml() { return flights.map(f => `<div class="ly-item"><span class="ly-sw fl-lsw${f.on !== false ? ' on' : ''}" data-id="${f.id}" style="border:1px solid ${COL};"></span><span class="ly-name fl-lgo" data-id="${f.id}" style="cursor:pointer;">航空便 ${esc(title(f))}<br><small style="color:var(--muted);font-weight:500;">${jd(depOf(f.out).slice(0, 10), true)} ${hm(depOf(f.out))}発・${esc(alName(f.out.s[0].c, f.out.s[0].cn))}・${yen(f.p)}</small></span><button class="ly-del fl-ldel" data-id="${f.id}" title="この便を削除">${sv(IC.del)}</button></div>`).join(''); }
   function layerBind(list) {
     const on2 = (c, fn) => list.querySelectorAll(c).forEach(b => b.onclick = e => { e.stopPropagation(); const f = flights.find(x => x.id === +b.dataset.id); if (f) fn(f); });
     on2('.fl-lsw', f => { f.on = f.on === false; saveF(); paint(f); renderLayerPanel(); }); on2('.fl-ldel', f => { remove(f.id); if (on) render(); });
     on2('.fl-lgo', f => airLoad().then(() => { if (f.on === false) { f.on = true; saveF(); paint(f); renderLayerPanel(); } const b = new google.maps.LatLngBounds(); pairs(f).flat().forEach(c => M[c] && b.extend(M[c])); map.fitBounds(b, 90); }).catch(() => {}));
   }
-  /* 行程表：ルートの地点が空港の近く（6km以内）なら、その地点の前後に便を入れる。返すのは {before:{地点の番号:HTML}, after:{…}, cost}
+  /* 行程表：ルートの地点が空港なら、その地点の前後に便を入れる。返すのは {before:{地点の番号:HTML}, after:{…}, cost}
      空港に着く便は、ルートの出発地（空港から走り始める）の前に。空港を発つ便は、空港に着いた地点の後ろに。自宅→空港→自宅のような途中の空港では、行き・帰りを続けて出す */
+  const segHtml = (n, d, fn, a, tn) => `<div class="seg seg-fl"><span class="seg-ar">↓</span><span class="seg-info"><b>飛行機</b> ・ ${esc(n)}<br>${jd(d.slice(0, 10), true)} ${esc(fn)} ${hm(d)}発 → ${esc(tn)} ${hm(a)}着${a.slice(0, 10) !== d.slice(0, 10) ? '（' + jd(a.slice(0, 10), true) + '）' : ''}</span><span class="seg-note" contenteditable="true"></span></div>`;
+  const schedLeg = x => segHtml(x.n, x.d, x.fn, x.a, x.tn);   // ルートにつないだ便
   function sched(pts) {
-    const o = { before: {}, after: {}, cost: 0 }, end = pts.length - 1, near = c => M[c] ? pts.map((p, i) => i).filter(i => km(pts[i], M[c]) < 6) : [];
-    const put = (k, i, l) => { const a = l.s[0], z = last(l.s); o[k][i] = (o[k][i] || '') + `<div class="seg seg-fl"><span class="seg-ar">↓</span><span class="seg-info"><b>飛行機</b> ・ ${esc(alName(a.c, a.cn))} ${esc(l.s.map(s => (s.c || '') + (s.n || '')).join('→'))}<br>${jd(a.d.slice(0, 10), true)} ${esc(short(a.f))} ${hm(a.d)}発 → ${esc(short(z.t))} ${hm(z.a)}着</span><span class="seg-note" contenteditable="true"></span></div>`; };
+    const o = { before: {}, after: {}, cost: 0 }, end = pts.length - 1, near = c => pts.map((p, i) => i).filter(i => nr(c, pts[i]));
+    const put = (k, i, l) => { const a = l.s[0], z = last(l.s); o[k][i] = (o[k][i] || '') + segHtml(alName(a.c, a.cn) + ' ' + l.s.map(s => (s.c || '') + (s.n || '')).join('→'), a.d, short(a.f), z.a, short(z.t)); };
     [...flights].sort((a, b) => depOf(a.out) < depOf(b.out) ? -1 : 1).forEach(f => {
-      let hit = false, weak = null, dep = -1;
-      [f.out, f.in].forEach(l => { if (!l) return; const D1 = near(l.s[0].f), A1 = near(last(l.s).t), i = D1.length ? last(D1) : -1, j = A1.length ? A1[0] : -1;
+      let hit = linked(f), weak = null, dep = -1; if (!hit && f.sk && f.sk.out != null) return;   // つないだ便は、行程の中に出る。手で外した便は出さない
+      [f.out, f.in].forEach((l, li) => { if (!l || linked(f, li ? 'in' : 'out') || hit && f.sk && f.sk[li ? 'in' : 'out'] != null) return; const D1 = near(l.s[0].f), A1 = near(last(l.s).t), i = D1.length ? last(D1) : -1, j = A1.length ? A1[0] : -1;
         if (i > 0) { put('after', i, l); hit = true; dep = i; } else if (j >= 0 && j < end) { put(j === dep ? 'after' : 'before', j, l); hit = true; } else if (!weak && (i === 0 || j === end) && end >= 0) weak = [i === 0 ? 'before' : 'after', i === 0 ? 0 : end, l]; });
-      if (!hit && weak) { put(...weak); hit = true; } if (hit) o.cost += f.p; });
+      if (!hit && weak) { put(...weak); hit = true; } if (hit) o.cost += costOf(f); });
     return o;
   }
 
@@ -478,6 +565,7 @@
 .fl-ck{list-style:none;margin:12px 0 4px;padding:0;} .fl-ck li{display:flex;gap:9px;padding:6px 0;font-weight:600;line-height:1.45;} .fl-ck small{display:block;font-weight:500;} .fl .fl-ck .svgi{color:var(--open);width:18px;height:18px;margin-top:1px;stroke-width:2.600;}
 .fl .fl-nx{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 12px;margin-top:7px;border-radius:13px;background:var(--fill);font-weight:600;line-height:1.4;} .fl-nx span{flex:1;} .fl-nx small{display:block;font-weight:500;} .fl .fl-nx .svgi:first-child{color:var(--route);width:20px;height:20px;}
 @media (min-width:601px) and (min-height:521px){.fl:is(.v-input,.v-added,.v-detail){bottom:auto;max-height:calc(100dvh - 138px - var(--qk,0px));} .fl:is(.v-input,.v-added,.v-detail)>.fl-ls{flex:0 1 auto;}}
+.fl-pm{display:flex;gap:7px;align-items:flex-start;margin-top:5px;} .fl-pm .svgi{flex:none;width:16px;height:16px;color:var(--c-flight);margin-top:1px;} .fl-pm b{color:var(--fg);}
 .fl-pin{flex-wrap:nowrap!important;} .links.fl-pin button{flex:1 1 0;padding-left:6px;padding-right:6px;white-space:nowrap;}
 body:has(.fl.open) :is(#mapLegend,#bufClear,#isoClearFab){visibility:hidden;}
 @media (max-width:600px),(orientation:landscape) and (max-height:520px) and (pointer:coarse){.fl.open:not(.v-pick){overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;} .fl:not(.v-pick)>.fl-ls{flex:1 0 auto;overflow:visible;} .fl:not(.v-pick)>.fl-ft{position:sticky;bottom:0;z-index:2;background:var(--fl-bg);} .fl.v-input>.go{position:sticky;bottom:12px;z-index:2;width:100%;margin:8px 0 12px;}}
@@ -497,7 +585,7 @@ body:has(.fl.open) #spMark{display:none;}
     if (!panel) { panel = document.createElement('div'); panel.id = 'flightPanel'; panel.setAttribute('aria-label', '航空券'); document.body.appendChild(panel); panel.addEventListener('click', onClick); panel.addEventListener('input', onInput); panel.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'flQ') { const b = panel.querySelector('#flAir [data-a=air]'); if (b && e.target.value.trim() && !e.isComposing) b.click(); } else if (e.key === 'Escape' && view !== 'list' && view !== 'input') { e.stopPropagation(); if (view === 'cal') go(prev); else ACT.back(); } }); }
     on = true; mini = false; pop = ''; fitK = ''; if (view === 'pick' || view === 'added') view = R ? 'list' : 'input'; if (S.date < today()) { S.date = firstDate(); R = null; view = 'input'; }
     closeInfo(); render(); airLoad().then(() => { if (view !== 'pick') render(); draw(true); }).catch(() => {}); }
-  function close() { if (!on) return; on = false; fitK = ''; clearTimeout(calT); panel.className = 'fl'; draw(false); }
+  function close() { if (!on) return; on = false; zero(); panel.className = 'fl'; draw(false); }   // 閉じたら検索は初期画面に戻す
   // 空港のピンの吹き出しから
   function fromPin(k, c) { airLoad().then(() => { if (!M[c]) { say('この空港は検索に対応していません'); return; } closeInfo(); setAir(k, c); if (activeTab !== 'flight') { view = 'input'; selectTab('flight'); } else { if (view !== 'input') view = 'input'; mini = false; render(); } draw(true); }).catch(() => say('空港の一覧を読み込めませんでした')); }
   const popup = c => c && !/^(AGJ|FKJ|KJP|IEJ|HTR)$/.test(c) ? `<div class="links fl-pin"><button type="button" onclick="flightSearch.fromPin('from','${c}')">ここから飛行機</button><button type="button" onclick="flightSearch.fromPin('to','${c}')">ここへ飛行機</button></div>` : '';
@@ -505,11 +593,11 @@ body:has(.fl.open) #spMark{display:none;}
   TAB_META.flight = { label: '航空券', emoji: '', cv: '--c-flight' }; TAB_ICONS.flight = PLANE; if (!TAB_ORDER.includes('flight')) TAB_ORDER.push('flight');
   window.flightSearch = {
     open, close, fromPin, popup, limits: async () => { const r = await fetch(API + 'limits', { credentials: 'omit', referrerPolicy: 'strict-origin' }); if (!r.ok) throw new Error('limits'); return r.json(); },   // 上限と今日の回数（設定画面）
-    layerHtml, layerBind, sched, count: () => flights.length, exportList: () => flights.filter(f => f.on !== false && lines.has(f.id)).map(f => ({ name: '航空便 ' + title(f), objs: lines.get(f.id) })).concat(shapes.length ? [{ name: 'さがしている便', objs: shapes }] : []), serialize: () => JSON.parse(JSON.stringify(flights)),
+    layerHtml, layerBind, sched, schedLeg, link: P => link(P), unlink, connect, cut, fare, count: () => flights.length, exportList: () => flights.filter(f => f.on !== false && lines.has(f.id)).map(f => ({ name: '航空便 ' + title(f), objs: lines.get(f.id) })).concat(shapes.length ? [{ name: 'さがしている便', objs: shapes }] : []), serialize: () => JSON.parse(JSON.stringify(flights)),
     load(a) { flights.forEach(f => lines.has(f.id) && wipe(lines.get(f.id))); lines.clear(); flights = clean(a); saveF(); flights.forEach(paint); if (on) render(); renderLayerPanel(); },
     clean, restore() { flights.forEach(paint); }, tone() { shapeK = ''; if (on) draw(false); flights.forEach(paint); }, ready: airLoad,
     clearAll() { flights.forEach(f => lines.has(f.id) && wipe(lines.get(f.id))); lines.clear(); flights = []; saveF(); if (on) render(); },
-    _s: () => ({ S, R, view, sel, F, rows: rows() }),
+    _s: () => ({ S, R, view, sel, F, rows: rows() }), _add: addTrip,
   };
   buildTabs();
 })();
