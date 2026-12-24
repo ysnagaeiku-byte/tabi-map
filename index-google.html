@@ -3304,7 +3304,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.6.0';
+const APP_VERSION='1.6.1';
 if(!FEST&&!RAIL){document.getElementById('appVer').textContent='V'+APP_VERSION;document.getElementById('spMark').textContent='V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 // 地図の種類：スマホは「機能」の中、PCは右上のバー。道路ラベル・地名：スマホは「機能」の中、PCはヘルプのボタンの左（幅がせまいときはバーと一緒）
@@ -4346,8 +4346,10 @@ const FLYX=!FEST&&!RAIL,FLY_COL='#5f3dc4';
 const flyT=s=>new Date(s).getTime();
 function flyClean(f){const T=/^\d{4}-\d\d-\d\dT\d\d:\d\d$/,C=/^[A-Z]{3}$/,x=(v,n)=>String(v==null?'':v).slice(0,n);if(!f||!C.test(f.f)||!C.test(f.t)||!T.test(f.d)||!T.test(f.a)||!(+f.m>0))return null;
   return {id:+f.id||0,k:f.k==='in'?'in':'out',f:f.f,t:f.t,d:f.d,a:f.a,m:Math.min(6000,Math.round(+f.m)),n:x(f.n,60),fn:x(f.fn,40),tn:x(f.tn,40),b:Math.max(0,Math.min(600,+f.b||0))};}
+/* 経路の問い合わせに使う点。高速のSA/PAは、建物の位置で聞くと反対側や一般道に付いて回り道になるので、走っている道の上の点（on）で聞く */
+function rtLL(p){const o=p&&p.on;return !FEST&&o&&isFinite(o[0])&&isFinite(o[1])&&distMeters(p,{lat:o[0],lng:o[1]})<1500?{lat:+o[0],lng:+o[1]}:p;}
 function ptCopy(p){const o={lat:p.lat,lng:p.lng,label:p.label||null,stay:p.stay||0,role:p.role||null,depOv:(p.depOv!=null?p.depOv:null),segPref:(p.segPref||null)};
-  if(FLYX){const f=p.fly&&flyClean(p.fly);if(f)o.fly=f;if(p.auto)o.auto=1;const r=p.rst;if(r&&isFinite(r.t))o.rst={t:+r.t,k:String(r.k||'').slice(0,20),s:r.s==null?null:+r.s||0};}return o;}
+  if(FLYX){const f=p.fly&&flyClean(p.fly);if(f)o.fly=f;if(p.auto)o.auto=1;if(Array.isArray(p.on))o.on=[+p.on[0],+p.on[1]];const r=p.rst;if(r&&isFinite(r.t))o.rst={t:+r.t,k:String(r.k||'').slice(0,20),s:r.s==null?null:+r.s||0};}return o;}
 function flyAt(i){return (FLYX&&points[i]&&points[i].fly)||null;}
 function flyOn(){return FLYX&&points.some((p,i)=>p.fly&&i<points.length-1);}
 function flyShift(f){return Math.round((flyT(f.a)-flyT(f.d))/1000)-f.m*60;}   // 時差（到着地の時計にそろえる秒数。国内は0）
@@ -5056,9 +5058,10 @@ function routePrefChunks(s0,e0){   // s0〜e0：便で分かれた車の区間�
 }
 function routesApiBody(pts,opts,pref){
   const avoid=((pref||routePref)==='avoid');
-  const b={origin:{location:{latLng:{latitude:pts[0].lat,longitude:pts[0].lng}}},destination:{location:{latLng:{latitude:pts[pts.length-1].lat,longitude:pts[pts.length-1].lng}}},travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',polylineQuality:'HIGH_QUALITY',extraComputations:['TRAFFIC_ON_POLYLINE'],routeModifiers:{avoidTolls:avoid,avoidHighways:avoid},languageCode:'ja',units:'METRIC'};
+  const LL=p=>{const q=rtLL(p);return {location:{latLng:{latitude:q.lat,longitude:q.lng}}};};
+  const b={origin:LL(pts[0]),destination:LL(pts[pts.length-1]),travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',polylineQuality:'HIGH_QUALITY',extraComputations:['TRAFFIC_ON_POLYLINE'],routeModifiers:{avoidTolls:avoid,avoidHighways:avoid},languageCode:'ja',units:'METRIC'};
   if(!FEST){b.extraComputations.push('TOLLS');b.routeModifiers.tollPasses=['JP_ETC'];}
-  if(pts.length>2){b.intermediates=pts.slice(1,-1).map(p=>({location:{latLng:{latitude:p.lat,longitude:p.lng}}}));if(opts&&opts.optimize)b.optimizeWaypointOrder=true;}
+  if(pts.length>2){b.intermediates=pts.slice(1,-1).map(LL);if(opts&&opts.optimize)b.optimizeWaypointOrder=true;}
   else if(opts&&opts.alternatives)b.computeAlternativeRoutes=true;
   return b;
 }
@@ -5319,7 +5322,15 @@ function icAt(e,F){if(FEST||e.gi==null||!F||!F[e.gi])return e.ic||'';const out=e
   C.forEach(q=>{q.r=1e9;q.l=0;for(let i=0;i<W.length;i++){let d=m(W[i][0],q),l=W[i][1];if(i){const A=W[i-1][0],B=W[i][0],vx=(B.lng-A.lng)*cx,vy=B.lat-A.lat,L=vx*vx+vy*vy,t=L?Math.max(0,Math.min(1,((q.lng-A.lng)*cx*vx+(q.lat-A.lat)*vy)/L)):0,z={lat:A.lat+vy*t,lng:A.lng+(B.lng-A.lng)*t};d=m(z,q);l=W[i-1][1]+m(A,z);}if(d<q.r){q.r=d;q.l=l;}}});
   let b=null;if(out)b=C.filter(q=>q.r<45).sort((x,y)=>x.l-y.l)[0]||null;   // 出口：道の上にある分かれ目のうち、いちばん手前（降りた所に近い）もの
   const n=(b&&b.n)||e.ic||((C.filter(q=>q.d<(out?1300:1600)&&(out||/IC$/.test(q.n))).sort((x,y)=>x.d-y.d)[0]||{}).n)||'';e.icn=[F,n];return n;}   // 都市高速は入口と出口で名前が違うので、入口には「IC」の付くものだけを使う
+/* 渋滞の遅れを、区間の中のどこに割り当てるか。Google は「区間全体で何分遅れるか」しか返さない（先の日時では、途中の混み具合は出ない）。
+   均等に割ると途中の到着時刻がずれるので、遅れの多い大都市近郊（東京圏・大阪圏）に寄せる。ほかの所は同じ時間あたり1割の重み（8路線×2日時の比較で、途中の時刻のずれが平均16分→約12分になった値） */
+function legDelay(l,ratio,dec){if(FEST||!(ratio>1.001))return null;const R=(l.steps||[]).map(s=>{let sp=[];try{if(s.polyline&&s.polyline.encodedPolyline)sp=dec(s.polyline.encodedPolyline);}catch(e){}
+    const o={sp,st:parseDur(s.staticDuration)||0,L:0,K:0,g:[],mid:[]};for(let i=1;i<sp.length;i++){const a=sp[i-1],b=sp[i],d=kmBetween(a.lat(),a.lng(),b.lat(),b.lng()),k=isKinko(b.lat(),b.lng());o.L+=d;if(k)o.K+=d;o.g.push([d,k]);}return o;});
+  const wt=k=>k?1:.1;let S=0,W=0;R.forEach(o=>{const u=o.L?o.K/o.L:0;o.w=o.st*(u+(1-u)*.1);S+=o.st;W+=o.w;});if(!(W>0))return null;const D=S*(ratio-1)/W;
+  R.forEach(o=>{o.sec=o.st+D*o.w;if(o.K&&o.K<o.L)for(let i=0,t=0;i<o.g.length;i++){t+=o.st*o.g[i][0]/o.L*(1+D*wt(o.g[i][1]));if(i+1<o.g.length&&o.g[i][1]!==o.g[i+1][1])o.mid.push({lat:o.sp[i+1].lat(),lng:o.sp[i+1].lng(),t});}});   // 近郊の境目の時刻も控える
+  return R;}
 function parseRoutesAPI(route){
+  if(!FEST)(route.legs||[]).forEach(l=>{const a=(l.steps||[]).filter(s=>s.distanceMeters||parseDur(s.staticDuration)||!/^DESTINATION/.test((s.navigationInstruction||{}).maneuver||''));if(a.length)l.steps=a;});   // 「到着」だけの0mの区間は除く（高速の途中のSA/PAで、高速を降りたことにしない）
   const dec=enc=>google.maps.geometry.encoding.decodePath(enc);
   const pts=dec(route.polyline.encodedPolyline),n=pts.length;
   const cls=new Array(n).fill('normal');
@@ -5331,8 +5342,8 @@ function parseRoutesAPI(route){
   (route.legs||[]).forEach(l=>{
     const ld=parseDur(l.duration),ls=parseDur(l.staticDuration)||ld,ratio=ls>0?ld/ls:1;
     distM+=(l.distanceMeters||0);baseSec+=ls;trafSec+=ld;legTraf.push(ld);
-    let lnC=0,lnK=0,lsh=0;const stepInfo=[];
-    (l.steps||[]).forEach(s=>{
+    let lnC=0,lnK=0,lsh=0;const stepInfo=[],DL=legDelay(l,ratio,dec);
+    (l.steps||[]).forEach((s,si)=>{
       const instr=(s.navigationInstruction&&s.navigationInstruction.instructions)||'';
       const gix=ki,k=K[ki++]||{},fr=k.fr,c=k.c==='flat'?null:k.c,klass=fr?'flat':(c||'normal'),hw=(c==='nexco'||c==='shutoko'||!!fr);
       const dm=s.distanceMeters||0;
@@ -5343,9 +5354,9 @@ function parseRoutesAPI(route){
       else if(!hw&&prevHw)events.push({t:tStart,type:'out',name:roadNameOf(instr),ic:icNameOf(instr),gi});
       if(/JCT|ジャンクション/.test(instr))events.push({t:tStart,type:'jct',name:evName(instr)});
       prevHw=hw;
-      let sp=[];try{if(s.polyline&&s.polyline.encodedPolyline)sp=dec(s.polyline.encodedPolyline);}catch(e){}
-      const ssec=(parseDur(s.staticDuration)||0)*ratio, i0=gi;   // i0/i1=このステップがfullPathのどの範囲か（走行支援ナビの進捗計算用）
-      if(sp.length){for(let k=0;k<sp.length;k++){const ri=gi+k;if(ri<n)cls[ri]=hw?'hw':'normal';}gi+=sp.length-1;const last=sp[sp.length-1];cum+=ssec;timeline.push({lat:last.lat(),lng:last.lng(),t:cum});}
+      let sp=[];if(DL)sp=DL[si].sp;else try{if(s.polyline&&s.polyline.encodedPolyline)sp=dec(s.polyline.encodedPolyline);}catch(e){}
+      const ssec=DL?DL[si].sec:(parseDur(s.staticDuration)||0)*ratio, i0=gi;   // i0/i1=このステップがfullPathのどの範囲か（走行支援ナビの進捗計算用）
+      if(sp.length){for(let k=0;k<sp.length;k++){const ri=gi+k;if(ri<n)cls[ri]=hw?'hw':'normal';}gi+=sp.length-1;const last=sp[sp.length-1];if(DL)DL[si].mid.forEach(m=>timeline.push({lat:m.lat,lng:m.lng,t:tStart+m.t}));cum+=ssec;timeline.push({lat:last.lat(),lng:last.lng(),t:cum});}
       if(c==='nexco'&&!fr){const fk=rk?0:kinkoFrac(sp);lnK+=dm*fk;lnC+=dm*(1-fk); // 大都市近郊区間を頂点ごとに按分
         if(!curNex||tStart-curNex.t1>120||(curNex.k||'')!==rk){curNex={t0:tStart,t1:cum,km:0,kinkoKm:0};if(rk)curNex.k=rk;nexRuns.push(curNex);} // 120秒未満の途切れ(ランプ等の誤分類)は同一走行に連結
         curNex.t1=cum;curNex.km+=dm/1000;curNex.kinkoKm+=dm*fk/1000;}
@@ -5378,8 +5389,8 @@ function computeRouteLegacy(fellback){
   if(points.length<2){clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');updatePrefHint();return;}
   updatePrefHint();showStatus('Googleでルート計算中…',true);
   const svc=new google.maps.DirectionsService();
-  const wp=points.slice(1,-1).map(p=>({location:{lat:p.lat,lng:p.lng},stopover:true}));
-  svc.route({origin:{lat:points[0].lat,lng:points[0].lng},destination:{lat:points[points.length-1].lat,lng:points[points.length-1].lng},waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{
+  const LL=p=>{const q=rtLL(p);return {lat:q.lat,lng:q.lng};},wp=points.slice(1,-1).map(p=>({location:LL(p),stopover:true}));
+  svc.route({origin:LL(points[0]),destination:LL(points[points.length-1]),waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{
     if(status!=='OK'||!res.routes||!res.routes[0]){showStatus('ルート取得失敗: '+status,false);hideStatusLater();return;}
     const r=res.routes[0],legs=r.legs;
     let dist=0,base=0,traf=0;const legArr=[],legTraf=[],legStepArr=[];
@@ -6492,6 +6503,27 @@ function travelDirAt(tt){
   if(Math.abs(db-da)<300)return null;                                // ほぼ横移動＝判定不能
   return db<da?'上り':'下り';
 }
+// 走っている道から見て、その場所が左右どちらに何mか。on=いちばん近い道の上の点。tt の前後75分に通る所だけを見る（往復で、行きと帰りの車線を取り違えない）
+function sideOf(la,ln,tt){const fp=(buildRestPath()||[]).filter(p=>Math.abs(p.t-tt)<=4500),kx=111320*Math.cos(la*Math.PI/180),ky=110574;let r=null,bd=1e12;
+  for(let i=0;i<fp.length-1;i++){const a=fp[i],b=fp[i+1],ax=(a.lng-ln)*kx,ay=(a.lat-la)*ky,vx=(b.lng-a.lng)*kx,vy=(b.lat-a.lat)*ky,L=vx*vx+vy*vy;if(!L||L>4e8)continue;
+    const u=Math.max(0,Math.min(1,-(ax*vx+ay*vy)/L)),x=ax+u*vx,y=ay+u*vy,d=x*x+y*y;if(d<bd){bd=d;r={left:vy*x-vx*y>0,on:[+(la+y/ky).toFixed(6),+(ln+x/kx).toFixed(6)]};}}
+  if(r)r.d=Math.sqrt(bd);return r;}
+const SAPA_OPP={'上り':'下り','下り':'上り','内回り':'外回り','外回り':'内回り','東行き':'西行き','西行き':'東行き'};
+/* 上り・下りの判定：SA/PAは進む向きの左側にあるので、名前に「上り」「下り」が付いた施設が左右どちらに並ぶかを、路線ごとに数える（東京に近づくほうを上りとする推定は、北陸道や中国道の西側などで外れる） */
+function sapaDirs(c){const v={};c.forEach(x=>{const k=x.pk.dir;if(!k||!x.rd||!x.sd||x.sd.d>320)return;const m=v[x.rd]||(v[x.rd]={}),e=x.sd.left?k:SAPA_OPP[k];m[e]=(m[e]||0)+1;});
+  const o={};for(const r in v){const a=Object.entries(v[r]).sort((p,q)=>q[1]-p[1]);const m=a[0][1]-(v[r][SAPA_OPP[a[0][0]]]||0);if(m>0)o[r]={dir:a[0][0],m};}return o;}
+// 休憩する時刻：選んだSA/PAを実際に通る時刻（at）。r.t は「2時間ごと」などの目安の時刻で、休憩時間の変更や削除を覚えておく目印にも使う
+function restT(r){return r.at!=null?r.at:r.t;}
+function nearStop(t){return !FEST&&lastPointT&&lastPointT.length===points.length&&lastPointT.some(x=>Math.abs(x-t)<3600);}   // 出発地・経由地・目的地・宿泊地の前後1時間
+// 走っている側のSA/PAだけに整理する：反対側にしかないものは除き、同じSA/PAの上下がそろっているときは走っている側の位置を使う
+function sapaOnWay(c,dir,tt){c=c.filter(x=>x.off<6000&&(x.data||isSapaPlace(x.place.name)));
+  c.forEach(x=>{x.pk=parseSapaKey(x.place.name);x.sd=sideOf(x.la,x.ln,tt);x.rd=x.data?x.data.road:'';});
+  c=c.filter(x=>x.sd&&x.sd.d<700);        // 並行する別の高速のSA/PAは除く
+  const D=sapaDirs(c),g={};
+  c.forEach(x=>{const v=D[x.rd],sure=v&&v.m>1,d=v?v.dir:dir,data=x.data?lookupSapa(x.place.name,d):null,opp=!!(x.pk.dir&&d&&x.pk.dir===SAPA_OPP[d]);
+    if(sure&&opp&&(!data||parseSapaKey(data.name).dir===x.pk.dir))return;        // 反対側だけの施設
+    x.data=data;x.name=data?data.name:x.place.name;x.score=data?data.score:-1;x.opp=opp;const k=(x.data?x.data.name:x.pk.key);if(!g[k]||(g[k].opp&&!opp))g[k]=x;});
+  return Object.values(g).map(x=>{x.on=x.sd.on;if(x.opp){x.la=x.on[0];x.ln=x.on[1];}return x;});}
 // 1休憩ターゲット(tt秒)について休憩地点を決定。高速→SA/PA、下道→コンビニ/道の駅。
 async function findRest(tt){
   const pt=posAtTime(tt);if(!pt)return null;
@@ -6502,7 +6534,7 @@ async function findRest(tt){
       pNearby({location:pt,radius:45000,keyword:'サービスエリア'}),
       pNearby({location:pt,radius:45000,keyword:'パーキングエリア'})
     ]);
-    const seen=new Set(),cands=[];
+    const seen=new Set();let cands=[];
     rs.forEach(arr=>arr.forEach(p=>{const id=p.place_id||p.name;if(seen.has(id))return;seen.add(id);
       const nm=p.name||'';
       if(/道の駅/.test(nm))return;                                    // 高速走行中は道の駅を休憩に含めない
@@ -6511,14 +6543,16 @@ async function findRest(tt){
       const data=lookupSapa(nm,dir);
       cands.push({place:p,la,ln,name:data?data.name:nm,t:rt.t,off:rt.off,data,score:data?data.score:-1});
     }));
+    if(!FEST)cands=sapaOnWay(cands,dir,tt);
     let onr=cands.filter(x=>x.off<2500);
     if(!onr.length)onr=cands.filter(x=>x.off<6000);                   // ルート線から外れた並行路のSA/PAを除外
     if(!onr.length)return null;
-    const win=onr.filter(x=>Math.abs(x.t-tt)<=1800);                  // ±30分
+    let win=onr.filter(x=>Math.abs(x.t-tt)<=1800);                  // ±30分
+    {const w=win.filter(x=>!nearStop(x.t));if(w.length)win=w;}
     let pick;
     if(win.length){win.sort((a,b)=>(b.score-a.score)||(Math.abs(a.t-tt)-Math.abs(b.t-tt)));pick=win[0];} // 最大規模（同点は間隔に近い順）
     else{onr.sort((a,b)=>Math.abs(a.t-tt)-Math.abs(b.t-tt));pick=onr[0];}                                 // 窓内に無ければ最寄りSA/PA
-    return {t:tt,name:pick.name,kind:sapaType(pick.place.name,pick.data),lat:pick.la,lng:pick.ln,data:pick.data,windowed:!!win.length};
+    return {t:tt,at:FEST||pick.off>=6000?null:pick.t,name:pick.name,kind:sapaType(pick.place.name,pick.data),lat:pick.la,lng:pick.ln,on:pick.on||null,data:pick.data,windowed:!!win.length};
   }else{
     // 下道：最寄りのコンビニ・道の駅
     const rs=await Promise.all([
@@ -6569,13 +6603,16 @@ async function suggestRests(){
   restKeep.forEach(k=>{const rt=routeTimeOf(k.lat,k.lng,k.t);if(!rt||rt.off>6000)return;
     let tt=null,bd=1801;targets.forEach(x=>{const d=Math.min(Math.abs(x-rt.t),Math.abs(x-k.t));if(d<bd&&!kept.has(x)){bd=d;tt=x;}});
     if(tt==null){tt=Math.round(rt.t);if(deletedRestTs.some(d=>Math.abs(d-tt)<1))return;if((pT&&pT.some(x=>Math.abs(x-tt)<3600))||ferIv.some(([a,b])=>tt>=a-3600&&tt<=b+3600))return;targets.push(tt);}
-    kept.set(tt,{t:tt,name:k.name,kind:k.kind||'休憩',lat:k.lat,lng:k.lng,data:/SA|PA/.test(k.kind||'')?lookupSapa(k.name,travelDirAt(tt)):null});});
+    kept.set(tt,{t:tt,at:rt.t,name:k.name,kind:k.kind||'休憩',lat:k.lat,lng:k.lng,on:Array.isArray(k.on)?k.on:null,data:/SA|PA/.test(k.kind||'')?lookupSapa(k.name,parseSapaKey(k.name).dir||travelDirAt(tt)):null});});
   targets.sort((a,b)=>a-b);
   if(!targets.length){clearArr(restMarkers);lastRests=[];box.innerHTML=restHead()+`<div class="rest-note">休憩候補はいずれも出発地・経由地・目的地・宿泊地の前後1時間以内のため、立寄り時に休憩したものとして省略しました（${lastRestSkipped}件）。</div>`;wireRestCtl();renderItinerary();updateCost();return;}
   const myId=++restReqId;
   const settled=await Promise.all(targets.map(t=>kept.get(t)||findRest(t)));
   if(myId!==restReqId)return;                                          // 新しい検索に置き換わっていたら破棄
-  finalizeRests(settled.filter(Boolean),box);
+  // 選んだ場所を通る時刻が地点の前後1時間に入るもの（その前後30分に、ほかのSA/PAがない所）も省略する。宿泊地から戻した休憩地は残す
+  const okRests=settled.filter(Boolean).filter(r=>{if(r.at==null||kept.has(r.t)||!nearStop(r.at))return true;lastRestSkipped++;return false;});
+  if(!okRests.length&&lastRestSkipped&&settled.some(Boolean)){box.innerHTML=restHead()+`<div class="rest-note">休憩候補はいずれも出発地・経由地・目的地・宿泊地の前後1時間以内のため、立寄り時に休憩したものとして省略しました（${lastRestSkipped}件）。</div>`;wireRestCtl();renderItinerary();updateCost();return;}
+  finalizeRests(okRests,box);
 }
 // 休憩ピンのポップアップ：SA/PAは施設アイコン＋規模＋駐車台数を表示。下道は簡易表記。
 function restPopupHtml(r){
@@ -6592,7 +6629,7 @@ function finalizeRests(list,box){
   list.forEach(r=>{
     if(lastRests.some(x=>x.name===r.name))return; // 同一スポットの重複を除外
     const ovStay=restStayOv[r.t]; // 手入力した休憩時間があれば既定に戻さず維持
-    const rest={t:r.t,name:r.name,kind:r.kind,lat:r.lat,lng:r.lng,stay:(ovStay!=null?ovStay:restStay),stayManual:(ovStay!=null),data:r.data};
+    const rest={t:r.t,at:r.at,name:r.name,kind:r.kind,lat:r.lat,lng:r.lng,on:r.on||null,stay:(ovStay!=null?ovStay:restStay),stayManual:(ovStay!=null),data:r.data};
     lastRests.push(rest);
     const m=zoomPin(new google.maps.Marker({position:{lat:r.lat,lng:r.lng},map,icon:dotIcon('#8a5a2b',8.5),label:{text:'休',fontSize:'9px',color:'#fff',fontWeight:'700'},title:r.name,zIndex:5}));
     m.addListener('click',()=>openInfo(m,restPopupHtml(r)));
@@ -6604,8 +6641,8 @@ function finalizeRests(list,box){
 }
 window.insertWp=function(lat,lng,enc){const np={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null};if(!flyPut(np,false))points.splice(Math.max(points.length-1,1),0,np);infoWindow.close();renderPoints();computeRoute();};
 // 自動で提案した休憩地を、ルートの地点（宿泊地・経由地）にする。入れる所は、その休憩の時刻に走っている区間。高速優先・下道優先も引き継ぐ
-window.restToPoint=function(t,role){const r=lastRests.find(x=>x.t===t),n=points.length;if(!r||n<2)return;const pT=ptTimes();let i=0;for(let k=0;k<n-1;k++)if(pT[k]<=t)i=k;
-  const np={lat:+(+r.lat).toFixed(6),lng:+(+r.lng).toFixed(6),label:r.name,segPref:points[i].segPref||null};if(role)np.role=role;if(role==='lodge'&&!FEST&&!RAIL)np.rst={t:r.t,k:r.kind,s:restStayOv[t]!=null?restStayOv[t]:null};
+window.restToPoint=function(t,role){const r=lastRests.find(x=>x.t===t),n=points.length;if(!r||n<2)return;const pT=ptTimes();let i=0;for(let k=0;k<n-1;k++)if(pT[k]<=restT(r))i=k;
+  const np={lat:+(+r.lat).toFixed(6),lng:+(+r.lng).toFixed(6),label:r.name,segPref:points[i].segPref||null};if(r.on&&!FEST)np.on=r.on;if(role)np.role=role;if(role==='lodge'&&!FEST&&!RAIL)np.rst={t:r.t,k:r.kind,s:restStayOv[t]!=null?restStayOv[t]:null};
   restKeep=restKeep.filter(k=>!(Math.abs(k.lat-r.lat)<1e-4&&Math.abs(k.lng-r.lng)<1e-4));
   if(flyAt(i)){const q=flyPut(np,false);if(!q)points.splice(i+1,0,np);else if(role){q.role=role;if(np.rst)q.rst=np.rst;}}else points.splice(i+1,0,np);
   delete restStayOv[t];infoWindow.close();renderPoints();computeRoute();if(role==='lodge'){showStatus('「'+escapeHtml(r.name)+'」を宿泊地にしました・翌朝9:00発',false);hideStatusLater();}};
@@ -6613,7 +6650,7 @@ window.restToPoint=function(t,role){const r=lastRests.find(x=>x.t===t),n=points.
 window.lodgeToRest=function(i){const p=points[i],r=p&&p.rst;if(!r)return;
   if(!(restMin>0)){p.role='via';p.stay=restStay||15;p.depOv=null;delete p.rst;renderPoints();computeRoute();persistState();showStatus('「休憩なし」の設定なので、経由地（滞在'+p.stay+'分）に変えました',false);hideStatusLater();return;}
   const near=points.some((q,j)=>j!==i&&distMeters(p,q)<300);
-  points.splice(i,1);restKeep.push({t:r.t,name:p.label||'休憩地',kind:r.k,lat:p.lat,lng:p.lng});deletedRestTs=deletedRestTs.filter(d=>Math.abs(d-r.t)>=1);if(r.s!=null)restStayOv[r.t]=r.s;
+  points.splice(i,1);restKeep.push({t:r.t,name:p.label||'休憩地',kind:r.k,lat:p.lat,lng:p.lng,on:p.on||null});deletedRestTs=deletedRestTs.filter(d=>Math.abs(d-r.t)>=1);if(r.s!=null)restStayOv[r.t]=r.s;
   closeInfo();renderPoints();computeRoute();persistState();showStatus('「'+escapeHtml(p.label||'この場所')+'」を休憩地に戻しました'+(near?'（近くに地点があるため、休憩は省略します）':''),false);hideStatusLater();};
 // ===== 機能メニュー（レンチ）：雨雲・光害・防災（津波・地震）の集約 =====
 function removeOverlay(layer){if(layer&&map){const i=map.overlayMapTypes.getArray().indexOf(layer);if(i>=0)map.overlayMapTypes.removeAt(i);}}
@@ -7118,7 +7155,7 @@ function computeDwells(dep){
   const pT=(lastPointT&&lastPointT.length===n)?lastPointT:points.map((_,i)=>lastLegs.slice(0,i).reduce((a,l)=>a+(l.sec||0),0));
   const nodes=[];
   for(let i=1;i<n-1;i++)nodes.push({t:pT[i],kind:'point',i});if(n>1&&flyAt(n-2))nodes.push({t:pT[n-1],kind:'point',i:n-1,end:1});
-  (lastRests||[]).forEach((r,idx)=>nodes.push({t:r.t,kind:'rest',idx}));
+  (lastRests||[]).forEach((r,idx)=>nodes.push({t:restT(r),kind:'rest',idx}));
   nodes.sort((a,b)=>a.t-b.t);
   let accum=0,zone=0;const point={},rest={},list=[];
   nodes.forEach(nd=>{
@@ -7156,7 +7193,7 @@ const r10=x=>Math.round(x/10)*10;
 function isSapaName(s){return /サービスエリア|パーキングエリア|ハイウェイオアシス|(?:SA|PA)(?:[（(\s]|$)/i.test(String(s||''));}
 function sapaVisitTimes(){
   const ts=[];
-  (lastRests||[]).forEach(r=>{ if(r&&r.t!=null&&(r.data||isSapaName(r.name)))ts.push(r.t); });          // SA/PAでの休憩
+  (lastRests||[]).forEach(r=>{ if(r&&r.t!=null&&(r.data||isSapaName(r.name)))ts.push(restT(r)); });          // SA/PAでの休憩
   const pT=(lastPointT&&points&&lastPointT.length===points.length)?lastPointT
           :((points&&points.length&&lastLegs&&lastLegs.length)?points.map((_,i)=>lastLegs.slice(0,i).reduce((a,l)=>a+(l.sec||0),0)):null); // pointT未整合時はレグ所要から復元
   if(pT)for(let i=1;i<points.length;i++){ if(points[i]&&isSapaName(points[i].label)&&pT[i]!=null)ts.push(pT[i]); } // SA/PAを経由地/目的地に設定（出発地i=0は起点なので除く）
@@ -7419,7 +7456,7 @@ function renderItinerary(){
   const sapaTs=(typeof sapaVisitTimes==='function')?sapaVisitTimes():[];const nearSapa=t=>sapaTs.some(s=>Math.abs(s-t)<=180); // SA/PA立寄りは本線通し扱い→前後の出口/入口(料金所)は行程に表示しない（降車扱いに見えるのを防止）
   (lastEvents||[]).filter(e=>e.type!=='jct'&&!((e.type==='in'||e.type==='out')&&nearSapa(e.t))).forEach(e=>{const ic=icAt(e,lastFullPath);nodes.push({t:e.t,kind:e.type,label:e.sh&&e.type==='in'?'首都高速':e.name,ic});}); // JCTは工程に表示しない
   if(!FEST&&!IC_TB&&!icP&&(lastEvents||[]).some(e=>e.gi!=null))icLoad().then(ok=>{if(ok)renderItinerary();});   // 名前の表を読み終えたら、行程の名前を入れ直す
-  (lastRests||[]).forEach((r,idx)=>nodes.push({t:r.t,kind:'rest',label:r.name,sub:r.kind,stay:r.stay,idx,data:r.data}));
+  (lastRests||[]).forEach((r,idx)=>nodes.push({t:restT(r),kind:'rest',label:r.name,sub:r.kind,stay:r.stay,idx,data:r.data}));
   nodes.sort((a,b)=>a.t-b.t);
   // 区間（出発・目的地・帰宅で分割）の色帯：各ノードの所属区間を走行秒から判定（境界の目的地は手前の区間に属する）
   const bnds=segBoundaries(),segStart=bnds.slice(0,-1);
@@ -7442,7 +7479,7 @@ function renderItinerary(){
       const color=roleColor(nd.role),fd=nd.i<points.length-1&&flyAt(nd.i);
       const isMid=(nd.i>0&&nd.i<points.length-1); // 経由地・最下部でない目的地＝着(現状維持)/発(5分切り上げ・編集可)
       let fac='';
-      if(nd.i>0&&isSapaName(nd.label)){const dir=(typeof travelDirAt==='function')?travelDirAt(nd.t):null;fac=sapaItinHtml(lookupSapa(nd.label,dir));} // SA/PAを経由地/目的地に設定した場合も、休憩と同じ施設アイコン・規模・駐車台数を表示
+      if(nd.i>0&&isSapaName(nd.label)){const dir=parseSapaKey(nd.label).dir||travelDirAt(nd.t);fac=sapaItinHtml(lookupSapa(nd.label,dir));} // SA/PAを経由地/目的地に設定した場合も、休憩と同じ施設アイコン・規模・駐車台数を表示
       if(isMid){
         pointArr[nd.i]=arrSec;                    // 到着秒を記録（発時刻編集の逆算に使用）
         const arrClock=new Date(dep.getTime()+arrSec*1000);
@@ -7760,7 +7797,7 @@ function exportSchedule(){
   // 到着/出発の時刻（滞在・休憩を時間順に加算）
   const nodes=[];
   for(let i=0;i<points.length;i++)nodes.push({t:pT[i],kind:'point',i});
-  (lastRests||[]).forEach((r,idx)=>nodes.push({t:r.t,kind:'rest',idx}));
+  (lastRests||[]).forEach((r,idx)=>nodes.push({t:restT(r),kind:'rest',idx}));
   nodes.sort((a,b)=>a.t-b.t);
   let acc=0;const ptClock=[],restClock=[];
   nodes.forEach(nd=>{const f0=nd.kind==='point'&&flyAt(nd.i-1);if(f0)acc+=flyShift(f0);const arr=new Date(dep.getTime()+(nd.t+acc)*1000);
@@ -7799,7 +7836,7 @@ function exportSchedule(){
       const leg=lastLegs[i]||{km:0,sec:0};
       const legRun=(pT[i+1]!=null&&pT[i+1]>pT[i])?(pT[i+1]-pT[i]):(leg.sec||0);   // 時刻（渋滞込み）と同じ基準の走行時間
       rows+='<div class="seg"><span class="seg-ar">↓</span><span class="seg-info"><b>'+fmtDuration(legRun)+'</b> ・ <span class="km">'+(leg.km||0).toFixed(1)+' km</span></span><span class="seg-note" contenteditable="true"></span></div>';
-      (lastRests||[]).forEach((r,idx)=>{ if(r.t>=pT[i]&&(i+1>=points.length||r.t<pT[i+1])){const rc=restClock[idx]||{arr:dep,dep:dep,stay:0};
+      (lastRests||[]).forEach((r,idx)=>{ if(restT(r)>=pT[i]&&(i+1>=points.length||restT(r)<pT[i+1])){const rc=restClock[idx]||{arr:dep,dep:dep,stay:0};
         rows+='<div class="rest"><span class="r-ic">休</span><span class="r-t">'+tl('着')+fmtClock(rc.arr)+'<br>'+tl('発')+fmtClock(rc.dep)+'</span><span class="r-name">'+escapeHtml(stripDir(r.name))+'</span>'+(rc.stay&&(!T||RAIL)?'<span class="r-stay">約'+rc.stay+'分</span>':'')+'</div>';
       }});
     }
@@ -9490,9 +9527,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=23"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=5"><\/script><script src="transit-search.js?v=2"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=23"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=6"><\/script><script src="transit-search.js?v=3"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
 if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['settings-ui.js?v=5','img-export.js?v=30'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
-<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=2"><\/script>');</script>
+<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=3"><\/script>');</script>
 </body>
 </html>
