@@ -187,7 +187,6 @@
     ['OpenStreetMap', '駅、インターチェンジ、道路、航路、新幹線の線路などのデータ（アプリに入れてあります）', 'なし', [['https://www.openstreetmap.org/copyright', '著作権とライセンス'], ['https://osmfoundation.org/wiki/Terms_of_Use', '利用規約']], '© OpenStreetMap contributors（ODbL）'],
     ['Photon（komoot）', '予備の検索（OpenStreetMap のデータ）', '検索した言葉、表示している地図の中心と範囲', [['https://photon.komoot.io/', '提供元'], ['https://www.openstreetmap.org/copyright', 'データのライセンス']]],
     ['Google Maps Platform（Isochrones API）', '到達圏（○分で行ける範囲。中継サーバーを通します）', '中心の地点、移動の方法、時間', [['https://maps.google.com/help/terms_maps/', '追加利用規約'], ['https://policies.google.com/privacy', 'プライバシーポリシー']]],
-    ['Mapbox', '到達圏（Google のものが使えないとき）', '中心の地点、移動の方法、時間', [['https://www.mapbox.com/legal/tos', '利用規約'], ['https://www.mapbox.com/legal/privacy', 'プライバシーポリシー']]],
     ['Open-Meteo', '天気、気温、路面の凍結の目安', '地点、日時', [['https://open-meteo.com/en/terms', '利用規約'], ['https://creativecommons.org/licenses/by/4.0/deed.ja', 'CC BY 4.0']], '天気のデータ：Open-Meteo.com（本アプリで加工）'],
     ['気象庁', '雨雲、積雪、津波、特別警報など', '表示している地図の範囲', [['https://www.jma.go.jp/jma/kishou/info/coment.html', '利用規約']], '出典：気象庁ホームページ（本アプリで加工）'],
     ['P2P地震情報・Wolfx', '緊急地震速報、地震、津波の情報', '通信に必要な情報だけ', [['https://www.p2pquake.net/', 'P2P地震情報'], ['https://wolfx.jp/', 'Wolfx']]],

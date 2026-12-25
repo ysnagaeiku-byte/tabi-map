@@ -19,6 +19,6 @@ put(page, html, html.replace(/<(script|style)([^>]*)>([\s\S]*?)<\/\1>/g, (all, t
   if (new RegExp('</' + tag, 'i').test(code)) throw new Error('閉じタグが混ざりました: ' + n);
   return `<${tag}${attr}>${code}</${tag}>`;
 }));
-for (const k of ['__GMAP_KEY__', '__MAPBOX_KEY__', '__FEST_MAP_ID__', '__GOOGLE_CLIENT_ID__', '__FIREBASE_WEB_KEY__']) if (!out[page].includes(k)) throw new Error('キーの差し込み口がなくなりました: ' + k);
+for (const k of ['__GMAP_KEY__', '__FEST_MAP_ID__', '__GOOGLE_CLIENT_ID__', '__FIREBASE_WEB_KEY__']) if (!out[page].includes(k)) throw new Error('キーの差し込み口がなくなりました: ' + k);
 for (const f in out) fs.writeFileSync(path.join(dir, f), out[f]);
 console.log(`${Object.keys(out).length}ファイル（HTMLの中は${n}か所）: ${Math.round(before / 1024)}KB → ${Math.round(after / 1024)}KB`);

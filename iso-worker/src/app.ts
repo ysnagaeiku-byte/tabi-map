@@ -191,8 +191,9 @@ async function generate(q: Query, minutes: number, key: string): Promise<Multi> 
         travelDirection: "FROM",
         routingPreference: "TRAFFIC_UNAWARE",
         enableSmoothing: true,
+        ...(q.mode === "walking" && minutes > 30 ? { polygonFidelity: "MEDIUM" } : {}), // 長い徒歩は、任せると細かすぎて小さな穴だらけになる（2時間で450個）
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(30_000),
     });
   } catch {
     throw new UpstreamError("unreachable");

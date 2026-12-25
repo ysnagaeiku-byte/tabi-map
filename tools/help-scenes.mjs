@@ -89,7 +89,7 @@ const groups={
   await P.ev(FIND('河口湖駅')+`document.querySelector('#topResults .tr-item').click();await w(3000);selectTab('custom');await w(500);$('cIsoBtn').click();await w(1500);`);
   await shot(P,'iso-panel',{clip:'#isoPanel',pad:8,w:760});
   await P.ev(`selectTab(activeTab);await w(300);`);
-  await P.ev(FIND('河口湖駅')+`document.querySelector('#topResults .tr-item').click();await w(2500);${BTN('アイソクロン')}await w(6000);document.querySelector('.gm-style-iw button[aria-label]')&&0;map.setZoom(map.getZoom()+1);await w(3500);`);
+  await P.ev(FIND('河口湖駅')+`document.querySelector('#topResults .tr-item').click();await w(2500);${BTN('アイソクロン')}for(let i=0;i<60&&!isoShapes.length;i++)await w(400);await w(2500);document.querySelector('.gm-style-iw button[aria-label]')&&0;map.setZoom(map.getZoom()+1);await w(3500);`);
   await P.ev(`const b=$('isoClearFab');if(b)b.style.visibility='hidden';`);
   await shot(P,'iso',{clip:[150,120,860,600]});
   await P.close();},

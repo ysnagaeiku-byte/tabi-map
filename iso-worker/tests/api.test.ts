@@ -68,6 +68,12 @@ describe("Google への問い合わせ", () => {
     expect(d.items[0].c[0][0][0]).toEqual([139.76123, 35.6]);
     expect(await used()).toBe(2);
   });
+  it("30分を超える徒歩だけ、形を粗くする", async () => {
+    const c = google();
+    await handle(post({ ...Q, mode: "walking", minutes: [30, 60] }), E(), NOW);
+    await handle(post(Q), E(), NOW);
+    expect(c.map((x) => x.b.polygonFidelity)).toEqual([undefined, "MEDIUM", undefined, undefined]);
+  });
   it("一部だけ失敗したら、できた分を返し、失敗した分は数えない", async () => {
     google((b) => (b.travelDuration === "3600s" ? new Response("x", { status: 500 }) : Response.json(GEO)));
     const d = (await (await handle(post(Q), E(), NOW)).json()) as { items: { m: number }[]; miss: number[] };
