@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tabimap-iso",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-12",
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabimap-iso",
+      // `wrangler d1 create tabimap-iso --location=apac` で作成。UUID は秘密ではない
+      "database_id": "02655cbc-46a9-4b7b-835d-8e369be29193",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    // 呼び出しを許すページの Origin（カンマ区切り）
+    "ALLOWED_ORIGINS": "https://ysnagaeiku-byte.github.io",
+    // Google への問い合わせの上限（1つの時間につき1回）。月の上限は、Google の無料枠（正式公開後は月1万回の予定）より少なくしておく
+    "DAILY_PER_IP": "100",
+    "DAILY_TOTAL": "500",
+    "MONTHLY_TOTAL": "9000"
+  },
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

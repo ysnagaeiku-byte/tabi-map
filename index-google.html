@@ -3285,7 +3285,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.8.1';
+const APP_VERSION='1.9.0';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3360,7 +3360,14 @@ function selectTab(key){if((TAB_META[key]||{}).ab&&!abOn())return;
 }
 document.querySelectorAll('.tap2').forEach(e=>{e.textContent=TAP2;});
 const customPanel=document.getElementById('customPanel'),tourPanel=document.getElementById('tourPanel');
-// ===== アイソクロンマップ（アイソクロン：60分まではMapbox／60分超は平均速度ベースの概算リング） =====
+// ===== アイソクロンマップ（道路に沿った範囲：車60分・徒歩と自転車120分まで＝Google Isochrones API。それを超える時間は平均の速さから出した円） =====
+// Google へは中継サーバー（iso-worker/）を通す。中継にキーが無いあいだ・使えないときと、本祭支援ツールは、これまでの Mapbox（60分まで）で描く
+const ISO_API='https://tabimap-iso.festival-vehicle-tracking.workers.dev/api/v1/isochrones';
+let isoG=FEST||RAIL?false:null,isoGP=null,isoReq=0,isoGot=null,isoBusy=false;   // isoG：Google で描けるか（null＝まだ聞いていない）
+function isoLimits(){return fetch(ISO_API+'/limits').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+function isoAsk(){return isoGP||(isoGP=isoLimits().then(j=>{isoG=!!j.ready;isoNote();}).catch(()=>{isoGP=null;}));}
+const isoMax=()=>isoG&&isoProfile!=='driving'?120:60;   // 道路に沿った範囲を出せる長さ（分）
+function isoNote(){const e=document.getElementById('isoLab');if(e)e.textContent='到達時間（'+isoMax()+'分を超える分は直線距離の目安）';renderIsoLegend();}
 const ISO_PROFILES=[{k:'driving',label:'車'},{k:'walking',label:'徒歩'},{k:'cycling',label:'自転車'}];
 const ISO_MIN_OPTS=FEST?[5,10,30,60]:[5,10,30,60,120,180];   // 本祭支援ツールは60分まで（2時間・3時間・任意の時間は使わない）
 const ISO_PALETTE=['#1a73e8','#34a853','#fbbc04','#fb8c00','#ea4335','#8e24aa'];
@@ -3371,7 +3378,7 @@ function buildIsoPanel(){
   let h=(ISO_IN_CUSTOM?'<div class="iso-head"><button type="button" id="isoBack" aria-label="カスタムに戻る">‹ カスタム</button><b>アイソクロンマップ</b></div>':'')+'<div class="iso-lab">地点を検索（検索地点を基準にアイソクロンマップを表示）</div><div class="iso-row" style="position:relative;flex-wrap:nowrap;"><input id="isoSearch" type="text" placeholder="駅・住所・施設名…" autocomplete="off" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:8px 10px;font-size:13px;"><button class="iso-chip" id="isoSearchBtn">検索</button><div id="isoSearchRes" class="iso-search-res"></div></div>';
   h+='<div class="iso-lab">移動手段</div><div class="iso-row" id="isoProf">';
   ISO_PROFILES.forEach(x=>{h+=`<button class="iso-chip${isoProfile===x.k?' on':''}" data-p="${x.k}">${x.label}</button>`;});
-  h+='</div><div class="iso-lab">'+(FEST?'到達時間（タップで選択）':'到達時間（タップで選択／60分を超える分は直線距離の目安）')+'</div><div class="iso-row" id="isoMin">';
+  h+='</div><div class="iso-lab"'+(FEST?'>到達時間（タップで選択）':' id="isoLab">')+'</div><div class="iso-row" id="isoMin">';
   ISO_MIN_OPTS.forEach(m=>{h+=`<button class="iso-chip${isoMinutes.includes(m)?' on':''}" data-m="${m}">${isoLabel(m)}</button>`;});
   if(!FEST)h+='</div><div class="iso-lab">任意の時間（分）</div><div class="iso-row"><input id="isoCustom" type="number" min="1" max="600" placeholder="例: 90" style="flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:8px 10px;font-size:13px;"><button class="iso-chip" id="isoAdd">＋ 追加</button></div>';
   h+='<div class="iso-leg" id="isoLeg"></div>';
@@ -3392,7 +3399,7 @@ function buildIsoPanel(){
     is.addEventListener('focus',()=>{if(!is.value.trim())renderHist(ib,it=>{pushSearchHist(it);ib.classList.remove('show');ib.innerHTML='';is.value=it.name;map.panTo({lat:it.lat,lng:it.lng});if(map.getZoom()<11)map.setZoom(11);setIsoCenter(it.lat,it.lng);});});
     is.addEventListener('blur',()=>setTimeout(()=>{if(!is.value.trim()){ib.classList.remove('show');ib.innerHTML='';}},220));
   })();
-  renderIsoLegend();
+  isoNote();if(isoG===null)isoAsk();
 }
 function isoSearch(){
   const q=document.getElementById('isoSearch').value.trim();if(!q)return;
@@ -3406,34 +3413,49 @@ function isoSearch(){
   });
 }
 function toggleIsoMin(m,addOnly){const i=isoMinutes.indexOf(m);if(i>=0){if(!addOnly&&isoMinutes.length>1)isoMinutes.splice(i,1);}else isoMinutes.push(m);isoMinutes.sort((a,b)=>a-b);buildIsoPanel();if(isoCenter)fetchIsochrone(isoCenter.lat,isoCenter.lng);}
-function renderIsoLegend(){const el=document.getElementById('isoLeg');if(!el)return;const mins=isoMinutes.slice().sort((a,b)=>a-b);el.innerHTML=mins.map((m,i)=>`<span><i style="background:${ISO_PALETTE[i%ISO_PALETTE.length]}"></i>${isoLabel(m)}${m>60?' <small style="color:var(--muted);">直線距離の目安</small>':''}</span>`).join('');}
+function renderIsoLegend(){const el=document.getElementById('isoLeg');if(!el)return;const mins=isoMinutes.slice().sort((a,b)=>a-b);el.innerHTML=mins.map((m,i)=>`<span><i style="background:${ISO_PALETTE[i%ISO_PALETTE.length]}"></i>${isoLabel(m)}${m>isoMax()?' <small style="color:var(--muted);">直線距離の目安</small>':''}</span>`).join('');}
 function setIsoCenter(lat,lng){isoCenter={lat,lng};fetchIsochrone(lat,lng);}
-async function fetchIsochrone(lat,lng){
-  const sel=isoMinutes.slice().sort((a,b)=>a-b);
-  const mb=sel.filter(m=>m<=60);
-  let mbData=null;
-  if(mb.length){
-    const tok=cfgKey('mapbox');
-    if(!tok){showStatus('Mapboxトークンを 設定 で入力してください',false);hideStatusLater();return;}
-    const url=`https://api.mapbox.com/isochrone/v1/mapbox/${isoProfile}/${lng},${lat}?contours_minutes=${mb.join(',')}&polygons=true&denoise=1&access_token=${encodeURIComponent(tok)}`;
-    showStatus('アイソクロンマップを計算中…',true);
-    try{const r=await fetch(url);const d=await r.json();if(!d.features)throw new Error(d.message||('HTTP '+r.status));mbData=d;}
-    catch(e){showStatus('アイソクロンマップの取得に失敗: '+e.message,false);hideStatusLater();return;}
-  }
-  drawIso(mbData,sel,{lat,lng});
-  const hasRing=sel.some(m=>m>60);
-  showStatus(sel.map(isoLabel).join('/')+'のアイソクロンマップ'+(hasRing?'（60分を超える分は、平均の速さから出した直線距離の円＝目安）':''),false);hideStatusLater();
+const ISO_ERR={no_road:'近くに道路が見つかりません。道路の近くを選んでください',daily_limit:'今日の回数の上限に達しました。日本時間の0時に戻ります',daily_total:'今日の回数の上限（全体）に達しました。日本時間の0時に戻ります',monthly_total:'今月の回数の上限（全体）に達しました'};
+// Google：時間ごとに1回と数えるので、いま出している地点・移動手段で足りない時間だけを頼む
+async function isoGoogle(lat,lng,mode,mins){
+  const k=lat+','+lng+','+mode;if(!isoGot||isoGot.k!==k)isoGot={k,f:[]};const got=isoGot,need=mins.filter(m=>!got.f.some(x=>x.properties.contour===m));
+  if(need.length){let r,d={};
+    try{r=await fetch(ISO_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lat,lng,mode,minutes:need})});d=await r.json();}catch(e){r={ok:false};}
+    if(!r.ok||!d.items){const e=new Error(ISO_ERR[d.error]||'いまは使えません。少し待ってから、もう一度お試しください');e.code=d.error;throw e;}
+    d.items.forEach(x=>got.f.push({properties:{contour:x.m},geometry:{type:'MultiPolygon',coordinates:x.c}}));}
+  return {features:got.f.slice()};
 }
-function drawIso(mbData,sel,center){
+async function isoMapbox(lat,lng,mode,mins){
+  const tok=cfgKey('mapbox');if(!tok)throw new Error('Mapboxトークンを 設定 で入力してください');
+  const r=await fetch(`https://api.mapbox.com/isochrone/v1/mapbox/${mode}/${lng},${lat}?contours_minutes=${mins.slice(0,4).join(',')}&polygons=true&denoise=1&access_token=${encodeURIComponent(tok)}`);
+  const d=await r.json();if(!d.features)throw new Error(d.message||('HTTP '+r.status));return d;
+}
+async function fetchIsochrone(lat,lng){
+  const my=++isoReq,mode=isoProfile,sel=isoMinutes.slice().sort((a,b)=>a-b);let data=null;
+  if(isoG===null)await isoAsk();if(my!==isoReq)return;
+  if(sel.some(m=>m<=isoMax())){
+    isoBusy=true;showStatus('アイソクロンマップを計算中…',true);
+    const near=()=>sel.filter(m=>m<=isoMax());
+    try{
+      if(isoG)try{data=await isoGoogle(lat,lng,mode,near());}catch(e){if(my!==isoReq)return;if(e.code==='no_road'||!cfgKey('mapbox'))throw e;isoG=false;isoNote();}   // 使えないときは、これまでの方法で描く
+      if(!data&&near().length)data=await isoMapbox(lat,lng,mode,near());
+    }catch(e){if(my===isoReq){isoBusy=false;showStatus('アイソクロンマップを描けませんでした：'+e.message,false);hideStatusLater();}return;}
+    if(my!==isoReq)return;   // 待っている間に、別の地点・時間に変わった
+  }
+  isoBusy=false;const max=isoMax(),miss=data?sel.filter(m=>m<=max&&!data.features.some(f=>f.properties.contour===m)):[];
+  drawIso(data,sel,{lat,lng},max);
+  showStatus(sel.filter(m=>!miss.includes(m)).map(isoLabel).join('/')+'のアイソクロンマップ'+(sel.some(m=>m>max)?'（'+max+'分を超える分は、平均の速さから出した直線距離の円＝目安）':'')+(miss.length?'　'+miss.map(isoLabel).join('・')+'は取得できませんでした':''),false);hideStatusLater();
+}
+function drawIso(mbData,sel,center,max){
   clearArr(isoShapes);
   const speed=ISO_RING_KMH[isoProfile]||60;
   sel.slice().sort((a,b)=>b-a).forEach(m=>{ // 大きい順に下から重ねる
     const idx=sel.indexOf(m),col=ISO_PALETTE[idx%ISO_PALETTE.length];
-    if(m<=60&&mbData){
+    if(m<=max&&mbData){
       const f=(mbData.features||[]).find(x=>x.properties.contour===m);if(!f)return;
       const rings=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
       rings.forEach(poly=>{const paths=poly.map(r=>r.map(c=>({lat:c[1],lng:c[0]})));isoShapes.push(new google.maps.Polygon({paths,strokeColor:col,strokeWeight:2,strokeOpacity:.9,fillColor:col,fillOpacity:.12,map,clickable:false,zIndex:idx}));});
-    }else if(m>60){
+    }else if(m>max){
       isoShapes.push(new google.maps.Circle({center,radius:(m/60)*speed*1000,strokeColor:col,strokeWeight:2,strokeOpacity:.85,fillColor:col,fillOpacity:.05,map,clickable:false,zIndex:idx}));
     }
   });
@@ -3442,7 +3464,7 @@ function drawIso(mbData,sel,center){
   document.getElementById('isoClearFab').classList.add('show'); // どのタブからでも消去できる常設ボタン
   isoVisible=true;renderLayerPanel(); // アイソクロンマップをレイヤーへ（表示中）
 }
-function clearIso(){clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
+function clearIso(){isoReq++;isoGot=null;if(isoBusy){isoBusy=false;hideStatusLater();}clearArr(isoShapes);isoCenter=null;document.getElementById('isoClearFab').classList.remove('show');if(document.getElementById('isoLeg'))renderIsoLegend();renderLayerPanel();}
 function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap(isoVisible?map:null));renderLayerPanel();}
 // アカウント連携（Googleログイン）：設定値が配信時に入っているときだけ読み込む（準備中のあいだは何も出ない）
 (function(){const k=window.__TABI_KEYS__||{},ok=v=>!!v&&!/^__.*__$/.test(v);if(FEST||RAIL||!ok(k.gclient)||!ok(k.fbkey))return;const s=document.createElement('script');s.src='account-sync.js?v=2';s.defer=true;document.head.appendChild(s);})();
@@ -3451,7 +3473,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=41';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=42';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -3474,7 +3496,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
     // 本文を読み込めてから、同意できるようにする
     let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
-      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=4';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=5';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
     load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
     ck.onchange=()=>{ok.disabled=!ck.checked;};
     ok.onclick=()=>{if(!ck.checked||!ready)return;window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
@@ -9568,7 +9590,7 @@ function taxiToggleEnabled(){
 </script>
 <script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=10','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=11','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
 </body>
 </html>

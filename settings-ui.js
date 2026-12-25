@@ -35,7 +35,7 @@
   // 外部サービス：[印, 色, 名前, 使いみち, 入力欄, 保存ボタン, メッセージ, 保存先, 共通キー, 説明]
   const SV = [
     ['map', '#34a853', 'Google マップ', '地図・検索・ルート', 'gmapInput', 'gmapSave', 'gmapMsg', 'tabi_gmap_key', 'gmap', 'Maps JavaScript API・Directions API・Routes API を有効にし、HTTPリファラー制限を付けたキーを入れます。保存すると画面を読み込み直します。'],
-    ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', 'mbxInput', 'mbxSave', 'mbxMsg', 'tabi_mapbox_key', 'mapbox', 'Mapbox の公開トークン（pk. で始まるもの）を入れます。URL制限を付けておくと安心です。'],
+    ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', 'mbxInput', 'mbxSave', 'mbxMsg', 'tabi_mapbox_key', 'mapbox', 'そのまま使えます。Google の中継サーバーが使えないときのために、Mapbox の公開トークン（pk. で始まるもの）を入れておけます。'],
     ['ai', '#7048e8', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
     ['plane', '#5f3dc4', '航空券（飛行機の運賃）', '「航空券」タブの検索', '', '', '', '', '*', 'そのまま使えます。運賃は Ignav のAPIから取り寄せます。キーは中継サーバーにだけ保存しています。'],
     ['train', '#2b8a3e', '列車の検索', '「列車・バス」タブの列車', '', '', '', '', '*', '経路と運賃は NAVITIME のAPI（RapidAPI）から取り寄せます。時刻は目安です。キーは中継サーバーにだけ保存しています。'],
@@ -47,7 +47,8 @@
   const NONE = t => async () => ({ rows: [['1人あたり', 'なし'], ['全体', 'なし']], note: t });
   const LIM = {
     'Google マップ': NONE('アプリ側では回数を制限していません。1日の上限は、Google Cloud の「割り当て」で決められます。'),
-    'アイソクロンマップ': NONE('アプリ側では回数を制限していません。使った量は、Mapbox の管理画面で確かめられます。'),
+    'アイソクロンマップ': async () => { const j = await isoLimits(); if (!j.ready) return NONE('いまは Mapbox で描いています（回数の制限はなし）。使った量は、Mapbox の管理画面で確かめられます。')();
+      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: 'Google から取り寄せます。選んだ時間1つにつき1回と数えます（車の60分、徒歩・自転車の120分を超える円は数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '楽天トラベル': NONE('アプリ側では回数を制限していません。'),
     'AI旅行プランナー': async () => { const j = await aiAdvisor.limits(), l = j.limits, key = j.auth === 'key';
       return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
@@ -170,7 +171,7 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=4'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=5'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
