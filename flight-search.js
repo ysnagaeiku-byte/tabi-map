@@ -69,8 +69,9 @@
 
   /* ---------- 状態 ---------- */
   function firstDate() { const d = new Date(); d.setDate(d.getDate() + 14); d.setDate(d.getDate() + (6 - d.getDay())); return iso(d); }   // 2週間より先の最初の土曜
-  const FIRST = () => ({ trip: 'ow', from: 'HND', to: '', date: firstDate(), stay: 2, ad: 1, ch: 0, direct: false, cheap: false, near: false });   // 初期画面の条件（「クリア」で戻す）
+  const FIRST = () => ({ trip: 'ow', from: '', to: '', date: firstDate(), stay: 2, ad: 1, ch: 0, direct: false, cheap: false, near: false });   // 初期画面の条件（「クリア」で戻す）
   const S = Object.assign(FIRST(), { hist: [] }, (() => { try { return JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { return {}; } })());
+  if (S.v !== 2) { if (S.from === 'HND' && !S.to) S.from = ''; S.v = 2; }   // 1.9.2 までは出発の初期値が羽田だった。端末に残っている分を1回だけ空に戻す
   if (!/^\d{4}-\d\d-\d\d$/.test(S.date) || S.date < today() || S.date > maxDay()) S.date = firstDate();
   const save = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
   const ret = () => S.trip === 'rt' ? addD(S.date, S.stay) : null, ppl = () => S.ad + S.ch;
