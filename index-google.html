@@ -1544,6 +1544,14 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   html:not(.fest)[data-theme="dark"] .modal{background:#1c1c1e;box-shadow:0 0 0 .5px rgba(255,255,255,.1),0 24px 70px rgba(0,0,0,.6);}
   html:not(.fest) .modal-h b{font-size:19px;letter-spacing:.01em;}
   #spNotice .modal{max-width:310px;padding:24px 20px 18px;text-align:center;} #spNotice .modal:focus{outline:none;} #spNotice .svgi{display:block;margin:0 auto;width:40px;height:40px;stroke-width:1.5;color:var(--accent);} #spNotice b{display:block;margin:10px 0 8px;font-size:17px;} #spNotice p{margin:0;font-size:11.5px;line-height:1.7;color:var(--muted);} #spNotice .set-save{margin-top:18px;}
+  /* 利用規約への同意（初めて開いたとき）：たたんだ行を押すと全文が開く */
+  #spNotice.ask .modal{display:flex;flex-direction:column;max-height:calc(100dvh - 36px);} html:not(.sp) #spNotice.ask .modal{max-width:380px;} html:not(.fest) #spNotice.ask.full .modal{max-width:620px;}
+  #spNotice.ask .modal>*{flex:none;} #spNotice .tg{margin-top:16px;border-radius:12px;background:var(--fill);overflow:hidden;} #spNotice.full .tg{flex:1 1 auto;min-height:150px;display:flex;flex-direction:column;}
+  #spNotice .tg-row{flex:none;display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 14px;border:none;background:none;color:var(--fg);font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer;} #spNotice .tg-row span{flex:1;min-width:0;} #spNotice .tg-row small{display:block;margin-top:1px;font-size:11.5px;font-weight:500;color:var(--muted);} #spNotice .tg-row .svgi{flex:none;margin:0;width:18px;height:18px;stroke-width:2;color:var(--muted);transition:transform .2s;} #spNotice.full .tg-row .svgi{transform:rotate(180deg);}
+  #spNotice #tgBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 16px;border-top:1px solid var(--sep);background:var(--surface);box-shadow:inset 0 0 0 1px var(--sep);border-radius:0 0 12px 12px;} #spNotice #tgBody[hidden]{display:none;} #spNotice #tgBody b{display:inline;margin:0;font-size:inherit;} #spNotice #tgBody :is(.tt-pt>b,.tt-x>b){display:block;} #spNotice #tgBody p{font-size:12.5px;color:var(--fg);}
+  #spNotice .tg-ok{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:14px;min-height:36px;font-size:14px;font-weight:600;cursor:pointer;} #spNotice .tg-ok input{width:20px;height:20px;margin:0;accent-color:var(--accent);cursor:inherit;} html:not(.fest) #spNotice.ask .set-save{margin-top:8px;background:var(--accent)!important;color:#fff!important;} html:not(.fest) #spNotice.ask .set-save:disabled{background:var(--fill-2)!important;color:var(--muted)!important;opacity:1;cursor:not-allowed;}
+  #spNotice.ask.full .modal>:is(.svgi,p){display:none;} #spNotice.ask.full .modal>b{margin-top:0;}
+  @media(max-height:430px){#spNotice.ask .modal{overflow-y:auto;padding-top:14px;} #spNotice.ask .modal>.svgi{display:none;} #spNotice.full .tg{min-height:120px;}}
   html:not(.fest) .set-help{font-size:12px;}
   html:not(.fest) .sapa-card{border:none;background:var(--fill);border-radius:14px;}
   html:not(.fest) .sapa-attr{border:none;background:var(--fill);border-radius:999px;padding:7px 14px;position:relative;}
@@ -2020,6 +2028,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   /* バージョン：PC は地図の左下「Google」のすぐ右、スマホは「Google」の上（1.0.0 for smartphone） */
   html:not(.fest):not(.rail):not(.sp) #appVer{display:block;position:fixed;left:71px;bottom:5px;z-index:2;font-size:7.5px;line-height:1;font-weight:600;letter-spacing:.03em;color:#4b5563;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;pointer-events:none;}
   html.mapdark:not(.sp) body #appVer{color:#c9ced6;text-shadow:0 0 2px #000;}
+  :is(#appVer,#spMark) i{display:inline-block;margin:-2px 4px -2px 0;padding:2px 4px;border-radius:3px;background:#d9480f;color:#fff;font-style:normal;font-weight:700;letter-spacing:.04em;text-shadow:none;}
   html.sp #spMark{display:block;position:fixed;left:10px;bottom:calc(var(--tmoff) + 27px + var(--sab));z-index:999;font-size:8px;font-weight:600;letter-spacing:.06em;color:var(--muted);opacity:.7;pointer-events:none;}
   html.sp body:has(#routeSheet.open:not(.side)) #spMark{display:none;}
   /* カスタム：小さめにして地図を広く見せる */
@@ -2461,6 +2470,12 @@ else if(!FEST&&!RAIL){try{const l=document.querySelector('link[rel="manifest"]')
 // 開発中の機能（名前に α ver.・β ver. が付くもの）：管理者の表示ではいつでも使える。ふつうの表示では、設定の「α/β機能の表示」をONにするまで灰色で押せない
 let abFlag=false;try{abFlag=localStorage.getItem('tabi_ab')==='1';}catch(e){}
 function abOn(){return OWNER||FEST||RAIL||abFlag;}
+// 利用規約（terms.js）：ふつうの表示では、同意するまで使えない。本文を変えたら TERMS_VER を新しい日付にする（→ もう一度同意をお願いする）
+const TERMS_VER='2026-12-25';
+let termsOk=OWNER||FEST||RAIL,termsWait=[];if(!termsOk)try{termsOk=JSON.parse(localStorage.getItem('tabi_terms')||'{}').v===TERMS_VER;}catch(e){}
+function afterTerms(f){if(termsOk)f();else termsWait.push(f);}   // 現在地など、同意のあとに動かすもの
+function termsAgree(){termsOk=true;const d=new Date(),z=n=>String(n).padStart(2,'0');try{localStorage.setItem('tabi_terms',JSON.stringify({v:TERMS_VER,t:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}));}catch(e){}
+  termsWait.splice(0).forEach(f=>{try{f();}catch(e){}});}
 function abSet(on){abFlag=!!on;try{localStorage.setItem('tabi_ab',on?'1':'0');}catch(e){}
   if(!abOn()&&activeTab&&(TAB_META[activeTab]||{}).ab)setPlain();else buildTabs();if(window.railWatch)railWatch.sync();}
 (function(){let n=0,tm=null;const h=document.querySelector('#overlay .modal-h b');if(!h||FEST)return;   // 設定の見出しを5回続けてタップ＝管理者表示の切り替え
@@ -3205,7 +3220,7 @@ window.initGMap=function(){
   map.addListener('dragstart',()=>{if(liveWatchId!=null&&liveFollow){liveFollow=false;liveFabUi();}}); // 地図ドラッグで追従解除（追跡は継続）
   applyTheme(localStorage.getItem('tabi_theme')||(!isSp()&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));   // スマホは昼の画面から
   buildTabs(); updateGasNote();
-  spStartLoc();
+  afterTerms(spStartLoc);
   google.maps.event.addListenerOnce(map,'idle',()=>{(RAIL&&window.railReady?window.railReady:Promise.resolve()).catch(e=>console.warn('rail',e)).then(()=>{restoreState();if(!activeTab)setPlain();   // 地図の準備ができる前にタブを開いていたら、そのまま残す
     if(FEST)festInit();else{showStatus(RAIL?'駅名・路線名で検索、またはルートタブで駅を追加':'検索、またはタブでカスタム・ルートなどを表示',false);hideStatusLater();try{awakeInit();}catch(e){console.warn('awake',e);}}   // 表示している間はスリープさせない（既定ON）
     // 防災トグルの復元（地図準備後）。津波情報・地震情報・緊急地震速報は既定で受信する（メニューで止めた端末は止めたまま）
@@ -3312,8 +3327,9 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.7.0';
-if(!FEST&&!RAIL){document.getElementById('appVer').textContent='V'+APP_VERSION;document.getElementById('spMark').textContent='V'+APP_VERSION+' for smartphone';}
+const APP_VERSION='1.7.1';
+if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
+  document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 // 地図の種類：スマホは「機能」の中、PCは右上のバー。道路ラベル・地名：スマホは「機能」の中、PCはヘルプのボタンの左（幅がせまいときはバーと一緒）
 const mqLbl=matchMedia('(min-width:791px)');
@@ -3477,16 +3493,35 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=37';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=38';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
   const hint=()=>{if(!seen)setTimeout(hintShow,2500);};
-  // スマホで初めて開いたとき：PC をすすめるお知らせ（「OK」を押すまで。押したら次からは出さない）
-  if(isSp()&&!said){const o=document.createElement('div');o.className='overlay open';o.id='spNotice';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','spNoticeT');
-    o.innerHTML='<div class="modal" tabindex="-1"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg><b id="spNoticeT">PCでの利用を推奨します</b><p>スマートフォンでは一部機能がご利用頂けない場合がございます。予めご了承ください</p><button type="button" class="set-save">OK</button></div>';
-    document.body.appendChild(o);const ok=o.querySelector('button');ok.onclick=()=>{try{localStorage.setItem('tabi_sp_notice','1');}catch(e){}o.remove();hint();};try{o.firstChild.focus({preventScroll:true});}catch(e){}
-  }else hint();
+  // 初めて開いたとき：スマホは「PCを推奨します」＋利用規約、PCは利用規約だけ。利用規約は「同意する」にチェックを入れて進むまで閉じない（管理者の表示では出さない）
+  const sp=isSp()&&!said,ask=!termsOk;if(!sp&&!ask){hint();return;}
+  const o=document.createElement('div');o.className='overlay open'+(ask?' ask':'');o.id='spNotice';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-labelledby','spNoticeT');
+  o.innerHTML='<div class="modal" tabindex="-1">'
+    +(sp?'<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg><b id="spNoticeT">PCでの利用を推奨します</b><p>スマートフォンでは一部機能がご利用頂けない場合がございます。予めご了承ください</p>'
+      :'<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><b id="spNoticeT">利用規約</b><p>ご利用の前に、内容をお確かめください</p>')
+    +(ask?'<div class="tg"><button type="button" class="tg-row" aria-expanded="false" aria-controls="tgBody"><span>'+(sp?'利用規約':'全文')+'<small></small></span><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button><div id="tgBody" class="tt" tabindex="0" hidden></div></div><label class="tg-ok"><input type="checkbox" disabled><span>利用規約に同意する</span></label>':'')
+    +'<button type="button" class="set-save"'+(ask?' disabled':'')+'>'+(ask?'利用を始める':'OK')+'</button></div>';
+  document.body.appendChild(o);const box=o.firstChild,ok=o.querySelector('.set-save'),done=()=>{try{if(sp)localStorage.setItem('tabi_sp_notice','1');}catch(e){}o.remove();hint();};
+  if(!ask)ok.onclick=done;
+  else{
+    // うしろの画面は、キーボードでも触れないようにする
+    const back=[...document.body.children].filter(x=>x!==o&&!x.inert&&!/^(SCRIPT|STYLE|LINK)$/.test(x.tagName));back.forEach(x=>{x.inert=true;});
+    const key=e=>{if(!o.contains(e.target)){e.preventDefault();e.stopPropagation();if(e.key==='Tab')box.focus({preventScroll:true});}else if(e.key!=='Tab')e.stopPropagation();};window.addEventListener('keydown',key,true);
+    const row=o.querySelector('.tg-row'),sm=row.querySelector('small'),bd=o.querySelector('#tgBody'),ck=o.querySelector('input'),lbl=op=>{sm.textContent=op?'閉じる':(isSp()?'タップ':'クリック')+'すると全文を表示';};
+    const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
+    // 本文を読み込めてから、同意できるようにする
+    let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=1';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+    load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
+    ck.onchange=()=>{ok.disabled=!ck.checked;};
+    ok.onclick=()=>{if(!ck.checked||!ready)return;window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
+  }
+  try{box.focus({preventScroll:true});}catch(e){}
   function hintShow(){const mb=document.getElementById('menuBtn'),mob=!!(mb&&mb.offsetParent),t=mob?mb:b;if(!t||!t.offsetParent||document.getElementById('helpHint'))return;
     try{localStorage.setItem('tabi_help_hint','1');}catch(e){}
     const r=t.getBoundingClientRect(),h=document.createElement('div');h.id='helpHint';h.setAttribute('role','status');
@@ -8643,7 +8678,7 @@ function locWx(lat,lng,force){
   let sv=null;try{sv=JSON.parse(localStorage.getItem(LWX_KEY)||'null');}catch(e){}
   if(sv&&isFinite(sv.lat)&&isFinite(sv.lng))lwxLoad(sv.lat,sv.lng,true);   // まず前回の現在地で出し、許可済みなら今の現在地で取り直す
   try{if(navigator.geolocation&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(st=>{
-    if(st.state==='granted')navigator.geolocation.getCurrentPosition(pos=>locWx(pos.coords.latitude,pos.coords.longitude,true),()=>{},{enableHighAccuracy:false,maximumAge:300000,timeout:15000});}).catch(()=>{});}catch(e){}
+    if(st.state==='granted')afterTerms(()=>navigator.geolocation.getCurrentPosition(pos=>locWx(pos.coords.latitude,pos.coords.longitude,true),()=>{},{enableHighAccuracy:false,maximumAge:300000,timeout:15000}));}).catch(()=>{});}catch(e){}
   setInterval(()=>{if(LWX.pos&&document.visibilityState==='visible'&&((LWX.d&&LWX.d.ymd!==lwxYmd())||Date.now()-LWX.at>30*60000))lwxLoad(LWX.pos.lat,LWX.pos.lng,LWX.saved);},60000);   // 日付が変わったとき・30分たったとき
 })();
 // ===== 緊急避難：時計を1回タップ→「緊急避難」ボタン化、もう一度タップで実行（周辺の海抜40m以上の最寄り地点へ最短経路）。標高=国土地理院GSI（無料）。あくまで参考。 =====
@@ -9574,9 +9609,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=23"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=4"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=23"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=6','img-export.js?v=30'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
-<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=4"><\/script>');</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=7','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
 </body>
 </html>

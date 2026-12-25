@@ -108,7 +108,9 @@ function ensureUi(){
   $('ixSeg').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;st.mode=b.dataset.m;saveSt();result=null;render();pv();};
   $('ixBody').addEventListener('click',onBody);$('ixBody').addEventListener('change',onBody);
 }
-function open(){ensureUi();cat=buildCatalog();offSet=new Set();openG=new Set();result=null;live=[];$('ixPv').innerHTML='<span>更新中</span>';$('ixOverlay').classList.add('open');render();pv();}
+function open(){
+  if(window.transitSearch&&transitSearch.noImg&&transitSearch.noImg()){setPlain();showStatus('列車の検索結果は、提供元の決まりで画像にできないため閉じました',false);hideStatusLater();}
+  ensureUi();cat=buildCatalog();offSet=new Set();openG=new Set();result=null;live=[];$('ixPv').innerHTML='<span>更新中</span>';$('ixOverlay').classList.add('open');render();pv();}
 function close(){$('ixOverlay').classList.remove('open');result=null;pvTok++;clearTimeout(pvTimer);restoreLive();}
 const itemOn=(g,i)=>!offSet.has(g.key+'#'+i);
 function render(){

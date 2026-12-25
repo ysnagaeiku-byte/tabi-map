@@ -238,7 +238,7 @@
   function onKey(e) { if (e.isComposing) return; if (e.key === 'Enter' && e.target.id === 'trQ') { e.preventDefault(); const b = panel.querySelector('#trPl [data-a=set]'); if (!e.target.value.trim()) return; if (b) b.click(); else spot(); } else if (e.key === 'Escape' && view !== 'input') { e.stopPropagation(); if (view === 'pick') ACT.back(); else if (view === 'detail') ACT.list(); else ACT.edit(); } }
 
   /* ---------- 地図の線 ---------- */
-  // NAVITIME の経路は、現在地に合わせて動く地図では使えない（規約）。追跡中は線を出さない
+  // NAVITIME の経路は、現在地に合わせて動く地図では使えず、画像や印刷にもできない（規約）。追跡中は線を出さない。画像出力の前には noImg を見て閉じる（img-export.js）
   const trk = () => { try { return liveWatchId != null; } catch (e) { return false; } }, noMap = () => !!(R && /navitime/i.test(R.src || ''));
   let shp = [], shpK = '';
   const wipe = () => { shp.forEach(s => s.setMap(null)); shp = []; };
@@ -322,6 +322,6 @@ html.rail .tr :is(.tr-od,.tr-seg,.tr-seg button,.tr-dt input,.tr-ch button,.tr-b
 
   TAB_META.transit = { label: RL ? NAME : NAME + '<small class="tr-al">(α ver.)</small>', emoji: '', cv: '--c-transit', ab: true }; TAB_ICONS.transit = TRAIN;
   if (!TAB_ORDER.includes('transit')) { const i = TAB_ORDER.indexOf('flight'); if (i >= 0) TAB_ORDER.splice(i + 1, 0, 'transit'); else TAB_ORDER.push('transit'); }   // 航空券のすぐ右
-  window.transitSearch = { open, close, limits, tone() { shpK = ''; if (on) draw(false); }, track() { if (on) { draw(false); if (view === 'detail') render(); } }, _s: () => ({ S, R, view, sel, LIM, rows: rows(), ST }), _find: q => stFind(q).map(s => s.n + '/' + s.p), _yomi: yomi };
+  window.transitSearch = { open, close, limits, noImg: () => on && noMap(), tone() { shpK = ''; if (on) draw(false); }, track() { if (on) { draw(false); if (view === 'detail') render(); } }, _s: () => ({ S, R, view, sel, LIM, rows: rows(), ST }), _find: q => stFind(q).map(s => s.n + '/' + s.p), _yomi: yomi };
   buildTabs();
 })();

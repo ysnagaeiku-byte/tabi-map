@@ -28,6 +28,7 @@
     user: '<circle cx="12" cy="8.300" r="3.600"/><path d="M4.800 20c.6-4 3.400-6 7.200-6s6.600 2 7.200 6"/>',
     copy: '<rect x="8.500" y="8.500" width="11" height="11" rx="2.200"/><path d="M15.500 8.500V6.700a2.200 2.200 0 0 0-2.200-2.200H6.700a2.200 2.200 0 0 0-2.200 2.200v6.600a2.200 2.200 0 0 0 2.200 2.200h1.800"/>',
     share: '<path d="M12 14.500V3.500M8.300 7 12 3.500 15.700 7M7 10.500H5.500V20h13v-9.500H17"/>',
+    doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
   };
   const inj = n => { const v = (window.__TABI_KEYS__ || {})[n]; return !!v && !/^__.*__$/.test(v); }, ls = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -87,7 +88,8 @@
     <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train', '#e8590c')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
   <div class="sx-sec"><div class="sx-h">この端末</div>
     <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app', '#1c7ed6')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
-    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
+    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxTerms">${tile('doc', '#5c677d')}<span class="sx-tx"><b>利用規約</b><small>免責事項、権利、送信される情報など</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
   modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
   modal.appendChild(box); root.classList.add('sx');
 
@@ -165,6 +167,11 @@
     };
   }
   $('sxReset').onclick = askReset;
+  // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
+  $('sxTerms').onclick = () => {
+    if (window.tabiTerms) { tabiTerms.open(); return; }
+    const s = document.createElement('script'); s.src = 'terms.js?v=1'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+  };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
   function refresh() {
