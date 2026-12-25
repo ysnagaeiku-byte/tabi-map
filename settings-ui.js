@@ -170,7 +170,7 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=6'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=7'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 

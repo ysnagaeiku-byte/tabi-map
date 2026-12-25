@@ -1342,6 +1342,11 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
     html:not(.fest) .top-actions{margin-left:auto;}
     html:not(.fest) .top-results{width:min(560px,calc(100% - 24px));}
   }
+  @media(min-width:601px){   /* PC：検索バーと候補の一覧の右端を、下のタブの行の右端（列車・バス）にそろえる。--sbw・--sbr は sbFit で入れる */
+    html:not(.fest):not(.rail):not(.sp) .searchbar{flex:0 1 var(--sbw,603px);}
+    html:not(.fest):not(.rail):not(.sp) .top-actions{margin-left:auto;}
+    html:not(.fest):not(.rail):not(.sp) .top-results{width:min(calc(var(--sbr,644px) - 12px),calc(100% - 24px));}
+  }
   @media(min-width:601px){
     html:not(.fest) #customPanel, html:not(.fest) #isoPanel{max-width:760px;}   /* PC：右上の地図の切り替え・時計に重ならない幅まで */
   }
@@ -1377,7 +1382,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   #lblSeg button i{flex:none;width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--muted);}
   #lblSeg button.on{color:var(--fg);font-weight:600;} #lblSeg button.on i{background:var(--accent);box-shadow:none;}
   #topActions #lblSeg button{height:32px;padding:0 13px 0 11px;font-size:12.5px;}
-  @media (min-width:601px) and (max-width:790px){html.lbl-on #baseBar.show{flex-direction:column-reverse;align-items:flex-end;gap:54px;}}   /* 幅が足りないときは時計の下へ */
+  @media (min-width:601px) and (max-width:790px){html.lbl-on #baseBar.show{flex-direction:column-reverse;align-items:flex-end;gap:54px;}} @media (min-width:791px) and (max-width:1055px){html.lbl-on:not(.rail) #baseBar.show{flex-direction:column-reverse;align-items:flex-end;gap:54px;}}   /* 幅が足りないときは時計の下へ */
   html:not(.fest) #liveClock{border:none;background:var(--panel);-webkit-backdrop-filter:var(--mat);backdrop-filter:var(--mat);box-shadow:var(--elev-sm);}
   html:not(.fest) #lcTime{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.03em;}
   html:not(.fest) #lcDate{letter-spacing:.03em;}
@@ -2462,7 +2467,7 @@ else if(!FEST&&!RAIL){try{const l=document.querySelector('link[rel="manifest"]')
 let abFlag=false;try{abFlag=localStorage.getItem('tabi_ab')==='1';}catch(e){}
 function abOn(){return OWNER||FEST||RAIL||abFlag;}
 // 利用規約（terms.js）：ふつうの表示では、同意するまで使えない。本文を変えたら TERMS_VER を新しい日付にする（→ もう一度同意をお願いする）
-const TERMS_VER='2026-12-25';
+const TERMS_VER='2026-12-26';
 let termsOk=OWNER||FEST||RAIL,termsWait=[];if(!termsOk)try{termsOk=JSON.parse(localStorage.getItem('tabi_terms')||'{}').v===TERMS_VER;}catch(e){}
 function afterTerms(f){if(termsOk)f();else termsWait.push(f);}   // 現在地など、同意のあとに動かすもの
 function termsAgree(){termsOk=true;const d=new Date(),z=n=>String(n).padStart(2,'0');try{localStorage.setItem('tabi_terms',JSON.stringify({v:TERMS_VER,t:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}));}catch(e){}
@@ -3147,6 +3152,12 @@ function clearArr(a){a.forEach(m=>m.setMap(null));a.length=0;}
 function llBounds(arr){const b=new google.maps.LatLngBounds();arr.forEach(p=>b.extend({lat:p.lat,lng:p.lng}));return b;}
 
 // ===== 起動（Google読み込み後） =====
+// 部品（航空券・道路の検索など、画面の最後で読み込むファイル）がそろうのを待つ。地図のほうが先に準備できると、保存した空路や道路を出す処理が飛ばされていた。
+// 通信が悪くて4秒たってもそろわないときは、先に復元して、部品が届いてから足りない分だけ出す
+function partsReady(){if(FEST||document.readyState!=='loading')return Promise.resolve();
+  return new Promise(ok=>{let late=false;const t=setTimeout(()=>{late=true;ok();},4000);
+    document.addEventListener('DOMContentLoaded',()=>{clearTimeout(t);if(!late)return ok();if(!RAIL)setTimeout(restoreParts,0);},{once:true});});}
+function restoreParts(){try{if(window.roadSearch)roadSearch.restore();if(window.flightSearch)flightSearch.restore();renderLayerPanel();if(points.length){renderPoints();if(points.length>=2){spStart.rest=true;computeRoute();}}}catch(e){console.warn('部品の復元',e);}}
 window.initGMap=function(){
   if(FEST)festMapId=festMapIdGet();
   const mapOpt={center:FEST?FEST_CENTER:{lat:36.5,lng:138},zoom:FEST?FEST_ZOOM:5,disableDefaultUI:true,zoomControl:true,gestureHandling:'greedy'};
@@ -3178,7 +3189,7 @@ window.initGMap=function(){
   applyTheme(localStorage.getItem('tabi_theme')||(!isSp()&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));   // スマホは昼の画面から
   buildTabs(); updateGasNote();
   afterTerms(spStartLoc);
-  google.maps.event.addListenerOnce(map,'idle',()=>{(RAIL&&window.railReady?window.railReady:Promise.resolve()).catch(e=>console.warn('rail',e)).then(()=>{restoreState();if(!activeTab)setPlain();   // 地図の準備ができる前にタブを開いていたら、そのまま残す
+  google.maps.event.addListenerOnce(map,'idle',()=>{partsReady().then(()=>RAIL&&window.railReady).catch(e=>console.warn('rail',e)).then(()=>{restoreState();if(!activeTab)setPlain();   // 地図の準備ができる前にタブを開いていたら、そのまま残す
     if(FEST)festInit();else{showStatus(RAIL?'駅名・路線名で検索、またはルートタブで駅を追加':'検索、またはタブでカスタム・ルートなどを表示',false);hideStatusLater();try{awakeInit();}catch(e){console.warn('awake',e);}}   // 表示している間はスリープさせない（既定ON）
     // 防災トグルの復元（地図準備後）。津波情報・地震情報・緊急地震速報は既定で受信する（メニューで止めた端末は止めたまま）
     if(localStorage.getItem(TSU_KEY)!=='0')setTsunami(true,true);
@@ -3284,12 +3295,12 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.9.1';
+const APP_VERSION='1.9.2';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
 // 地図の種類：スマホは「機能」の中、PCは右上のバー。道路ラベル・地名：スマホは「機能」の中、PCはヘルプのボタンの左（幅がせまいときはバーと一緒）
-const mqLbl=matchMedia('(min-width:791px)');
+const mqLbl=matchMedia(RAIL?'(min-width:791px)':'(min-width:1056px)');   // 検索バーをタブの行の右端まで伸ばせる幅から、横に並べる
 function spPlace(){const g=id=>document.getElementById(id),sp=isSp(),s=g('baseSeg'),l=g('lblSeg'),bar=g('baseBar'),tm=g('tmBaseIn'),ta=g('topActions');if(!s||!l||!bar||!tm||!ta)return;
   if(sp){if(l.parentNode!==tm)tm.append(s,l);return;}
   if(s.parentNode!==bar)bar.append(s);
@@ -3312,6 +3323,10 @@ const mapBtm=()=>{const d=map&&map.getDiv();return d?d.getBoundingClientRect().b
 (function spBarGap(){if(navigator.standalone!==true)return;
   const f=()=>{const g=innerWidth<innerHeight?screen.height-innerHeight:0;document.documentElement.style.setProperty('--spgap',(isSp()&&g>=8&&g<=80?g:0)+'px');};
   f();[300,1000,2500].forEach(t=>setTimeout(f,t));['resize','orientationchange','pageshow'].forEach(e=>addEventListener(e,f));document.addEventListener('visibilitychange',f);})();
+// PC：検索バーの右端を、タブの行の右端（列車・バス）にそろえる。窓がせまくて届かないときは、右のボタンの手前まで
+function sbFit(){if(FEST||RAIL||isSp())return;const t=tabsEl.lastElementChild,b=document.querySelector('#topbar .searchbar');if(!t||!b)return;
+  const r=t.getBoundingClientRect().right+tabsEl.scrollLeft,s=document.documentElement.style;if(r<1)return;s.setProperty('--sbr',r+'px');s.setProperty('--sbw',(r-b.getBoundingClientRect().left)+'px');}
+addEventListener('resize',sbFit);
 function buildTabs(){const sx=tabsEl.scrollLeft;tabsEl.innerHTML='';
   if(FEST){const a=document.createElement('a');a.className='tab tab-shift';a.href='shift/';a.title='渉外局のシフト管理を開く（地図に戻るときは、シフトの画面の左上の「たびマップ」）';
     a.innerHTML='<span class="dot" style="background:linear-gradient(180deg,#2dd4bf 0 50%,#a78bfa 50%)"></span>シフト管理';
@@ -3319,7 +3334,7 @@ function buildTabs(){const sx=tabsEl.scrollLeft;tabsEl.innerHTML='';
   TAB_ORDER.forEach(key=>{if(key==='edit'&&editInCustom())return;const m=TAB_META[key],color=cssvar(m.cv);const b=document.createElement('button');b.className='tab'+(key===activeTab?' active':'');if(m.ab&&!abOn()){b.disabled=true;b.title='開発中の機能です。設定の「α/β機能の表示」をONにすると使えます';}
     const mark=(!FEST&&TAB_ICONS[key])?`<span class="tab-ic" style="color:${color}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICONS[key]}</svg></span>`:`<span class="dot" style="background:${color}"></span>`;   // ドライブ版は色の点の代わりに絵の印
     b.innerHTML=`${mark}${m.emoji?m.emoji+' ':''}${m.label}`;const act=key===activeTab||(ISO_IN_CUSTOM&&key==='custom'&&(activeTab==='iso'||(activeTab==='edit'&&editInCustom())));if(act){b.classList.add('active');b.style.background=FEST?color:(({custom:'#66696f',tour:document.documentElement.dataset.theme==='dark'?'#17889c':'#14839a'})[key]||color);}b.onclick=()=>selectTab(key);tabsEl.appendChild(b);});
-  if(!FEST){tabsEl.scrollLeft=sx;const a=tabsEl.querySelector('.tab.active');if(a&&tabsEl.scrollWidth>tabsEl.clientWidth){const r=a.getBoundingClientRect(),t=tabsEl.getBoundingClientRect();if(r.right>t.right-12)tabsEl.scrollLeft+=r.right-t.right+12;else if(r.left<t.left+12)tabsEl.scrollLeft+=r.left-t.left-12;}}   // スマホ：はみ出したタブを選んだら、見える所まで送る
+  if(!FEST){tabsEl.scrollLeft=sx;const a=tabsEl.querySelector('.tab.active');if(a&&tabsEl.scrollWidth>tabsEl.clientWidth){const r=a.getBoundingClientRect(),t=tabsEl.getBoundingClientRect();if(r.right>t.right-12)tabsEl.scrollLeft+=r.right-t.right+12;else if(r.left<t.left+12)tabsEl.scrollLeft+=r.left-t.left-12;}sbFit();}   // スマホ：はみ出したタブを選んだら、見える所まで送る
   if(FEST){const b=document.createElement('button');b.className='tab fest-adv-tab';b.type='button';b.innerHTML='<span class="dot" style="background:#ffd43b"></span>高度な設定<small>（情報組込）</small>';b.title='黒帯に流す情報（開錠・施錠時間・学内施設時間・イベント時間・インフォメーション）と表示の設定（本部版だけ）';
     b.onclick=()=>{if(window.festSched&&festSched.adv)festSched.adv.open();else{showStatus('読み込み中です。少し待ってからもう一度押してください',false);hideStatusLater();}};tabsEl.appendChild(b);}   // 本部版だけ表示（html.fest-hq）
 }
@@ -3463,7 +3478,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=43';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=44';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -3486,7 +3501,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
     // 本文を読み込めてから、同意できるようにする
     let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
-      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=6';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=7';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
     load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
     ck.onchange=()=>{ok.disabled=!ck.checked;};
     ok.onclick=()=>{if(!ck.checked||!ready)return;window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
@@ -4401,7 +4416,7 @@ function flyPut(p,end){if(!flyOn())return null;const n=points.length,gs=[];let s
   return p;}
 function dropPoint(i){if(FLYX&&window.flightSearch&&(flyAt(i)||flyAt(i-1)))flightSearch.unlink(points,i,true);else points.splice(i,1);
   if(i===0&&points.length===1)points[0].role='dest';}   // 出発地を消して1件だけ残ったら目的地
-window.flyOff=function(i){if(!flyAt(i))return;infoWindow.close();flightSearch.unlink(points,i,false);renderPoints();if(points.length>=2)computeRoute();else computeRoute();showStatus('便を行程から外しました。レイヤーから、もう一度ルートに追加できます',false);hideStatusLater();};
+window.flyOff=function(i){if(!flyAt(i))return;infoWindow.close();flightSearch.unlink(points,i,false);renderPoints();if(points.length>=2)computeRoute();else computeRoute();showStatus('行程から外しました。レイヤーから、もう一度ルートに追加できます',false);hideStatusLater();};
 // 並べ替え：便でつながった空港どうしは、ひとまとまりで動かす
 function movePoint(i,dr){const bl=[];points.forEach((p,k)=>{if(k&&flyAt(k-1))bl[bl.length-1].push(p);else bl.push([p]);});
   const b=bl.findIndex(x=>x.includes(points[i])),j=b+dr;if(j<0||j>=bl.length)return false;[bl[b],bl[j]]=[bl[j],bl[b]];points=bl.flat();return true;}
@@ -4672,9 +4687,9 @@ function editSavedRoute(i){const r=savedRoutes[i];if(!r)return;
 }
 function renameSavedRoute(i){const r=savedRoutes[i];if(!r)return;const v=prompt('行程の名前（例: 1号車／田中さんの車）',r.name||r.label);if(v!=null){r.name=v.trim()||r.label;renderLayerPanel();renderSettlePanel();persistState();}}
 // ===== 状態の永続化（ブラウザ更新で内容を喪失させない） =====
-let restoring=false;
+let restoring=false,restored=FEST;   // restored：前回の内容を読み込み終えたか（その前に保存すると、空の内容で上書きしてしまう）
 function persistState(){
-  if(restoring)return;
+  if(restoring||!restored)return;
   try{
     const g=id=>{const e=document.getElementById(id);return e?e.value:'';};
     const slim=savedRoutes.map(r=>({id:r.id,label:r.label,name:r.name||r.label,color:r.color,distKm:r.distKm,trafSec:r.trafSec,toll:r.toll,gas:r.gas,rental:r.rental||0,other:r.other,total:r.total,times:!!r.times,timesRank:r.timesRank||null,timesHours:(r.timesHours!=null?r.timesHours:null),timesNight:!!r.timesNight,people:r.people,split:r.split!==false,car:r.car||null,manual:!!r.manual,visible:r.visible!==false,depTime:r.depTime||null,depTimeMode:r.depTimeMode||null,depTimeManual:!!r.depTimeManual,pts:r.pts||null,path:r.path?simplifyPath(r.path,2000):null}));
@@ -4683,7 +4698,7 @@ function persistState(){
   }catch(e){}
 }
 function restoreState(){
-  let st;try{st=JSON.parse(localStorage.getItem('tabi_state')||'null');}catch(e){st=null;}
+  restored=true;let st;try{st=JSON.parse(localStorage.getItem('tabi_state')||'null');}catch(e){st=null;}
   if(!st){try{restorePins();if(window.roadSearch)roadSearch.restore();if(window.flightSearch)flightSearch.restore();if(savedPins.length)renderLayerPanel();}catch(e){}return;}   // ルートをまだ作っていなくても、残したピンと道路は出す
   restoring=true;
   try{
@@ -9576,9 +9591,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=8"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=12','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=13','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
 </body>
 </html>

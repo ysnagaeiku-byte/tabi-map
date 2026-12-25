@@ -12,13 +12,13 @@ const groups={
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
   await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::列車@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
   await P.ev(FIND('河口湖'));
-  await shot(P,'search',{clip:[0,0,600,260],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
+  await shot(P,'search',{clip:[0,0,664,288],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
   await P.ev(`document.querySelector('#topResults .tr-item').click();await w(3500);document.activeElement&&document.activeElement.blur();`);
   await shot(P,'popup',{clip:'.gm-style-iw-c',pad:26,m:['.route-act','.links button::ピンを残す@b','.links button::距離円@b','.links button::アイソクロン@b','.links button::保存@b']});
   await P.ev(`${BTN('距離円')}await w(1200);map.setZoom(10);await w(3000);`);
   await shot(P,'rings',{clip:[240,150,700,470]});
   await P.ev(FIND('箱根湯本駅')+`document.querySelector('#topResults .tr-item').click();await w(1500);`+FIND('松本城')+`document.querySelector('#topResults .tr-item').click();await w(1500);clearAllObjects();await w(500);${JP(10,35.36,138.95)}$('topSearch').blur();await w(300);$('topSearch').value='';$('topSearch').focus();$('topSearch').click();await w(2500);`);
-  await shot(P,'hist',{clip:[0,0,600,270],w:1000,m:[]});
+  await shot(P,'hist',{clip:[0,0,664,299],w:1000,m:[]});
   await P.close();},
  async road({page,shot}){const P=await page(false);
   await P.ev(FIND('東名')+`document.querySelector('#topResults .tr-road').click();await w(5000);$('topSearch').blur();await w(500);`);
