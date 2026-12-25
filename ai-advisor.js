@@ -131,7 +131,7 @@ function buildUi(){
   $('aiSetBtn').onclick=()=>{const s=$('aiSet');s.classList.toggle('show');if(s.classList.contains('show')){$('aiKeyIn').value=getKey();$('aiKeyMsg').textContent='';}};
   $('aiKeySave').onclick=()=>{const v=$('aiKeyIn').value.trim();try{v?localStorage.setItem(LS_KEY,v):localStorage.removeItem(LS_KEY);}catch(e){}$('aiKeyMsg').textContent=v?'保存しました':'消去しました';render();};
   $('aiKeyTest').onclick=testKey;
-  $('aiForm').onsubmit=e=>{e.preventDefault();const t=$('aiText').value.trim();if(!t||busy)return;if(cDraft||!S.concept&&!S.view.length){render();return;}$('aiText').value='';autoSize();ask(t);};
+  $('aiForm').onsubmit=e=>{e.preventDefault();const t=$('aiText').value.trim();if(!t||busy||freeOff())return;if(cDraft||!S.concept&&!S.view.length){render();return;}$('aiText').value='';autoSize();ask(t);};
   const ta=$('aiText');ta.addEventListener('input',autoSize);
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!IS_TOUCH_()){e.preventDefault();$('aiForm').requestSubmit();}});
 }
@@ -202,6 +202,7 @@ function cBind(log){
   const x=$('aiCpCancel');if(x)x.onclick=()=>{cDraft=null;render();};}
 function render(){
   const log=$('aiLog');if(!log)return;
+  if(freeOff()){log.dataset.cp='';log.innerHTML='<div class="ai-n">無料版の地図では、AI旅行プランナーは使えません。標準の地図に切り替えると使えます。</div><div class="ai-sug"><button type="button" id="aiToStd">標準の地図に切り替える</button></div>';$('aiToStd').onclick=()=>setBase('map');const sb=$('aiSend');if(sb)sb.disabled=true;return;}
   if(!getKey()&&!OPEN_TO_ALL){log.dataset.cp='';log.innerHTML='<div class="ai-n">使うにはアクセスキーが必要です。管理者から受け取ったリンクを開くか、右上の設定から入力してください。</div>';$('aiSet').classList.add('show');return;}
   if(!busy&&(cDraft||(!S.concept&&!S.view.length))){if(!cDraft)cDraft=cNew();const keep=log.dataset.cp==='1'?log.scrollTop:0;log.innerHTML=cFormHtml();log.dataset.cp='1';cBind(log);log.scrollTop=keep;const sb=$('aiSend');if(sb)sb.disabled=!S.concept;return;}
   log.dataset.cp='';   // 選び直しのたびに上へ戻さない（コンセプトの画面を開いた直後だけ先頭）
@@ -342,6 +343,7 @@ async function runTools(uses){
   return res;
 }
 async function execTool(name,inp){
+  if(freeOff())return {error:'無料版の地図に切り替わったため、調べられません'};
   if(window.flightSearch&&(/"air_[A-Z]{3}"/.test(JSON.stringify(inp))))await flightSearch.ready().catch(()=>{});   // 空港（air_HND など）の位置
   switch(name){
     case 'search_places':return searchPlaces(inp);
@@ -355,6 +357,8 @@ async function execTool(name,inp){
   }
   return {error:'知らないツールです'};
 }
+// 無料版の地図では使わない（場所の検索・写真・所要時間がどれも Google の結果のため）。会話とピンは、標準の地図に戻すと元に戻る
+const freeOff=()=>typeof freeMap==='function'&&freeMap();
 const okLL=p=>p&&isFinite(p.lat)&&isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
 function straightKm(a,b){const R=6371,t=Math.PI/180,dl=(b.lat-a.lat)*t,dn=(b.lng-a.lng)*t;const h=Math.sin(dl/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
 function resolvePlace(id){if(id==='origin'||id==null||id==='')return ctxOrigin?{place_id:'origin',name:ctxOrigin.src==='現在地'?'現在地':ctxOrigin.name,lat:ctxOrigin.lat,lng:ctxOrigin.lng}:null;if(/^air_[A-Z]{3}$/.test(id)&&window.flightSearch)return flightSearch.ai.place(id.slice(4));return S.reg[id]||null;}
@@ -411,10 +415,10 @@ function clearAllPins(){if(!S.pins.length)return;S.pins=[];save();drawPins();}
 function keepPin(n){const p=S.pins.find(x=>x.number===n);if(!p||typeof addSavedPin!=='function')return;
   const kept=addSavedPin({name:p.name,lat:p.lat,lng:p.lng,sub:p.addr||''});if(!kept)return;
   removePin(n);if(typeof showStatus==='function'){showStatus('ピンを残しました（レイヤーの「ピン」に入ります）',false);if(typeof hideStatusLater==='function')hideStatusLater();}}
-window.aiAdvisor={limits:async()=>{const r=await fetch(apiBase()+'/api/v1/me',{headers:getKey()?{Authorization:'Bearer '+getKey()}:{}}),j=await r.json();if(!r.ok||!j.limits)throw new Error('limits');return j;},refreshBtn:()=>{makeBtn();render();},pins:()=>S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),markers:()=>S.pins.map((p,i)=>({name:p.number+'. '+p.name,objs:[pinMarkers[i]]})),remove:removePin,clear:clearAllPins,keep:keepPin,
+window.aiAdvisor={limits:async()=>{const r=await fetch(apiBase()+'/api/v1/me',{headers:getKey()?{Authorization:'Bearer '+getKey()}:{}}),j=await r.json();if(!r.ok||!j.limits)throw new Error('limits');return j;},refreshBtn:()=>{makeBtn();render();},pins:()=>freeOff()?[]:S.pins.map(p=>({number:p.number,name:p.name,addr:p.addr||''})),mapChanged:()=>{drawPins();if(!freeOff()){const sb=$('aiSend');if(sb)sb.disabled=busy;}render();},markers:()=>freeOff()?[]:S.pins.map((p,i)=>({name:p.number+'. '+p.name,objs:[pinMarkers[i]]})),remove:removePin,clear:clearAllPins,keep:keepPin,
   focus:n=>{const i=S.pins.findIndex(p=>p.number===n);if(i<0||!pinMarkers[i])return;map.panTo(pinMarkers[i].getPosition());if(map.getZoom()<13)map.setZoom(13);google.maps.event.trigger(pinMarkers[i],'click');}};
 function drawPins(){
-  clearPins();if(typeof map==='undefined'||!map||!window.google)return;
+  clearPins();if(typeof map==='undefined'||!map||!window.google||freeOff())return;
   S.pins.forEach(p=>{const m=new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,icon:pinIcon(),zIndex:2000+p.number,title:p.name,
       label:{text:String(p.number),color:'#fff',fontWeight:'800',fontSize:'13px'}});
     if(typeof zoomPin==='function')zoomPin(m);   // 引きの縮尺では小さく（本体と共通）
