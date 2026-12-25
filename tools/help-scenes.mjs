@@ -118,7 +118,7 @@ const groups={
   await P.close();},
  async base({page,shot}){const P=await page(false);
   await P.ev(JP(13,35.505,138.77)+`await w(1500);`);
-  for(const k of ['map','white','sat','osm']){await P.ev(`document.querySelector('#baseSeg [data-b="${k}"]').click();await w(3800);`);await shot(P,'base-'+k,{clip:[330,230,480,300],w:520});}
+  for(const k of ['map','white','sat']){await P.ev(`document.querySelector('#baseSeg [data-b="${k}"]').click();await w(3800);`);await shot(P,'base-'+k,{clip:[330,230,480,300],w:520});}
   await P.ev(`document.querySelector('#baseSeg [data-b="map"]').click();$('themeBtn').click();await w(4500);`);
   await shot(P,'dark',{w:1000});
   await P.close();},

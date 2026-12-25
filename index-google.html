@@ -1856,8 +1856,10 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   html:not(.fest):not(.rail) .adv-toggle.on,html:not(.fest):not(.rail) .set-save,html:not(.fest):not(.rail) #isoLoc,html:not(.fest):not(.rail) .tg-acts .tg-go,
   html:not(.fest):not(.rail) .evac-modes button.on,html:not(.fest):not(.rail) .ls-load,html:not(.fest):not(.rail) .fab.primary,html:not(.fest):not(.rail) .ff-tabs button.on{background:var(--bt-blue-bg) !important;color:var(--bt-blue-fg) !important;border-color:transparent !important;box-shadow:none !important;}
   html:not(.fest):not(.rail) .tm-item.on .tm-ic{background:var(--bt-blue-bg);color:var(--bt-blue-fg);}
-  /* 時計の横幅を、上の地図の種類の枠（標準／白地図／航空／無料版）と同じにする（幅は JS で --bbw に入れる） */
+  /* 時計の横幅を、上の地図の種類の枠（標準／白地図／航空）と同じにする（幅は JS で --bbw に入れる） */
   @media (min-width:601px){html:not(.fest) #liveClock{box-sizing:border-box;width:var(--bbw,auto);}}
+  @media (min-width:601px){html:not(.fest):not(.rail) #baseSeg{box-sizing:border-box;min-width:220px;} html:not(.fest):not(.rail) #baseSeg button{flex:1 1 0;}}   /* 時計と天気が収まる幅を保つ */
+  @media (min-width:601px) and (max-width:880px) and (min-height:501px){html:not(.fest):not(.rail) #baseBar{top:calc(92px + var(--qk,0px) + env(safe-area-inset-top));} html:not(.fest):not(.rail) #liveClock{top:calc(126px + var(--qk,0px) + env(safe-area-inset-top));}}   /* 幅の狭い窓：タブが地図の種類のボタンに重ならないように、1段下げる */
   /* 検索欄：Chrome が「住所」の文字を見て自宅住所などの自動入力を出さないように、案内文は入力欄の外の文字で重ねて表示する */
   .naf-w{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;}
   .naf-w>input{flex:1 1 auto;min-width:0;width:100%;}
@@ -1883,13 +1885,6 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   .rs-card .val .val-sub{font-size:10.5px;font-weight:800;margin-top:1px;color:var(--muted);letter-spacing:0;line-height:1.35;}
   html.fest #rentBtn,html.rail #rentBtn{display:none !important;}
 
-  /* 無料版（OpenStreetMap）の地図：出典の表示と、使えない機能の薄灰色 */
-  .osm-attr{margin:0 6px 4px 0;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.82);color:#333;font-size:10.5px;line-height:1.5;}
-  .osm-attr a{color:#245fbf;text-decoration:none;}
-  html.rail #baseSeg button[data-b="osm"]{display:none !important;}
-  .free-rt{margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:12.5px;line-height:1.6;}
-  .free-rt button{display:block;margin-top:8px;border:none;border-radius:999px;background:var(--accent-btn);color:#fff;font:inherit;font-weight:700;padding:8px 16px;cursor:pointer;}
-  .chk.osm-off,.tm-item.osm-off{opacity:.38;filter:grayscale(1);cursor:not-allowed;pointer-events:none;}
 
   /* スキー/スノボの印（カスタムタブ・吹き出し） */
   .ski-ic-s{display:inline-block;width:15px;height:15px;margin-right:6px;vertical-align:-3px;flex:none;}
@@ -2006,15 +2001,10 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   html.sp #baseBar{display:none !important;}   /* 地図の種類・道路番号・地名は「機能」の中 */
   #tmBaseIn .seg{margin:0 0 6px;} #tmBaseIn .seg button{min-height:36px;padding:0 2px;font-size:13px;white-space:nowrap;}
   html.lbl-on #tmBaseIn #lblSeg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;} html.lbl-white #tmBaseIn #lblSeg{grid-template-columns:1fr;} #tmBaseIn #lblSeg button{justify-content:center;height:36px;font-size:13px;border-radius:10px;background:var(--surface);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;} html[data-theme="dark"] #tmBaseIn #lblSeg button{background:var(--fill);} #tmBaseIn #lblSeg button::after{inset:0;}
-  /* 無料版の地図（スマホだけ）：iPhone では黄みが強く見えるので、色をおさえて少し明るくする */
-  html.sp.base-osm #map img[src*="tile.openstreetmap.org"]{filter:saturate(.55) brightness(1.13) contrast(.93);}
-  #osmCredit{position:fixed;left:76px;bottom:calc(14px + var(--sab));z-index:999;margin:0;padding:0 5px;font-size:9.5px;white-space:nowrap;}   /* スマホの出典：Google のロゴの右（Google の枠に入れると、狭い画面で3行に折り返してロゴに重なる） */
-  body:has(#routeSheet.open:not(.side)) #osmCredit{z-index:900;}
   /* 地図だけ表示（スクリーンショット用） */
-  html.mapclean body>*:not(#map):not(#mapLegend):not(#mapAttrib):not(#osmCredit):not(#qkBand):not(#disasterBanner):not(#cleanTip):not(script):not(style){visibility:hidden !important;opacity:0 !important;pointer-events:none !important;transition:none !important;}
+  html.mapclean body>*:not(#map):not(#mapLegend):not(#mapAttrib):not(#qkBand):not(#disasterBanner):not(#cleanTip):not(script):not(style){visibility:hidden !important;opacity:0 !important;pointer-events:none !important;transition:none !important;}
   html.mapclean .gm-bundled-control{display:none !important;}
   html.mapclean body #mapAttrib.show{display:block;bottom:calc(17px + env(safe-area-inset-bottom));}
-  html.mapclean.base-osm body #mapAttrib.show{bottom:calc(33px + env(safe-area-inset-bottom));}
   #cleanTip{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3000;padding:10px 16px;border-radius:999px;background:rgba(28,28,30,.86);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;transition:opacity .35s;} #cleanTip.off{opacity:0;}
   #tmShade{display:none;}
   /* 機能（スマホ）：地図の種類とその下のボタンはそのままの大きさ、ほかのボタンは小さめにして一度に見える数を増やす */
@@ -2134,7 +2124,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <div id="tourPanel" aria-label="観光特集"></div>
 </div>
 <div id="festBaseBar"></div>
-<div id="baseBar"><div id="lblSeg" role="group" aria-label="地図に出す文字"><button type="button" data-l="road" aria-pressed="true" title="道路ラベル（国道・県道などの番号）を出す／隠す"><i></i>道路ラベル</button><button type="button" data-l="place" aria-pressed="true" title="地名を出す／隠す"><i></i>地名</button></div><div class="seg" id="baseSeg" role="group" aria-label="地図の種類"><button type="button" data-b="map" class="on">標準</button><button type="button" data-b="white">白地図</button><button type="button" data-b="sat">航空</button><button type="button" data-b="osm" title="OpenStreetMap の地図">無料版</button></div></div>
+<div id="baseBar"><div id="lblSeg" role="group" aria-label="地図に出す文字"><button type="button" data-l="road" aria-pressed="true" title="道路ラベル（国道・県道などの番号）を出す／隠す"><i></i>道路ラベル</button><button type="button" data-l="place" aria-pressed="true" title="地名を出す／隠す"><i></i>地名</button></div><div class="seg" id="baseSeg" role="group" aria-label="地図の種類"><button type="button" data-b="map" class="on">標準</button><button type="button" data-b="white">白地図</button><button type="button" data-b="sat">航空</button></div></div>
 <div id="liveClock" title="現在時刻（NTP同期・JST）／タップで緊急避難"><div id="lcMain"><span id="lcTime">--:--:--</span><span id="lcDate"></span><div id="speedChip"><b id="spdVal">--</b><span class="spd-u">km/h</span></div></div><div id="lcEv"></div><span id="evacLabel">緊急避難</span></div>
 <div id="festHq" aria-hidden="true">本部統括用</div><div id="festPv" role="status">配布版を確認中（このタブだけ）<button type="button" onclick="festStore.back()">本部版に戻る</button></div>
 <div id="qkBand" role="alert" aria-live="assertive"><div class="qk-row qk-r1"><span class="qk-in"></span></div><div class="qk-row qk-r2"><span class="qk-in"></span></div><div class="qk-row qk-r3"><span class="qk-in"></span></div><div class="qk-row qk-r4"><span class="qk-in"></span></div></div>
@@ -2269,7 +2259,6 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <div id="ptList" class="pt-list"></div>
   <div class="rs-btns"><button id="useLoc">現在地を追加</button><button id="reverse">⇅ 反転</button><button id="optBtn" title="複数経由地を最も効率の良い順に並べ替え">最適順</button></div>
   <div class="rs-hint">検索・<span class="tap2">ダブルタップ</span>・現在地で地点を追加</div>
-  <div id="freeRt" class="free-rt" hidden>無料版の地図では、ルートと料金を計算できません。<button type="button" onclick="setBase('map')">標準の地図で計算</button></div>
   <div id="rsDetails" style="display:none;">
   <div id="altSel" style="display:none;margin-bottom:10px;"></div>
   <div class="rs-section" style="border-top:none;padding-top:0;margin-top:0;">
@@ -2948,9 +2937,9 @@ const LINE_DEFS={
     q:b=>`way["route"="ferry"](${b});`},
 };
 // ===== 地図の種類（ドライブ版）：標準・白地図・航空写真。右上の細いバーで切り替える（本祭支援ツールのバーと同じ形） =====
-const BASE_KEY='tabi_base', BASE_NAMES={map:'標準の地図',white:'白地図',sat:'航空写真',osm:'無料版の地図（OpenStreetMap）'};
+const BASE_KEY='tabi_base', BASE_NAMES={map:'標準の地図',white:'白地図',sat:'航空写真'};
 let baseType='map';
-try{const b=localStorage.getItem(BASE_KEY);if(!FEST&&(b==='white'||b==='sat'||(b==='osm'&&!RAIL)))baseType=b;}catch(e){}
+try{const b=localStorage.getItem(BASE_KEY);if(!FEST&&(b==='white'||b==='sat'))baseType=b;}catch(e){}
 // 白地図：色を使わず、陸は白・水域は薄い灰・道路は白ぬきの線。地名と県境だけを残す（施設・駅・国道番号の印は出さない）
 const WHITE_STYLE=[
   {elementType:'labels.text.fill',stylers:[{color:'#4b5563'}]},
@@ -2973,7 +2962,7 @@ const WHITE_STYLE=[
 ];
 const SAT_STYLE=[{featureType:'poi',elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'transit.station',stylers:[{visibility:'off'}]}];
 // 地図の上に重ねる線・文字の色を決めるための「いま地図は暗いか」（航空写真は暗い側、白地図はテーマにかかわらず明るい側）
-function mapIsDark(){return FEST?currentTheme==='dark':(baseType==='sat'||(baseType==='map'&&currentTheme==='dark'));}   // 無料版（OSM）は明るい地図
+function mapIsDark(){return FEST?currentTheme==='dark':(baseType==='sat'||(baseType==='map'&&currentTheme==='dark'));}
 // 都道府県の境界（Googleの地図にある線・正確だが破線）：拡大したときにも見えるよう濃くする
 function prefStrokeStyle(){
   const c=baseType==='sat'?'#ffffff':baseType==='white'?'#4b5563':(currentTheme==='dark'?'#b3bdcc':'#566173');
@@ -3004,50 +2993,16 @@ function lblUi(){const el=document.getElementById('lblSeg');if(!el)return;docume
 function lblToggle(k){if(!LBL_DEF[k])return;lblOff[k]=!lblOff[k];try{localStorage.setItem(LBL_KEY,JSON.stringify(lblOff));}catch(e){}
   lblUi();applyMapStyles();showStatus(LBL_DEF[k].n+(lblOff[k]?'を隠しました':'を表示しました'),false);hideStatusLater();}
 function setBase(b,quiet,tmp){
-  const was=freeMap();
-  baseType=(b==='white'||b==='sat'||(b==='osm'&&!RAIL))?b:'map';
+  baseType=(b==='white'||b==='sat')?b:'map';
   if(!tmp){lpPrev.base=null;try{localStorage.setItem(BASE_KEY,baseType);}catch(e){}}
   baseSegUi();lblUi();
-  document.documentElement.classList.toggle('base-osm',baseType==='osm');
   if(!map)return;
-  if(baseType==='osm')osmEnsure();
-  map.setMapTypeId(baseType==='sat'?'hybrid':baseType==='osm'?'osm':'roadmap');
-  osmAttr(baseType==='osm');
-  if(baseType==='osm'){['highway','rail'].forEach(k=>{if(lineLayers[k])toggleLineLayer(k);});if(trafficOn)toggleTraffic();}
-  try{renderToolMenu();}catch(e){}   // Googleの地図の色分けを使う強調は無料版では使えない
+  map.setMapTypeId(baseType==='sat'?'hybrid':'roadmap');
+  try{renderToolMenu();}catch(e){}
   if(activeTab==='custom')try{buildCustomPanel();}catch(e){}
   applyMapStyles();mapToneSync();updateMapOverlayInfo();
-  if(freeMap()!==was)freeSwitch();
   if(!quiet){showStatus(BASE_NAMES[baseType]+'に切り替えました',false);hideStatusLater();}
 }
-// 無料版の地図：OpenStreetMap の公開タイルを Google の地図の枠で表示する。
-// Google の規約は、検索・住所・経路の結果を Google 以外の地図と組み合わせることを禁じているので、無料版の地図を出している間は Google に問い合わせず、
-// 検索は free-search.js（OpenStreetMap・国土地理院・内蔵データ）に切り替え、ルートは計算しない
-const freeMap=()=>!FEST&&!RAIL&&baseType==='osm';
-let fsP=null;
-function freeSearch(){return fsP||(fsP=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='free-search.js?v=1';sc.onload=()=>ok(window.freeFind);sc.onerror=()=>{fsP=null;sc.remove();ng(new Error('free-search'));};document.head.appendChild(sc);}));}
-// Google の検索を呼ぶ所はすべてこれを通す。待っている間に地図を切り替えたときは、前の地図の結果を捨てる
-function mapGate(google_,free){return (req,cb)=>{const f=freeMap(),back=(r,st,x)=>freeMap()===f?cb(r,st,x):cb([],'ZERO_RESULTS');
-  if(!f)return google_(req,back);
-  freeSearch().then(F=>F[free](req)).then(r=>back(r,r.length?'OK':'ZERO_RESULTS'),e=>{console.warn(free,e);back([],'UNKNOWN_ERROR');});};}
-function freeRtUi(){const e=document.getElementById('freeRt');if(e)e.hidden=!(freeMap()&&points.length>=2);}
-const savedOn=r=>r.visible!==false&&!freeMap();   // 保存したルートの線は Google の経路なので、無料版の地図には描かない
-// 無料版の地図 ⇔ Google の地図：前の地図で出した検索結果とルートを片付け、Google の地図に戻したときは計算し直す
-function freeSwitch(){const cats=Object.keys(poiLayers);cats.forEach(poiCatClear);poiView='';Object.keys(poiSeq).forEach(k=>poiSeq[k]++);SAPA_LL.clear();
-  closeInfo();removeTempPin();['topResults','geoResults','isoSearchRes'].forEach(id=>{const e=document.getElementById(id);if(e){e.classList.remove('show');e.innerHTML='';}});
-  if(freeMap())closeEvac();
-  savedRoutes.forEach(r=>[...(r.polys||[]),...(r.markers||[])].forEach(o=>o.setMap(savedOn(r)?map:null)));
-  if(window.aiAdvisor&&aiAdvisor.mapChanged)aiAdvisor.mapChanged();
-  freeRtUi();if(points.length>=2)computeRoute();
-  renderLayerPanel();if(cats.length&&activeTab==='custom'&&customSelected.size&&map.getZoom()>=11)runSearch();
-}
-function osmEnsure(){if(!map||map.mapTypes.get('osm'))return;
-  map.mapTypes.set('osm',new google.maps.ImageMapType({name:'OSM',tileSize:new google.maps.Size(256,256),minZoom:2,maxZoom:19,
-    getTileUrl:(c,z)=>{const n=1<<z;const x=((c.x%n)+n)%n;if(c.y<0||c.y>=n)return '';return `https://tile.openstreetmap.org/${z}/${x}/${c.y}.png`;}}));}
-let osmAttrEl=null;
-function osmAttr(on){if(!map)return;
-  if(!osmAttrEl){osmAttrEl=document.createElement('div');osmAttrEl.className='osm-attr';osmAttrEl.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors・検索 <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>／<a href="https://www.gsi.go.jp/" target="_blank" rel="noopener">国土地理院</a>';if(isSp()){osmAttrEl.id='osmCredit';document.body.append(osmAttrEl);}else map.controls[google.maps.ControlPosition.BOTTOM_RIGHT].push(osmAttrEl);}
-  osmAttrEl.style.display=on?'':'none';}
 function baseBarInit(){   // ドライブ版だけ。地図の準備ができたら呼ぶ
   const bar=document.getElementById('baseBar'),seg=document.getElementById('baseSeg');if(!bar||!seg)return;
   seg.querySelectorAll('button[data-b]').forEach(x=>x.onclick=()=>{if(x.dataset.b!==baseType)setBase(x.dataset.b);});   // 鉄道版の「路線図」ボタン（data-b なし）は除く
@@ -3068,7 +3023,7 @@ function tjBorders(topo){   // 2つ以上の都道府県が使っている辺＝
   return lines;
 }
 function prefLineStyle(){const z=map?(map.getZoom()||5):5;
-  const c=baseType==='sat'?'#ffffff':baseType==='white'?'#374151':(currentTheme==='dark'&&baseType!=='osm'?'#c5cedb':'#4b5767');
+  const c=baseType==='sat'?'#ffffff':baseType==='white'?'#374151':(currentTheme==='dark'?'#c5cedb':'#4b5767');
   return {strokeColor:c,strokeWeight:z>=8?0.9:0.7,strokeOpacity:z>PREF_LINE_MAXZ?0:(baseType==='sat'?0.85:0.75),clickable:false,zIndex:0};}
 function prefLineSync(){if(!prefLine||!map)return;const z=map.getZoom()||5,k=baseType+'|'+currentTheme+'|'+(z>PREF_LINE_MAXZ?'x':z>=8?'b':'a');
   if(k===prefLineKey)return;prefLineKey=k;prefLine.setStyle(prefLineStyle());}
@@ -3095,7 +3050,6 @@ function applyMapStyles(){
 let lineReqSeq=0;
 async function toggleLineLayer(key){
   const def=LINE_DEFS[key];
-  if(!lineLayers[key]&&!FEST&&baseType==='osm'&&(key==='highway'||key==='rail'))return;   // 無料版の地図では使えない
   if(lineLayers[key]){ // OFF（取得中でも押せる＝キャンセルして解除）
     const L=lineLayers[key];L._cancelled=true; // 取得中fetchがあれば結果を破棄させる
     if(L.lines)L.lines.forEach(p=>p.setMap(null));
@@ -3139,14 +3093,14 @@ function refreshLineLayers(){applyMapStyles();Object.keys(lineLayers).forEach(k=
 function buildLineToggles(){
   const wrap=document.createElement('div');wrap.style.cssText='width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;';
   wrap.innerHTML='<div style="width:100%;font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:-2px;">路線・道路の強調</div>';
-  (FEST?['highway','rail']:RAIL?['ferry']:['highway','rail','ferry']).forEach(key=>{const d=LINE_DEFS[key],L=lineLayers[key],on=!!L,loading=!!(L&&L.loading);const b=document.createElement('button');b.className='chk';b.type='button';const osmOff=baseType==='osm'&&(key==='highway'||key==='rail');if(osmOff){b.disabled=true;b.classList.add('osm-off');b.title='無料版の地図では使えません';}b.style.cssText=(osmOff?'':'cursor:pointer;')+(on?'background:var(--accent-weak);border-color:var(--accent);':'');b.innerHTML=`<span class="dot" style="background:${d.swatch};${d.ring?'box-shadow:inset 0 0 0 1px #fff;':''}"></span>${statusTrim(d.label)}${loading?' <small style="color:var(--muted);font-weight:700;">取得中…</small>':''}`;b.onclick=()=>{toggleLineLayer(key);};wrap.appendChild(b);});
+  (FEST?['highway','rail']:RAIL?['ferry']:['highway','rail','ferry']).forEach(key=>{const d=LINE_DEFS[key],L=lineLayers[key],on=!!L,loading=!!(L&&L.loading);const b=document.createElement('button');b.className='chk';b.type='button';b.style.cssText='cursor:pointer;'+(on?'background:var(--accent-weak);border-color:var(--accent);':'');b.innerHTML=`<span class="dot" style="background:${d.swatch};${d.ring?'box-shadow:inset 0 0 0 1px #fff;':''}"></span>${statusTrim(d.label)}${loading?' <small style="color:var(--muted);font-weight:700;">取得中…</small>':''}`;b.onclick=()=>{toggleLineLayer(key);};wrap.appendChild(b);});
   customPanel.appendChild(wrap);
 }
 const spStart={};   // スマホの起動時の現在地（spStartLoc）
 let tempPin=null; // 検索時の「仮ピン」（地図に残さない／ポップアップを閉じると消える）
 const LOC_BLUE=FEST?'#1a73e8':'#007aff';   // 現在地の印の青
 const IS_TOUCH=window.matchMedia('(hover:none) and (pointer:coarse)').matches; // スマホ/タブレット判定（マウスPCはfalse）
-/* 時計の横幅＝地図の種類の枠（標準／白地図／航空／無料版）の幅（CSS の --bbw） */
+/* 時計の横幅＝地図の種類の枠（標準／白地図／航空）の幅（CSS の --bbw） */
 (function(){const bb=document.getElementById('baseSeg');if(!bb||!window.ResizeObserver)return;const set=()=>{const w=bb.offsetWidth;if(w)document.documentElement.style.setProperty('--bbw',w+'px');};new ResizeObserver(set).observe(bb);set();})();
 /* 検索欄：「住所」を含む案内文を、Chrome が読まない形（CSS の生成内容）で入力欄の外に出し、名前も search にして、住所の自動入力（自宅住所など）を出させない */
 function nafFit(inp){const s=inp.__naf;if(!s)return;const cs=getComputedStyle(inp);s.style.left=(parseFloat(cs.paddingLeft)+parseFloat(cs.borderLeftWidth))+'px';s.style.fontSize=cs.fontSize;s.style.letterSpacing=cs.letterSpacing;}
@@ -3231,8 +3185,7 @@ window.initGMap=function(){
     ['domready','closeclick','close'].forEach(ev=>infoWindow.addListener(ev,()=>{festIwOpen=(ev==='domready');if(festB3d)setTimeout(()=>festB3d&&festB3d.requestRedraw(),30);}));}   // 試験用：建物などを押しても吹き出しに合わせて地図を動かさない
   infoWindow.addListener('closeclick',()=>{curInfoMarker=null;removeTempPin();}); // ×で閉じたら状態リセット＋仮ピンも消す
   if(!FEST)infoWindow.addListener('domready',iwClearTop);   // ドライブ版：吹き出しが上のバーに隠れない位置まで地図をずらす
-  {const PS=new google.maps.places.PlacesService(map);
-    placesSvc={textSearch:mapGate((q,cb)=>PS.textSearch(q,cb),'text'),nearbySearch:mapGate((q,cb)=>PS.nearbySearch(q,cb),'nearby'),getDetails:mapGate((q,cb)=>PS.getDetails(q,cb),'details')};}
+  placesSvc=new google.maps.places.PlacesService(map);
   map.addListener('click',(e)=>{const hadInfo=!!(infoWindow&&infoWindow.getMap());if(!hadInfo)panelTapClose();const tr=document.getElementById('topResults');if(tr)tr.classList.remove('show');closeInfo();removeTempPin();if(activeTab==='iso')setIsoCenter(e.latLng.lat(),e.latLng.lng());}); // 地図タップでポップアップも閉じる（×が上部UIに隠れても確実に閉じられる）
   // 詳細（InfoWindow）の余白＝ボタン/リンク以外をクリックしても閉じる（×が小さく押しにくい対策）
   document.addEventListener('click',(ev)=>{
@@ -3353,7 +3306,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.7.2';
+const APP_VERSION='1.8.0';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3519,7 +3472,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=39';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=40';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -3542,7 +3495,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
     // 本文を読み込めてから、同意できるようにする
     let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
-      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=2';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=3';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
     load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
     ck.onchange=()=>{ok.disabled=!ck.checked;};
     ok.onclick=()=>{if(!ck.checked||!ready)return;window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
@@ -4075,7 +4028,7 @@ function runSearch(only){
   if(!cats.length)return;
   poiView=view;
   cats.forEach(poiCatClear); // 検索カテゴリのみ更新（他カテゴリのレイヤーは保持）
-  showStatus(freeMap()?'検索中…':'Google Placesで検索中…',true);
+  showStatus('Google Placesで検索中…',true);
   let pending=cats.length,total=0,ng=0;const OK=google.maps.places.PlacesServiceStatus;
   cats.forEach(cat=>{
     const spec=PLACES[cat]||{keyword:(CATS[cat]||{}).label||''};const req={bounds:map.getBounds()};if(spec.type)req.type=spec.type;if(spec.keyword)req.keyword=spec.keyword;
@@ -4084,7 +4037,7 @@ function runSearch(only){
       if(my===poiSeq[cat]){
         if(status===OK.OK&&results){if(cat==='sapa')results=results.filter(r=>isSapaPlace(r.name));poiCatClear(cat);results.forEach(r=>{addPlaceMarker(r,cat);total++;});}
         else if(status!==OK.ZERO_RESULTS)ng++;}
-      if(--pending===0){showStatus(ng&&!total?'検索できませんでした。通信を確かめて、もう一度お試しください':`${cats.map(k=>CATS[k].label).join('・')} ${total}件（${freeMap()?'OpenStreetMap':'Google Places'}・レイヤーで管理）`,false);hideStatusLater();renderLayerPanel();}
+      if(--pending===0){showStatus(ng&&!total?'検索できませんでした。通信を確かめて、もう一度お試しください':`${cats.map(k=>CATS[k].label).join('・')} ${total}件（Google Places・レイヤーで管理）`,false);hideStatusLater();renderLayerPanel();}
     });
   });
 }
@@ -4335,7 +4288,7 @@ function tourPin(lat,lng,name,sub){placeTempPin(lat,lng,name,sub);}
 function tourLocate(it){const pref=tourPrefName(it.p);tourMin(true);
   const og=it.k==='onsen'&&ONSEN_GO.find(o=>o.name===it.n&&o.area===tourShortPref(pref));
   if(og){tourPin(og.lat,og.lng,it.n,'温泉街の位置（たびマップの温泉街データ・温泉地の中心付近）');return;}
-  const c=freeMap()?null:tourGeoGet(it.id);if(c){tourPin(c.lat,c.lng,it.n,c.sub);return;}
+  const c=tourGeoGet(it.id);if(c){tourPin(c.lat,c.lng,it.n,c.sub);return;}
   const fallback=()=>{
     if(it.r){tourPin(it.r[0],it.r[1],it.n,'参考位置（資料の参考座標。駐車場・入口ではありません）');return;}
     const ts=document.getElementById('topSearch');ts.value=it.n+' '+it.c;doTopSearch();
@@ -4346,8 +4299,8 @@ function tourLocate(it){const pref=tourPrefName(it.p);tourMin(true);
     const ok=(st===google.maps.places.PlacesServiceStatus.OK&&r?r:[]).filter(p=>p.geometry&&String(p.formatted_address||'').includes(pref));
     const best=ok.find(p=>tourNameOk(p.name,it.n));
     if(!best){fallback();return;}
-    const lat=best.geometry.location.lat(),lng=best.geometry.location.lng(),sub=(freeMap()?'OpenStreetMapなど':'Google')+'の検索で見つけた位置・'+shortAddr(best.formatted_address);
-    if(!freeMap())tourGeoSet(it.id,{lat,lng,sub});tourPin(lat,lng,it.n,sub);
+    const lat=best.geometry.location.lat(),lng=best.geometry.location.lng(),sub='Googleの検索で見つけた位置・'+shortAddr(best.formatted_address);
+    tourGeoSet(it.id,{lat,lng,sub});tourPin(lat,lng,it.n,sub);
   });
 }
 // 写真の出典一覧（温泉郷・観光特集の全写真。どこに使っているかも出す）
@@ -4396,10 +4349,10 @@ function lonePending(){return points.length===1&&points[0].role==='dest';}   // 
 function addPoint(lat,lng,label){touchDepTime();const np={lat:+lat.toFixed(6),lng:+lng.toFixed(6),label:label||null,stay:0};if(lonePending())points.unshift(np);else if(!flyPut(np,true))points.push(np);renderPoints();if(points.length>=2)computeRoute();else map.panTo({lat,lng});}
 // 地図ダブルタップからの追加：逆ジオコーディングで陸地判定（海上・領域外はピンを立てさせない）
 let _geocoder=null;
-const geoCode=mapGate((q,cb)=>{if(!_geocoder)_geocoder=new google.maps.Geocoder();_geocoder.geocode(q,cb);},'geocode');
 function addPointMap(lat,lng){
+  if(!_geocoder)_geocoder=new google.maps.Geocoder();
   showStatus('地点を確認中…',true);
-  geoCode({location:{lat,lng},language:'ja'},(res,status)=>{
+  _geocoder.geocode({location:{lat,lng},language:'ja'},(res,status)=>{
     const land=(status===google.maps.GeocoderStatus.OK)&&(res||[]).some(r=>(r.address_components||[]).some(c=>c.types.includes('administrative_area_level_1')||c.types.includes('country')));
     if(!land){showStatus('海など地点を追加できない場所です（陸地を'+TAP2+'してください）',false);hideStatusLater();return;}
     statusEl.classList.remove('show');
@@ -4494,7 +4447,6 @@ function stopIcon(color){const c=encodeURIComponent(color);
   return {url:'data:image/svg+xml,'+svg,scaledSize:new google.maps.Size(STOP_BOX,STOP_BOX),anchor:new google.maps.Point(15,14),labelOrigin:new google.maps.Point(15,14)};}
 function roleShort(label){return label==='出発'?'出':label==='帰宅'?'帰':label.indexOf('目的')===0?'的':label.replace('経由地','');}
 function renderPoints(){
-  freeRtUi();
   flyLink();if(FLYX&&window.flightSearch&&flightSearch.sync)flightSearch.sync();
   clearArr(routeMarkers);updateSegExport();renderFavs();
   const roles=computePointRoles();
@@ -4584,13 +4536,11 @@ function isKinko(lat,lng){return pointInPoly(lng,lat,KINKO_TOKYO)||pointInPoly(l
 function kinkoFrac(sp){if(!sp||!sp.length)return 0;let inN=0;for(const v of sp){if(isKinko(v.lat(),v.lng()))inN++;}return inN/sp.length;} // ポリライン頂点のうち近郊区間に入る割合
 // ===== ルート計算：Routes API(v2) を優先（実渋滞 TRAFFIC_ON_POLYLINE）→失敗時はDirectionsにフォールバック =====
 function computeRoute(opts){
-  freeRtUi();if(points.length<2||freeMap()){if(freeMap()){restReqId++;routeSheet.classList.remove('collapsed');}   // 無料版：計算できない案内が見えるように、たたんであるルートの画面を開く
-    clearRouteLine();clearArr(restMarkers);try{if(window.roadWx)roadWx.clear();}catch(e){}routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
+  if(points.length<2){clearRouteLine();clearArr(restMarkers);try{if(window.roadWx)roadWx.clear();}catch(e){}routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
   updatePrefHint();showStatus(opts&&opts.optimize?'経由地を最適順に計算中…':'Googleでルート計算中…',true);
   let localOpt=false;
   if(opts&&opts.optimize&&points.length-2>MAX_INTERMEDIATES){localOpt=localOptimizeOrder();renderPoints();opts=Object.assign({},opts,{optimize:false});}
   routeViaRoutesAPI(opts||{}).then(res=>{
-    if(freeMap())return;   // 待っている間に無料版の地図へ切り替えた
     if(opts&&opts.optimize&&res.optimizedOrder&&res.optimizedOrder.length){
       const inter=points.slice(1,-1);const newInter=res.optimizedOrder.map(idx=>inter[idx]).filter(Boolean);
       points=[points[0],...newInter,points[points.length-1]];renderPoints();
@@ -4601,7 +4551,6 @@ function computeRoute(opts){
     if(opts&&opts.doneMsg){showStatus(opts.doneMsg,false);hideStatusLater();}
     if(flyMsg){showStatus(flyMsg,false);hideStatusLater();flyMsg='';}
   }).catch(err=>{
-    if(freeMap())return;
     if(flyOn()){routeAlts=[];renderAltSelector();clearRouteLine();flyMsg='';lastDistanceKm=lastDurationSec=null;lastPointT=[];lastLegs=[];lastRests=[];lastEvents=[];lastNexRuns=[];lastShuRuns=[];clearArr(restMarkers);document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');try{if(window.roadWx)roadWx.clear();}catch(e){}renderItinerary();showStatus((err&&err.message)||'ルートを計算できませんでした',false);hideStatusLater();return;}   // 便を挟む行程は、旧APIでは計算できない
     if(points.length-2>MAX_INTERMEDIATES){showStatus('長距離ルートの取得に失敗: '+(err&&err.message||err),false);hideStatusLater();return;} // 分割時は旧API(上限25)へのフォールバック不可
     console.warn('Routes API失敗→Directionsにフォールバック:',err&&err.message);routeAlts=[];renderAltSelector();computeRouteLegacy(true);
@@ -4775,7 +4724,7 @@ function restoreState(){
         polys=savedPolys(r.path,r.color);
         const a=r.path[0],b=r.path[r.path.length-1];
         markers=[a,b].map((p,k)=>zoomPin(new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4})));
-        if(!savedOn(r)){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
+        if(r.visible===false){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
       }
       savedRoutes.push(Object.assign({},r,{polys,markers,visible:r.visible!==false}));
     });
@@ -4855,7 +4804,7 @@ async function setSpotLayer(k,on){spotOn[k]=on;const d=SPOT_DEFS[k];
     if(activeTab==='custom')try{buildCustomPanel();}catch(e){}}
   else{clearArr(spotMarkers[k]);if(k==='shin')shkLineShow(false);}
   renderLayerPanel();}
-function toggleSavedRoute(i){const r=savedRoutes[i];if(!r)return;r.visible=!r.visible;r.polys.forEach(p=>p.setMap(savedOn(r)?map:null));r.markers.forEach(m=>m.setMap(savedOn(r)?map:null));renderLayerPanel();}
+function toggleSavedRoute(i){const r=savedRoutes[i];if(!r)return;r.visible=!r.visible;r.polys.forEach(p=>p.setMap(r.visible?map:null));r.markers.forEach(m=>m.setMap(r.visible?map:null));renderLayerPanel();}
 function deleteSavedRoute(i){const r=savedRoutes[i];if(!r)return;r.polys.forEach(p=>p.setMap(null));r.markers.forEach(m=>m.setMap(null));savedRoutes.splice(i,1);renderLayerPanel();renderSettlePanel();persistState();}
 // ===== 複数車両モード：全車両の費用合計を全同行者で均等割り勘 =====
 function addManualVehicle(){savedRoutes.push({id:Date.now(),label:'追加の費用',name:'追加の費用',polys:[],markers:[],color:ROUTE_COLORS[savedRoutes.length%ROUTE_COLORS.length],distKm:0,trafSec:0,toll:0,gas:0,other:0,total:0,people:1,manual:true,split:true,visible:true});renderSettlePanel();renderLayerPanel();persistState();}
@@ -4952,7 +4901,7 @@ function renderLayerPanel(){
   const nCar=savedRoutes.filter(r=>!r.manual).length;savedRoutes.forEach(r=>{if(r.car&&(r.car>nCar||r.car<1))r.car=null;});   // 号車No.はルートの数まで（ルートを消して数が減ったら外す）
   savedRoutes.forEach((r,i)=>{
     if(r.manual)return;   // 割り勘の「追加の費用」は地図に出ないのでレイヤーには並べない
-    h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${r.car?`<span class="car-no" style="background:${r.color}">${r.car}号車</span>`:''}${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${freeMap()?'標準の地図で表示します':`${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・${r.toll?'高速¥'+r.toll.toLocaleString():'高速なし'}`}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
+    h+=`<div class="ly-item ly-rt-item"><span class="ly-sw ly-rt${r.visible?' on':''}" data-i="${i}" style="border:1px solid ${r.color};"></span><span class="ly-name" style="color:${r.color}">${r.car?`<span class="car-no" style="background:${r.color}">${r.car}号車</span>`:''}${escapeHtml(r.name||r.label)}<br><small style="color:var(--muted);font-weight:500;">${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}・${r.toll?'高速¥'+r.toll.toLocaleString():'高速なし'}</small></span><button class="ly-color rt-color" data-i="${i}" style="background:${r.color};" title="ルートの色を変更（6色から選択）"></button><button class="ly-del" data-d="${i}" title="この車両を削除"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
     h+=`<div class="ly-acts"><button class="ly-btn ly-ren" data-e="${i}" title="この車両の表示名を変えます">${SVG_PEN}名前を変更</button>${(r.pts&&r.pts.length)?`<button class="ly-btn ly-reedit" data-ed="${i}" title="この車両の地点をルートタブに読み込み、経由地や順番を編集します">${SVG_ROUTE}行程を再編集</button>`:''}${nCar>=2?`<label class="ly-btn ly-car" title="複数台で走るときの号車No.（1台のドライブを区切ったルートには同じ番号を付けるか、なしのまま）">号車<select data-car="${i}" aria-label="号車No."><option value="">なし</option>${Array.from({length:nCar},(_,k)=>`<option value="${k+1}"${r.car===k+1?' selected':''}>${k+1}号車</option>`).join('')}</select></label>`:''}</div>`;
   });
   if(FEST){   // 本祭支援ツール：構内の動線を要素ごとに表示/非表示（ごみ箱で一括削除）。非表示（既定）のときもここからONにできる
@@ -5046,7 +4995,7 @@ function rebuildSavedRouteObj(r){ // 保存ルート1件を地図に復元（res
     polys=savedPolys(r.path,r.color);
     const a=r.path[0],b=r.path[r.path.length-1];
     markers=[a,b].map((p,k)=>zoomPin(new google.maps.Marker({position:p,map,icon:pinIcon(r.color,1.4),label:{text:k===0?'出':'着',fontSize:'10px',color:'#fff',fontWeight:'700'},zIndex:4})));
-    if(!savedOn(r)){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
+    if(r.visible===false){polys.forEach(p=>p.setMap(null));markers.forEach(m=>m.setMap(null));}
   }
   return Object.assign({},r,{polys,markers,visible:r.visible!==false});
 }
@@ -5139,7 +5088,6 @@ function routesApiBody(pts,opts,pref){
   return b;
 }
 async function routesApiFetch(body,key){
-  if(freeMap())throw new Error('無料版の地図では、ルートを計算できません');
   const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':ROUTES_API_FIELDS},body:JSON.stringify(body)});
   const j=await res.json();
   if(!res.ok||!j.routes||!j.routes.length)throw new Error((j.error&&j.error.message)||('Routes API HTTP '+res.status));
@@ -5460,13 +5408,11 @@ function stampToll(j,ms){if(FEST)return j;const t0=ms>Date.now()?ms:Date.now();
   return j;}
 function segColor(spdKmh,hw){if(spdKmh<20)return COL_JAM;if(spdKmh<40)return COL_SLOW;return hw?COL_HW:cssvar('--route');}
 function computeRouteLegacy(fellback){
-  if(freeMap())return;
   if(points.length<2){clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');updatePrefHint();return;}
   updatePrefHint();showStatus('Googleでルート計算中…',true);
   const svc=new google.maps.DirectionsService();
   const LL=p=>{const q=rtLL(p);return {lat:q.lat,lng:q.lng};},wp=points.slice(1,-1).map(p=>({location:LL(p),stopover:true}));
   svc.route({origin:LL(points[0]),destination:LL(points[points.length-1]),waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{
-    if(freeMap())return;
     if(status!=='OK'||!res.routes||!res.routes[0]){showStatus('ルート取得失敗: '+status,false);hideStatusLater();return;}
     const r=res.routes[0],legs=r.legs;
     let dist=0,base=0,traf=0;const legArr=[],legTraf=[],legStepArr=[];
@@ -6802,7 +6748,6 @@ function updateToolBtn(){['toolBtn','toolFab'].forEach(k=>{const b=document.getE
 function renderToolMenu(){
   const set=(id,on,busy)=>{const el=document.getElementById(id);if(!el)return;el.classList.toggle('on',!!on);el.classList.toggle('busy',!!busy);};
   set('tmRain',rainOn);set('tmSnow',snowOn);set('tmLP',lpOn);set('tmTraffic',trafficOn);
-  {const tr=document.getElementById('tmTraffic'),off=!FEST&&baseType==='osm';if(tr){tr.disabled=off;tr.classList.toggle('osm-off',off);tr.title=off?'無料版の地図では使えません':'';}}   /* 渋滞の色は Google の地図にしか描かれない */
   set('tmWeather',wxOn);set('tmTsunami',tsunamiOn);set('tmQuake',quakeOn);set('tmSpecial',specialOn);try{set('tmTaxi',taxiOn);}catch(e){}
   try{if(FEST){set('tmFestCampus',festCampusOn);set('tmFestTerrain',festTerrainOn);set('tmFestFac',festFacOn);set('tmFestOsm',festOsmOn);set('tmFestAwake',awakeOn);}else set('tmAwake',awakeOn);}catch(e){}updateToolBtn();
 }
@@ -7005,7 +6950,6 @@ function toggleTraffic(){
   if(!map){showStatus('地図の準備ができていません',false);hideStatusLater();return;}
   const ft=FEST&&festTerrainOn&&festBase==='3d';   // 本祭支援ツールの3D+：渋滞の表示中は高低差なしで描く
   if(trafficOn){if(trafficLayer)trafficLayer.setMap(null);trafficOn=false;renderToolMenu();if(ft)festTerrainChanged();showStatus('リアルタイム渋滞 OFF',false);hideStatusLater();return;}
-  if(!FEST&&baseType==='osm')return;   // 無料版の地図では使えない
   if(!trafficLayer)trafficLayer=new google.maps.TrafficLayer({autoRefresh:true});
   trafficLayer.setMap(map);trafficOn=true;renderToolMenu();if(ft)festTerrainChanged();
   showStatus(ft?'リアルタイム渋滞 ON：表示中は高低差なし':'リアルタイム渋滞 ON',false);hideStatusLater();
@@ -8113,7 +8057,6 @@ const SUB_TYPES=['convenience_store','atm','store','restaurant','cafe','food','b
 const MAIN_TYPES=['train_station','transit_station','subway_station','light_rail_station','bus_station','airport','shopping_mall','department_store','stadium','university','hospital','park','tourist_attraction','amusement_park','zoo','aquarium','lodging','city_hall','local_government_office'];
 function placeScore(p){const t=p.types||[];let s=0;t.forEach(x=>{if(MAIN_TYPES.includes(x))s+=5;if(SUB_TYPES.includes(x))s-=4;});if(t.includes('point_of_interest')&&s===0)s+=1;return s;}
 function dedupePlaces(res,q){
-  if(res[0]&&res[0]._free)return res;   // 無料版の地図の検索は、合っている順に並べてある
   const seen=new Map();
   res.forEach(p=>{const key=(p.name||'')+'|'+(p.types||[]).slice(0,1).join();const sc=placeScore(p);if(!seen.has(key)||sc>seen.get(key)._sc){p._sc=sc;seen.set(key,p);}});
   let arr=[...seen.values()];
@@ -8160,7 +8103,8 @@ function textSearchItems(q){return new Promise(res=>{
   });
 });}
 function geocodeItems(q){return new Promise(res=>{
-  try{geoCode({address:q,language:'ja',region:'jp'},(r,st)=>{
+  try{if(!_geocoder)_geocoder=new google.maps.Geocoder();}catch(e){return res([]);}
+  _geocoder.geocode({address:q,language:'ja',region:'jp'},(r,st)=>{
     if(st!==google.maps.GeocoderStatus.OK||!r||!r.length)return res([]);
     const out=[];
     for(const g of r){
@@ -8172,7 +8116,7 @@ function geocodeItems(q){return new Promise(res=>{
       if(out.length>=3)break;
     }
     res(out);
-  });}catch(e){res([]);}
+  });
 });}
 function mergeSearchItems(pois,addrs){ // 住所結果を上に。POIとほぼ同座標の住所は重複として除外
   const near=(a,b)=>Math.abs(a.lat-b.lat)<3e-4&&Math.abs(a.lng-b.lng)<3e-4;
@@ -8511,7 +8455,7 @@ document.getElementById('geoBtn').onclick=doGeocode;
   gi.addEventListener('blur',()=>setTimeout(()=>{if(!gi.value.trim()){gb.classList.remove('show');gb.innerHTML='';}},220));
 })();
 (function(){const ts=document.getElementById('topSearch'),tc=document.getElementById('topClear');
-  ts.addEventListener('input',()=>{tc.classList.toggle('show',!!ts.value);clearTimeout(topSearchTimer);topSearchTimer=setTimeout(doTopSearch,freeMap()?600:350);});
+  ts.addEventListener('input',()=>{tc.classList.toggle('show',!!ts.value);clearTimeout(topSearchTimer);topSearchTimer=setTimeout(doTopSearch,350);});
   ts.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(topSearchTimer);doTopSearch();}});
   ts.addEventListener('focus',()=>{if(!ts.value.trim())doTopSearch();}); // フォーカスで検索履歴を表示
   ts.addEventListener('blur',()=>setTimeout(()=>{if(!ts.value.trim()){const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';}},220));
@@ -8541,7 +8485,7 @@ function visFitPad(base){base=base||40;const W=innerWidth,H=mapBtm();let pad={to
   return pad;}
 function toggleRouteSheet(){routeSheet.classList.toggle('collapsed');if(lastDistanceKm!=null)updateCost();}
 let didAutoCollapse=false; // 自動折りたたみは1ルートにつき初回のみ（経由地追加のたびに閉じない）
-function maybeCollapse(){if(freeMap()||didAutoCollapse||routeSheet.classList.contains('side'))return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
+function maybeCollapse(){if(didAutoCollapse||routeSheet.classList.contains('side'))return;if(points.length>=2&&!routeSheet.contains(document.activeElement)){routeSheet.classList.add('collapsed');didAutoCollapse=true;if(lastDistanceKm!=null)updateCost();}}
 document.getElementById('rsGrab').onclick=e=>{e.stopPropagation();toggleRouteSheet();};
 document.getElementById('rsPeek').onclick=e=>{e.stopPropagation();toggleRouteSheet();};   /* 畳むと帯を作り直すため、押した▼がページから外れてシート全体の「畳まれていたら開く」に拾われ、開き直していた */
 // 収納中はシートのどこをタップしても開く（グラブ/ピークだけでなく余白も。判定を広く）
@@ -8739,7 +8683,6 @@ function runEvac(){
   if(evacBusy)return;
   if(!window.google||!google.maps||typeof map==='undefined'||!map){showStatus('地図の準備ができていません（APIキーをご確認ください）',false);hideStatusLater();return;}
   if(!navigator.geolocation){showStatus('この端末は位置情報に対応していません',false);hideStatusLater();return;}
-  if(freeMap())setBase('map',true,true);   // 避難の経路は Google で出すので、標準の地図に切り替える（次に開いたときは無料版に戻る）
   evacBusy=true;showStatus('現在地を取得中…',true);
   navigator.geolocation.getCurrentPosition(pos=>{
     const lat=pos.coords.latitude,lng=pos.coords.longitude;evacOrigin={lat,lng};try{locWx(lat,lng,true);}catch(e){}
@@ -8779,7 +8722,7 @@ function showEvacResult(){ // 選択中の移動手段で「約10分圏内の最
 function evacRouteTo(dest,mode,color,weight,metaId,setPl){ // DirectionsServiceで経路描画＋所要をmetaへ。失敗時は直線点線
   const modeL=mode==='WALKING'?'徒歩':'車';
   new google.maps.DirectionsService().route({origin:evacOrigin,destination:{lat:dest.lat,lng:dest.lng},travelMode:google.maps.TravelMode[mode]},(res,status)=>{
-    if(freeMap())return;const meta=document.getElementById(metaId);
+    const meta=document.getElementById(metaId);
     if(status==='OK'&&res&&res.routes[0]){const leg=res.routes[0].legs[0];setPl(new google.maps.Polyline({path:res.routes[0].overview_path,strokeColor:color,strokeWeight:weight,strokeOpacity:.9,map,zIndex:9}));if(meta)meta.innerHTML='<b>'+modeL+'</b>：約'+leg.duration.text+'・'+leg.distance.text;}
     else{setPl(new google.maps.Polyline({path:[evacOrigin,{lat:dest.lat,lng:dest.lng}],strokeOpacity:0,map,zIndex:8,icons:[{icon:{path:'M 0,-1 0,1',strokeColor:color,strokeOpacity:1,scale:3},offset:'0',repeat:'12px'}]}));if(meta)meta.textContent='（'+modeL+'経路を取得できませんでした。直線方向を表示）';}
     fitEvac();
@@ -9643,9 +9586,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=24"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=8','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=9','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
 </body>
 </html>
