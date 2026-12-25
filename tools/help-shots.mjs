@@ -2,6 +2,7 @@
 // 使い方: node tools/help-shots.mjs [出力先] [撮る図の名前,…]
 // 空のプロファイルの Chrome を裏側で動かす（ふだんの Chrome の履歴・ログインには触れない）。位置情報は東京駅に固定。
 import {spawn,execFileSync} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+if(process.env.REAL_GOOGLE_OK!=='1'){console.error('この道具は、本物のGoogleの地図・検索・経路を呼びます（利用料の対象。1回で数十回）。動かすときは REAL_GOOGLE_OK=1 を付けてください。画面の確認だけなら tools/offline-test.mjs を使います');process.exit(9);}
 const OUT=path.resolve(process.argv[2]||'help-img'),ONLY=(process.argv[3]||'').split(',').filter(Boolean);
 const APP='https://ysnagaeiku-byte.github.io/tabi-map/index-google.html';
 const TERMS=(/const TERMS_VER='([\d-]+)'/.exec(fs.readFileSync(new URL('../index-google.html',import.meta.url),'utf8'))||[])[1];   // 利用規約は同意済みとして開く

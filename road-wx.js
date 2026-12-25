@@ -91,6 +91,7 @@
     return L.map(x=>{const c=wxDay.get(x.k),d=c&&c.days.find(q=>q.d===dayOf(x.t));return d?{t:x.t,k:x.k,name:x.name,ak:x.ak,p:locs[x.i],d}:null;}).filter(Boolean);
   }
   const cmS=(v,h)=>v==null||v<=0?'':h?(v<1?'0.1cm未満':(Math.round(v)/10)+'cm'):v<10?'1cm未満':Math.round(v/10)+'cm';   // ミリ → センチ（値は変えずに、単位だけ）
+  // 日本の1日ごとの予報は、雪の日でも降雪量が0で返る（2026-12-26 に確認）。雪の天気で量が無いときは「なし」と書かず、欄ごと出さない
   const isSnow=d=>d.s>0||/SNOW/.test(d.k),spG=d=>isSnow(d)?'s':d.lo!=null&&d.lo<=0?'cold':'',spT=d=>(d.t||'予報なし')+(d.s>0?'　1日に'+cmS(d.s):''),deg=(a,b)=>a==null||b==null?'':(Math.round(a)+'〜'+Math.round(b)+'℃').replace(/-/g,'−');
   const near=(a,t)=>a.reduce((m,x)=>!m||Math.abs(x.t-t)<Math.abs(m.t-t)?x:m,null);
   // 1地点・1時刻：降雪量はその時刻を含む3時間、気温と積雪深はいちばん近い時刻の発表値
@@ -189,7 +190,7 @@
   const WN_SRC='気象データ提供：<a href="https://jp.weathernews.com/" target="_blank" rel="noopener">株式会社ウェザーニューズ</a>（Google Maps）';
   function spotPop(s,i){const d=s.d;
     return `<div class="popup"><h3 class="rwx-c ${spG(d)}">${esc(spT(d))}</h3><div class="meta">${esc(s.name)}・${md(s.t)} ${hm(s.t)}ごろ通過</div>`
-      +`<div class="rwx-sd">${cell('1日の降雪量',d.s==null?'':cmS(d.s)||'なし')}${cell('最低〜最高気温',deg(d.lo,d.hi))}${cell('降水確率',d.p==null?'':d.p+'%')}</div>`
+      +`<div class="rwx-sd">${cell('1日の降雪量',d.s>0?cmS(d.s):isSnow(d)||d.s==null?'':'なし')}${cell('最低〜最高気温',deg(d.lo,d.hi))}${cell('降水確率',d.p==null?'':d.p+'%')}</div>`
       +(s.t-Date.now()<72*36e5?`<div class="rwx-hr"><button type="button" onclick="roadWx.hourly(this,${i})">通る前後の1時間ごと</button></div>`:'')
       +`<div class="meta" style="margin-top:7px;font-size:10.5px;">この日1日の予報　${WN_SRC}</div></div>`;}
   async function hourly(btn,i){const s=cache&&cache.x.spots[i],w=btn.parentNode;if(!s)return;btn.disabled=true;btn.textContent='読み込み中…';

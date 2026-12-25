@@ -2535,7 +2535,7 @@ function travelText(html){
 function flatRoad(html){const t=travelText(html);for(const f of FLAT_ROADS){if(f.re.test(t))return f;}return null;}
 const CUSTOM_OPTIONS=FEST?['onsen','parking','fuel']   // 本祭支援ツールでは宿泊・SA/PA・道の駅・コンビニ・飲食店は出さない
   :RAIL?['onsen','hotel','conveni','food']   // 鉄道マップ：駐車場・SA/PA・道の駅・ガソリンスタンドは出さない
-  :['onsen','parking','sapa','fuel'];   // 宿泊施設・飲食店・道の駅・コンビニは出さない
+  :['onsen','parking','fuel'];   // 宿泊施設・飲食店・道の駅・コンビニ・SA/PA は出さない（SA/PA は機能メニューの「SA/PA検索」で探す）
 const ONSEN_GO=[
   {name:'登別温泉',lat:42.49,lng:141.15,area:'北海道',note:'温泉のデパート',s:5,tax:311074},
   {name:'定山渓温泉',lat:42.967,lng:141.162,area:'北海道',note:'札幌の奥座敷',s:5,tax:373619},
@@ -2868,7 +2868,69 @@ const ONSEN_GO=[
   {name:'川内高城温泉',lat:31.916,lng:130.256,area:'鹿児島',note:'西郷どんの湯',s:1},
   {name:'紫尾温泉',lat:32.000,lng:130.400,area:'鹿児島',note:'神の湯',s:1},
   {name:'日当山温泉',lat:31.763,lng:130.754,area:'鹿児島',note:'隼人の湯',s:1},
-  {name:'尾之間温泉',lat:30.241,lng:130.549,area:'鹿児島',note:'屋久島の湯',s:1}
+  {name:'尾之間温泉',lat:30.241,lng:130.549,area:'鹿児島',note:'屋久島の湯',s:1},
+  // 2026-12-26 追加（座標はウィキペディア・国土地理院・OpenStreetMap で照合）
+  {name:'ほったらかし温泉',lat:35.706,lng:138.652,area:'山梨',note:'富士山と夜景の露天風呂',s:3},
+  {name:'奈良田温泉',lat:35.577,lng:138.300,area:'山梨',note:'南アルプスの秘湯',s:1},
+  {name:'地獄谷温泉',lat:36.733,lng:138.461,area:'長野',note:'野猿公苑のそば',s:1},
+  {name:'熊の湯温泉',lat:36.684,lng:138.495,area:'長野',note:'志賀高原の緑の湯',s:1},
+  {name:'七味温泉',lat:36.660,lng:138.473,area:'長野',note:'信州高山の渓谷',s:1},
+  {name:'高峰温泉',lat:36.410,lng:138.460,area:'長野',note:'標高2000mの雲上の湯',s:1},
+  {name:'奥蓼科温泉郷',lat:36.034,lng:138.310,area:'長野',note:'信玄の隠し湯',s:1},
+  {name:'早太郎温泉',lat:35.744,lng:137.888,area:'長野',note:'中央アルプスのふもと',s:2},
+  {name:'松代温泉',lat:36.574,lng:138.210,area:'長野',note:'黄金色のにごり湯',s:1},
+  {name:'切明温泉',lat:36.809,lng:138.620,area:'長野',note:'河原を掘る秋山郷の湯',s:1},
+  {name:'養老牛温泉',lat:43.588,lng:144.724,area:'北海道',note:'シマフクロウの里',s:1},
+  {name:'羅臼温泉',lat:44.032,lng:145.156,area:'北海道',note:'知床の熊の湯',s:1},
+  {name:'然別湖畔温泉',lat:43.274,lng:143.104,area:'北海道',note:'標高800mの湖のほとり',s:1},
+  {name:'豊平峡温泉',lat:42.950,lng:141.156,area:'北海道',note:'広い露天とインドカレー',s:2},
+  {name:'青荷温泉',lat:40.571,lng:140.730,area:'青森',note:'ランプの宿',s:1},
+  {name:'薬研温泉',lat:41.383,lng:141.068,area:'青森',note:'下北の渓流の湯',s:1},
+  {name:'泥湯温泉',lat:38.993,lng:140.613,area:'秋田',note:'山あいの白い湯',s:1},
+  {name:'蒸ノ湯温泉',lat:39.977,lng:140.819,area:'秋田',note:'八幡平のふけの湯',s:1},
+  {name:'大沢温泉',lat:39.436,lng:141.015,area:'岩手',note:'宮沢賢治ゆかりの湯治場',s:2},
+  {name:'藤七温泉',lat:39.942,lng:140.861,area:'岩手',note:'標高1400mの露天風呂',s:1},
+  {name:'国見温泉',lat:39.728,lng:140.793,area:'岩手',note:'緑色の湯',s:1},
+  {name:'網張温泉',lat:39.822,lng:140.938,area:'岩手',note:'岩手山のふもと',s:1},
+  {name:'峩々温泉',lat:38.144,lng:140.500,area:'宮城',note:'胃腸の名湯',s:1},
+  {name:'鬼首温泉',lat:38.803,lng:140.670,area:'宮城',note:'間欠泉のある高原',s:1},
+  {name:'姥湯温泉',lat:37.761,lng:140.222,area:'山形',note:'崖下の一軒宿',s:1},
+  {name:'滑川温泉',lat:37.782,lng:140.227,area:'山形',note:'滝の近くの秘湯',s:1},
+  {name:'木賊温泉',lat:37.062,lng:139.485,area:'福島',note:'川べりの岩風呂',s:1},
+  {name:'甲子温泉',lat:37.181,lng:139.992,area:'福島',note:'大岩風呂',s:1},
+  {name:'野地温泉',lat:37.669,lng:140.268,area:'福島',note:'磐梯吾妻の高原',s:1},
+  {name:'北温泉',lat:37.124,lng:139.996,area:'栃木',note:'天狗の湯',s:1},
+  {name:'尻焼温泉',lat:36.648,lng:138.643,area:'群馬',note:'川がまるごと露天風呂',s:1},
+  {name:'赤城温泉',lat:36.507,lng:139.180,area:'群馬',note:'赤城山のにごり湯',s:1},
+  {name:'霧積温泉',lat:36.406,lng:138.668,area:'群馬',note:'碓氷の一軒宿',s:1},
+  {name:'小涌谷温泉',lat:35.233,lng:139.051,area:'神奈川',note:'箱根ユネッサンの近く',s:2},
+  {name:'貝掛温泉',lat:36.873,lng:138.770,area:'新潟',note:'目の湯',s:1},
+  {name:'関温泉',lat:36.905,lng:138.162,area:'新潟',note:'妙高の赤い湯',s:1},
+  {name:'みくりが池温泉',lat:36.582,lng:137.596,area:'富山',note:'標高2410mの温泉宿',s:1},
+  {name:'白峰温泉',lat:36.174,lng:136.627,area:'石川',note:'白山のふもとの総湯',s:1},
+  {name:'福地温泉',lat:36.225,lng:137.529,area:'岐阜',note:'奥飛騨の古民家の宿',s:1},
+  {name:'平瀬温泉',lat:36.175,lng:136.903,area:'岐阜',note:'白川郷の湯',s:1},
+  {name:'北川温泉',lat:34.834,lng:139.076,area:'静岡',note:'波打ちぎわの露天風呂',s:1},
+  {name:'雲見温泉',lat:34.724,lng:138.744,area:'静岡',note:'海ごしの富士山',s:1},
+  {name:'蓮台寺温泉',lat:34.698,lng:138.921,area:'静岡',note:'下田の奥の湯',s:1},
+  {name:'伊豆山温泉',lat:35.112,lng:139.086,area:'静岡',note:'走り湯',s:2},
+  {name:'湯ノ口温泉',lat:33.864,lng:135.889,area:'三重',note:'トロッコで行く湯',s:1},
+  {name:'武田尾温泉',lat:34.853,lng:135.300,area:'兵庫',note:'武庫川の渓谷',s:1},
+  {name:'花山温泉',lat:34.230,lng:135.212,area:'和歌山',note:'濃い炭酸の湯',s:1},
+  {name:'鹿野温泉',lat:35.465,lng:134.052,area:'鳥取',note:'城下町の湯',s:1},
+  {name:'鷺の湯温泉',lat:35.380,lng:133.196,area:'島根',note:'足立美術館のとなり',s:1},
+  {name:'真賀温泉',lat:35.138,lng:133.716,area:'岡山',note:'美作の湧きたての湯',s:1},
+  {name:'七里田温泉',lat:33.070,lng:131.330,area:'大分',note:'泡のつくラムネの湯',s:1},
+  {name:'寒の地獄温泉',lat:33.114,lng:131.227,area:'大分',note:'冷たい霊泉',s:1},
+  {name:'亀川温泉',lat:33.326,lng:131.489,area:'大分',note:'別府八湯のひとつ',s:1},
+  {name:'観海寺温泉',lat:33.283,lng:131.474,area:'大分',note:'別府湾を見下ろす湯',s:2},
+  {name:'地獄温泉',lat:32.861,lng:131.036,area:'熊本',note:'泥湯・すずめの湯',s:1},
+  {name:'わいた温泉郷',lat:33.156,lng:131.136,area:'熊本',note:'湯けむりの里',s:1},
+  {name:'下田温泉（天草）',lat:32.425,lng:130.012,area:'熊本',note:'夕日の温泉街',s:1},
+  {name:'筑後川温泉',lat:33.359,lng:130.808,area:'福岡',note:'鵜飼の里',s:1},
+  {name:'入来温泉',lat:31.824,lng:130.437,area:'鹿児島',note:'武家屋敷の町',s:1},
+  {name:'平内海中温泉',lat:30.231,lng:130.483,area:'鹿児島',note:'干潮のときだけの露天風呂',s:1},
+  {name:'鰻温泉',lat:31.228,lng:130.611,area:'鹿児島',note:'西郷隆盛ゆかりの湯',s:1},
 ];
 const VEH={kei:0.8,normal:1.0,mid:1.2,large:1.65,xl:2.75},VEHLBL={kei:'軽',normal:'普通車',mid:'中型',large:'大型',xl:'特大'};
 const DARK_STYLE=[{elementType:'geometry',stylers:[{color:'#1d2330'}]},{elementType:'labels.text.stroke',stylers:[{color:'#1d2330'}]},{elementType:'labels.text.fill',stylers:[{color:'#9aa3af'}]},{featureType:'water',elementType:'geometry',stylers:[{color:'#0c0e13'}]},{featureType:'road',elementType:'geometry',stylers:[{color:'#2a313d'}]},{featureType:'road.highway',elementType:'geometry',stylers:[{color:'#3a4150'}]},{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit',stylers:[{visibility:'off'}]}];
@@ -3157,6 +3219,20 @@ let vehType='normal', tollKmAuto=true, currentTheme='light', routePref='fast';
 let advSearch=(!FEST&&localStorage.getItem('tabi_advsearch')==='1'); // 高度な検索：ピンタップ時に詳細(営業時間/電話/サイト/写真=課金増)を自動取得。既定オフ
 const _placeReg={}; // place_id -> {place,cat}（オンデマンド詳細取得用）
 
+// ===== Googleへの同じ問い合わせをまとめる（利用回数を減らす） =====
+// 画面を開いている間だけ結果を控え、同じ検索・同じ経路には控えで答える（端末には保存しない）。返事を待っている間の同じ問い合わせも1回にする。失敗は控えない
+const apiMemo=new Map(),MEMO_PL=30*60000,MEMO_RT=5*60000;   // 場所の検索＝30分、経路＝5分（渋滞が変わるため短い）
+function memoTrim(p,n){const k=[...apiMemo.keys()].filter(x=>x[0]===p);while(k.length>n)apiMemo.delete(k.shift());}
+function memoCall(key,go,cb){const cp=r=>Array.isArray(r)?r.slice():r;let e=apiMemo.get(key);
+  if(e&&e.w){e.w.push(cb);return;}
+  if(e&&Date.now()-e.at<MEMO_PL){setTimeout(()=>cb(cp(e.r),e.s),0);return;}
+  e={w:[cb]};apiMemo.set(key,e);memoTrim(key[0],120);
+  go((r,s)=>{const w=e.w||[];e.w=null;if(s==='OK'||s==='ZERO_RESULTS')Object.assign(e,{r,s,at:Date.now()});else if(apiMemo.get(key)===e)apiMemo.delete(key);w.forEach(f=>{try{f(cp(r),s);}catch(x){console.error(x);}});});}
+function memoPlaces(svc){
+  const L=(o,n)=>o?new google.maps.LatLng(o).toUrlValue(n):'',B=b=>b&&b.toUrlValue?b.toUrlValue(4):b?JSON.stringify(b):'';
+  const K={textSearch:q=>'T'+[q.query,L(q.location,1),q.radius||'',B(q.bounds),q.type||''].join('|'),nearbySearch:q=>'N'+[q.keyword||'',q.type||'',L(q.location,3),q.radius||'',B(q.bounds)].join('|'),getDetails:q=>'D'+q.placeId+'|'+(q.fields||[]).join()};
+  const o={};Object.keys(K).forEach(m=>o[m]=(q,cb)=>memoCall(K[m](q),f=>svc[m](q,f),cb));return o;}
+
 function clearArr(a){a.forEach(m=>m.setMap(null));a.length=0;}
 function llBounds(arr){const b=new google.maps.LatLngBounds();arr.forEach(p=>b.extend({lat:p.lat,lng:p.lng}));return b;}
 
@@ -3183,7 +3259,7 @@ window.initGMap=function(){
     ['domready','closeclick','close'].forEach(ev=>infoWindow.addListener(ev,()=>{festIwOpen=(ev==='domready');if(festB3d)setTimeout(()=>festB3d&&festB3d.requestRedraw(),30);}));}   // 試験用：建物などを押しても吹き出しに合わせて地図を動かさない
   infoWindow.addListener('closeclick',()=>{curInfoMarker=null;removeTempPin();}); // ×で閉じたら状態リセット＋仮ピンも消す
   if(!FEST)infoWindow.addListener('domready',iwClearTop);   // ドライブ版：吹き出しが上のバーに隠れない位置まで地図をずらす
-  placesSvc=new google.maps.places.PlacesService(map);
+  placesSvc=memoPlaces(new google.maps.places.PlacesService(map));
   map.addListener('click',(e)=>{const hadInfo=!!(infoWindow&&infoWindow.getMap());if(!hadInfo)panelTapClose();const tr=document.getElementById('topResults');if(tr)tr.classList.remove('show');closeInfo();removeTempPin();if(activeTab==='iso')setIsoCenter(e.latLng.lat(),e.latLng.lng());}); // 地図タップでポップアップも閉じる（×が上部UIに隠れても確実に閉じられる）
   // 詳細（InfoWindow）の余白＝ボタン/リンク以外をクリックしても閉じる（×が小さく押しにくい対策）
   document.addEventListener('click',(ev)=>{
@@ -3304,7 +3380,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.11.0';
+const APP_VERSION='1.12.0';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3487,7 +3563,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=46';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=47';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -5107,10 +5183,16 @@ function routesApiBody(pts,opts,pref){
   return b;
 }
 async function routesApiFetch(body,key){
-  const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':ROUTES_API_FIELDS},body:JSON.stringify(body)});
-  const j=await res.json();
-  if(!res.ok||!j.routes||!j.routes.length)throw new Error((j.error&&j.error.message)||('Routes API HTTP '+res.status));
-  return j;
+  const b=JSON.stringify(body),k='R'+b;let e=apiMemo.get(k);
+  if(!e||Date.now()-e.at>MEMO_RT){
+    e={at:Date.now(),p:(async()=>{
+      const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':ROUTES_API_FIELDS},body:b});
+      const t=await res.text();let j={};try{j=JSON.parse(t);}catch(x){}
+      if(!res.ok||!j.routes||!j.routes.length)throw new Error((j.error&&j.error.message)||('Routes API HTTP '+res.status));
+      return t;})()};
+    apiMemo.set(k,e);memoTrim('R',12);e.p.catch(()=>{if(apiMemo.get(k)===e)apiMemo.delete(k);});
+  }
+  return JSON.parse(await e.p);   // 受け取った側が書き足すので、毎回つくり直して渡す
 }
 async function routeViaRoutesAPI(opts){
   opts=opts||{};
@@ -6570,7 +6652,12 @@ function isHwyAt(t){let hw=false;for(const e of (lastEvents||[])){if(e.t>t)break
 // 地点→ルートtimeline上の最寄り点（駆動秒tとルート線からの距離m）
 // tt を渡すと、その前後30分に通る所を優先する（往復で同じ場所を2回通るとき、行きと帰りを取り違えない）
 function routeTimeOf(la,ln,tt){const rp=buildRestPath();if(!rp)return null;let best=null,bd=Infinity,nb=null,nd=2500;for(const p of rp){const d=distMeters({lat:la,lng:ln},{lat:p.lat,lng:p.lng});if(d<bd){bd=d;best=p;}if(tt!=null&&d<nd&&Math.abs(p.t-tt)<=1800){nd=d;nb=p;}}return nb?{t:nb.t,off:nd}:best?{t:best.t,off:bd}:null;}
-function pNearby(req){return new Promise(res=>{placesSvc.nearbySearch(req,(r,s)=>res((s===google.maps.places.PlacesServiceStatus.OK&&r)?r:[]));});}
+// 休憩地の検索：前に調べた場所のすぐ近く（半径の15%以内）なら、前の結果を使う（出発時刻の変更や別の候補で、ほぼ同じ所を調べ直さない）
+const restNear=[];
+function pNearby(req){const c=new google.maps.LatLng(req.location),la=c.lat(),ln=c.lng(),kw=(req.keyword||'')+'|'+(req.type||'')+'|'+req.radius;
+  const h=restNear.find(x=>x.kw===kw&&Date.now()-x.at<MEMO_PL&&distMeters(x,{lat:la,lng:ln})<req.radius*.15);if(h)return h.p.then(r=>r.slice());
+  const e={kw,lat:la,lng:ln,at:Date.now()};e.p=new Promise(res=>placesSvc.nearbySearch(req,(r,s)=>{const S=google.maps.places.PlacesServiceStatus;if(s!==S.OK&&s!==S.ZERO_RESULTS){const i=restNear.indexOf(e);if(i>=0)restNear.splice(i,1);}res(s===S.OK&&r?r:[]);}));
+  restNear.push(e);if(restNear.length>60)restNear.shift();return e.p.then(r=>r.slice());}
 function sapaType(nm,data){const s=String(nm||'')+(data?data.name:'');if(/PA|パーキング/i.test(s)&&!/SA|サービス/i.test(nm||''))return 'PA';if(/SA|サービス/i.test(s))return 'SA';return 'SA/PA';}
 // 進行方向の推定（上り＝東京へ近づく側。全国の多くの高速で成立する近似）
 const TOKYO_LL={lat:35.681,lng:139.767};
@@ -8475,8 +8562,10 @@ document.getElementById('geoBtn').onclick=doGeocode;
   gi.addEventListener('blur',()=>setTimeout(()=>{if(!gi.value.trim()){gb.classList.remove('show');gb.innerHTML='';}},220));
 })();
 (function(){const ts=document.getElementById('topSearch'),tc=document.getElementById('topClear');
-  ts.addEventListener('input',()=>{tc.classList.toggle('show',!!ts.value);clearTimeout(topSearchTimer);topSearchTimer=setTimeout(doTopSearch,350);});
-  ts.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(topSearchTimer);doTopSearch();}});
+  ts.addEventListener('input',()=>{tc.classList.toggle('show',!!ts.value);clearTimeout(topSearchTimer);
+    const n=ts.value.trim().length;if(!FEST&&n===1){document.getElementById('topResults').classList.remove('show');return;}   // 1文字だけのときは、Enter で検索する
+    topSearchTimer=setTimeout(doTopSearch,FEST||!n?350:900);});   // 打っている途中の言葉では検索しない（Googleの利用回数を減らす）
+  ts.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();clearTimeout(topSearchTimer);doTopSearch();}});
   ts.addEventListener('focus',()=>{if(!ts.value.trim())doTopSearch();}); // フォーカスで検索履歴を表示
   ts.addEventListener('blur',()=>setTimeout(()=>{if(!ts.value.trim()){const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';}},220));
   tc.onclick=()=>{ts.value='';tc.classList.remove('show');const b=document.getElementById('topResults');b.classList.remove('show');b.innerHTML='';};
@@ -9446,7 +9535,7 @@ const TAXI_RIDE=!FEST&&!RAIL&&'DeviceMotionEvent' in window&&matchMedia('(pointe
 function taxiRide(){
   if(window.rideSense){rideSense.sync();return;}
   if(!TAXI_RIDE||taxiCfg.ride===false||document.getElementById('rideJs'))return;
-  const s=document.createElement('script');s.id='rideJs';s.src='ride-sense.js?v=1';s.onerror=()=>s.remove();document.head.appendChild(s);
+  const s=document.createElement('script');s.id='rideJs';s.src='ride-sense.js?v=2';s.onerror=()=>s.remove();document.head.appendChild(s);
 }
 // iPhone は、ボタンを押した瞬間にしかセンサーの許可をたずねられない。前に許可した人は、「タクシー」を押したときに続けてたずねる
 if(TAXI_RIDE&&typeof DeviceMotionEvent.requestPermission==='function')document.addEventListener('click',e=>{
@@ -9503,7 +9592,7 @@ function taxiBuildRcpt(){
   if(disc>0)h+=row('遠距離割引（1割）','-'+taxiFmt(disc)+'円');
   if(meet>0)h+=row('迎車回送料金',taxiFmt(meet)+'円');
   const rd=window.rideSense&&rideSense.result();
-  if(rd)h+='<div class="txm-rc-sep"></div>'+row('乗りごこち',rd.p+'点')+row('加速度の最大',rd.g.toFixed(2)+'G'+(rd.n?'（急な動き '+rd.n+'回）':''));
+  if(rd)h+='<div class="txm-rc-sep"></div>'+row('加速度の最大',rd.g.toFixed(2)+'G'+(rd.n?'（急な動き '+rd.n+'回）':''));
   h+='<div class="txm-rc-t"><span>合計</span><b>¥'+taxiFmt(unten-disc+meet)+'</b></div>';
   h+='<div class="txm-rc-n">走行 '+(taxiDist/1000).toFixed(2)+'km ／ 所要 '+taxiDurJ(taxiElapsed())+'（うち時間距離併用の対象 '+taxiDurJ(taxiSlowMs)+'）<br>'+A.name+'／'+(taxiAdv>taxiAdvBase+0.5?'深夜早朝割増の時間帯（距離を2割増しで計算）':'昼間料金')+'<br>たびマップ タクシーメーター（パロディ演出・領収書としての効力はありません）</div>';
   w.innerHTML=h;
@@ -9604,7 +9693,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=10"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=10"><\/script><script src="road-search.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=10"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=11"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
 if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=15','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>

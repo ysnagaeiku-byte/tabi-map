@@ -1,7 +1,7 @@
 /* 乗りごこち（加速度センサー）。タクシーメーターを出している間だけ動く（index-google.html の taxiShow が、スマホのときだけ読み込む）
    ・加速度＝重力を除いた、水平方向（前後・左右）の強さ。重力の向きから水平面を求めるので、スマホの置き方は問わない
-   ・玉は、体が感じる向きに動く（ブレーキ＝前、左カーブ＝右）。画面の上を車の進む向きに合わせて置いたとき
-   ・乗りごこちの点は、ゆれ（ISO 2631-1 の「不快でない」0.315m/s² から減点）と加速度の強い方で、1秒ごとに付けた点の平均。走っている間だけ数える
+   ・右の棒人間は、体が感じる向き（慣性の力）に倒れる。うしろ上から見た姿で、画面の奥（▲）＝前（ブレーキ＝奥、発車＝手前、左カーブ＝右）。画面の上を進む向きに合わせて置いたとき
+   ・「なめらか」などの言葉は、ゆれと加速度の強い方で決める（点数は出さない）
    ・値は端末の中だけで使い、送ったり保存したりしない */
 (function () {
   'use strict';
@@ -15,9 +15,12 @@
   .txm-ride{display:none;align-items:center;gap:11px;border-top:.5px solid var(--tx-sep);margin-top:9px;padding-top:9px;min-height:46px;}
   .txm-ride.show{display:flex;}
   #taxiMeter.mini .txm-ride,#taxiMeter.show-tbl .txm-ride,#taxiMeter.show-rcpt .txm-ride{display:none;}
-  .txm-ride .bl{flex:none;width:46px;height:46px;}
-  .txm-ride .bl .r{fill:rgba(118,118,128,.2);stroke:rgba(235,235,245,.26);stroke-width:1;}
-  .txm-ride .bl .c{fill:none;stroke:rgba(235,235,245,.2);stroke-width:1;}
+  .txm-ride .man{flex:none;width:84px;height:72px;margin:-5px -4px -4px 0;overflow:visible;}
+  .txm-ride .man .f{fill:rgba(118,118,128,.2);stroke:rgba(235,235,245,.24);stroke-width:1;}
+  .txm-ride .man .x{fill:none;stroke:rgba(235,235,245,.16);stroke-width:1;}
+  .txm-ride .man .fr{fill:rgba(235,235,245,.38);}
+  .txm-ride .man .sh{fill:none;stroke:rgba(0,0,0,.42);stroke-width:5;stroke-linecap:round;}
+  .txm-ride .man .bd{fill:none;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;}
   .txm-ride>div{flex:none;min-width:0;}
   .txm-ride i{display:block;font-style:normal;font-size:10px;font-weight:500;color:var(--tx-2);white-space:nowrap;margin-bottom:1px;}
   .txm-ride b{font-size:17px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;}
@@ -26,28 +29,50 @@
   .txm-ride .md{flex:1 1 auto;}
   .txm-ride .md b{display:block;font-size:12.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;}
   .txm-ride .md svg{display:block;width:100%;height:20px;margin-top:3px;}
-  .txm-ride .pt{text-align:right;}
   .txm-ride .ask{flex:1;min-height:38px;border:none;border-radius:12px;background:var(--tx-fill);color:#fff;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;padding:0 10px;}
   .txm-ride .ask svg{width:17px;height:17px;fill:none;stroke:var(--tx-y);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
   .txm-ride:not(.off) .ask,.txm-ride.off>:not(.ask){display:none;}`;
   document.head.appendChild(css);
   const box = document.createElement('div'); box.className = 'txm-ride off'; box.id = 'txmRide';
   box.innerHTML = `<button type="button" class="ask"><svg viewBox="0 0 24 24"><path d="M3 12h3l2.5-7 4 14 3-9 1.8 2H21"/></svg>乗りごこちを測る</button>
-    <svg class="bl" viewBox="-23 -23 46 46" aria-hidden="true"><circle class="r" r="22"/><circle class="c" r="11"/><path class="c" d="M-22 0H22M0-22V22"/><circle class="d" r="5" fill="#30d158"/></svg>
     <div class="gv"><i>加速度</i><b class="g">0.00</b><u>G</u></div>
     <div class="md"><b class="l">なめらか</b><svg viewBox="0 0 ${N - 1} 20" preserveAspectRatio="none" aria-hidden="true"><path class="sp" fill="none" stroke="#30d158" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div>
-    <div class="pt"><i>乗りごこち</i><b class="p">--</b><u>点</u></div>`;
+    <svg class="man" viewBox="-42 -54 84 72" aria-hidden="true"><ellipse class="f" rx="27" ry="17"/><path class="x" d="M-27 0H27M0-17V17"/><path class="fr" d="M-4.5-18.5 0-23 4.5-18.5z"/><path class="sh"/><path class="bd"/><circle class="hd"/></svg>`;
   subs.insertAdjacentElement('afterend', box);
-  const q = s => box.querySelector(s), D = { ball: q('.d'), g: q('.g'), l: q('.l'), sp: q('.sp'), p: q('.p') };
+  const q = s => box.querySelector(s), D = { g: q('.g'), l: q('.l'), sp: q('.sp'), sh: q('.sh'), bd: q('.bd'), hd: q('.hd') };
 
   let on = false, got = false, last = 0, draw = 0, sec = 0, half = 0;
-  let gr = null, hx = 0, hy = 0, lx = 0, ly = 0, lz = 0, vib = 0, pkS = 0, pkH = 0, lvG = 0, hist = [];
-  let sum = 0, cnt = 0, max = 0, hard = 0, hardT = 0;
+  let gr = null, hx = 0, hy = 0, lx = 0, ly = 0, lz = 0, vib = 0, pkH = 0, lvG = 0, hist = [];
+  let max = 0, hard = 0, hardT = 0, sec5 = 0;
   const lim = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
   const set = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   const size = () => { if (typeof taxiOffset === 'function') requestAnimationFrame(taxiOffset); };
   const moving = () => typeof taxiState !== 'undefined' && taxiState === 'run' && !taxiPaused && taxiSpeedNow() >= 5;
-  const bad = () => Math.max(lim(Math.sqrt(vib), .315, 2), lim(lvG, .08, .45));   // 0＝快適 〜 1＝とても不快
+  // 言葉の段階（0＝快適 〜 1＝とても不快）。特急電車くらいの動き（0.1G前後）は「なめらか」に入るようにしている
+  const VB = [.42, 2.4], GB = [.11, .52], bad = () => Math.max(lim(Math.sqrt(vib), ...VB), lim(lvG, ...GB));
+  // ---- 棒人間 ---- 立った人（足もとが中心、高さ1）を倒して、うしろ上から見た形にする。x＝右、y＝前（奥）、z＝上
+  const CS = Math.cos(.68), SN = Math.sin(.68), PX = 50, still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let mx = 0, my = 0, ux = 0, uy = 0, tx = 0, ty = 0, raf = 0, rt = 0;   // いまの傾き（ラジアン）・速さ・目標
+  const tilt = g => Math.min(1.3, .92 * (1 - Math.exp(-g / .17)) + Math.max(0, g - .3) * 1.7);   // 0.05G＝約13度、0.1G＝約23度、0.3G＝約44度。それより強いと、ほとんど倒れる
+  const scr = p => [p[0] * PX * (1 - p[1] * .16), -(p[2] * CS + p[1] * SN) * PX];   // 奥は少し細く
+  function pose() {
+    const a = Math.hypot(mx, my), dx = a ? mx / a : 0, dy = a ? my / a : 0, go = (b, len, k) => { const t = Math.min(1.5, a * k), h = Math.sin(t) * len; return [b[0] + dx * h, b[1] + dy * h, b[2] + Math.cos(t) * len]; };
+    const up = Math.max(0, a - .55) * .42, hip = go([0, 0, 0], .47, .72), nk = go(hip, .37, 1.04), hd = go(nk, .15, 1.25);
+    const sd = dx < 0 ? 1 : -1, legs = [-1, 1].map(s => [s * .1 - (s === sd ? dx * up * .7 : 0), s === sd ? -dy * up * .7 : 0, s === sd && Math.abs(dx) > .35 ? up : 0]);   // 大きく傾いたら、反対側の足が浮く
+    const sd2 = Math.abs(dx), sw = .16 + Math.min(1.25, a * (.5 + sd2 * .85)), fw = Math.min(1.9, a * 2.1) * dy * (1 - sd2 * .7), sh = [nk[0], nk[1], nk[2] - .05];
+    const hand = s => { const o = Math.sin(sw) * .36, r = Math.cos(sw) * .36; return [sh[0] + s * o + dx * .05, sh[1] + Math.sin(fw) * r, sh[2] - Math.cos(fw) * r]; };   // 左右に傾くと腕を広げ、前後に傾くと腕がその向きへ振れる
+    const L = (...p) => p.map((v, i) => (i ? 'L' : 'M') + scr(v).map(n => n.toFixed(1)).join(' ')).join(''), H = scr(hd);
+    D.bd.setAttribute('d', L(legs[0], hip, legs[1]) + L(hip, nk) + L(hand(-1), sh, hand(1)));
+    D.hd.setAttribute('cx', H[0].toFixed(1)); D.hd.setAttribute('cy', H[1].toFixed(1)); D.hd.setAttribute('r', (6.8 * (1 - hd[1] * .3)).toFixed(1));
+    D.sh.setAttribute('d', L([0, 0, 0], [hd[0] * .92 + .001, hd[1] * .92, 0]));   // 床の影＝倒れる向き
+  }
+  function swing(now) {   // ばねと同じ動きで、目標の傾きへ寄せる（少し行きすぎてから止まる）
+    raf = 0; const dt = Math.min(.05, rt ? (now - rt) / 1000 : .016), K = 120, C = still ? 22 : 13; rt = now;
+    for (let i = 0; i < 2; i++) { const h = dt / 2; ux += (K * (tx - mx) - C * ux) * h; uy += (K * (ty - my) - C * uy) * h; mx += ux * h; my += uy * h; }
+    pose(); if (on && (Math.hypot(tx - mx, ty - my) > .004 || Math.hypot(ux, uy) > .01)) raf = requestAnimationFrame(swing); else rt = 0;
+  }
+  // うしろ（手前）へは、画面の下にはみ出さないよう少し控えめに倒す
+  function lean(x, y) { const g = Math.hypot(x, y) / G, t = g < .012 ? 0 : tilt(g), m = Math.hypot(x, y) || 1, k = y < 0 ? 1 - .32 * -y / m : 1; tx = x / m * t * k; ty = y / m * t * k; if (!raf && box.offsetParent) raf = requestAnimationFrame(swing); }
 
   function motion(e) {
     const A = e.accelerationIncludingGravity, L = e.acceleration; if (!A || A.x == null || A.y == null || A.z == null) return;
@@ -65,22 +90,21 @@
     const s = 1 - Math.exp(-dt / .25); hx += (dot(l, r) - hx) * s; hy += (dot(l, f) - hy) * s;
     const w = 1 - Math.exp(-dt / .5); lx += (l[0] - lx) * w; ly += (l[1] - ly) * w; lz += (l[2] - lz) * w;
     vib += ((l[0] - lx) ** 2 + (l[1] - ly) ** 2 + (l[2] - lz) ** 2 - vib) * (1 - Math.exp(-dt / 3));
-    const gv = Math.hypot(hx, hy) / G; if (gv > pkS) pkS = gv; if (gv > pkH) pkH = gv; lvG = Math.max(gv, lvG - dt * .12);   // 強い加速度の表示は、少しの間残す
+    const gv = Math.hypot(hx, hy) / G; if (gv > pkH) pkH = gv; lvG = Math.max(gv, lvG - dt * .12);   // 強い加速度の表示は、少しの間残す
     if (moving()) { if (gv > max) max = gv; if (gv >= .3 && now - hardT > 3000) { hard++; hardT = now; } else if (gv >= .3) hardT = now; }
     if (now - half >= 500) { half = now; hist.push(pkH); if (hist.length > N) hist.shift(); pkH = 0; }
-    if (now - sec >= 1000) { sec = now; if (moving()) { sum += 100 * (1 - Math.max(lim(Math.sqrt(vib), .315, 2), lim(pkS, .08, .45))); cnt++; } pkS = 0; }
+    if (now - sec >= 1000) { sec = now; if (moving()) sec5++; }
     if (now - draw >= 90) { draw = now; paint(gv); }
   }
   function paint(gv) {
-    const m = Math.hypot(hx, hy) || 1, r = Math.min(17, gv / .5 * 22), b = bad(), i = b < .03 ? 0 : b < .2 ? 1 : b < .45 ? 2 : b < .7 ? 3 : 4, c = LV[i][1];
-    const t = i > 2 && lim(lvG, .08, .45) > lim(Math.sqrt(vib), .315, 2) ? ['強めの動き', '急な動き'][i - 3] : LV[i][0];   // ゆれではなく、加減速・カーブが強いとき
-    D.ball.setAttribute('cx', (-hx / m * r).toFixed(1)); D.ball.setAttribute('cy', (hy / m * r).toFixed(1)); D.ball.setAttribute('fill', c);
+    const b = bad(), i = b < .03 ? 0 : b < .2 ? 1 : b < .45 ? 2 : b < .7 ? 3 : 4, c = LV[i][1];
+    const t = i > 2 && lim(lvG, ...GB) > lim(Math.sqrt(vib), ...VB) ? ['強めの動き', '急な動き'][i - 3] : LV[i][0];   // ゆれではなく、加減速・カーブが強いとき
+    lean(-hx, -hy); D.bd.setAttribute('stroke', c); D.hd.setAttribute('fill', c);
     set(D.g, gv.toFixed(2)); set(D.l, t); D.l.style.color = c; D.sp.setAttribute('stroke', c);
     D.sp.setAttribute('d', hist.map((v, j) => (j ? 'L' : 'M') + (N - hist.length + j) + ' ' + (19 - Math.min(1, v / .5) * 18).toFixed(1)).join(''));
-    set(D.p, cnt >= 5 ? String(Math.round(sum / cnt)) : '--');
   }
   function listen() { if (on) return; on = true; last = 0; gr = null; window.addEventListener('devicemotion', motion); }
-  function stop() { if (!on) return; on = false; window.removeEventListener('devicemotion', motion); }
+  function stop() { if (!on) return; on = false; if (raf) { cancelAnimationFrame(raf); raf = 0; rt = 0; } window.removeEventListener('devicemotion', motion); }
   async function ask() {
     let r = 'denied'; try { r = await DM.requestPermission(); } catch (e) { r = 'error'; }
     if (r === 'granted') { window.tabiMotionOk = true; try { localStorage.setItem('tabi_ride', '1'); } catch (e) {} listen(); return; }
@@ -97,8 +121,9 @@
   }
   document.addEventListener('visibilitychange', sync);
   window.rideSense = {
-    sync, stop, reset() { sum = cnt = max = hard = hardT = 0; },
-    result: () => cnt >= 5 ? { p: Math.round(sum / cnt), g: max, n: hard } : null,
+    sync, stop, reset() { max = hard = hardT = sec5 = 0; },
+    result: () => sec5 >= 5 ? { g: max, n: hard } : null,
   };
+  pose(); D.bd.setAttribute('stroke', LV[0][1]); D.hd.setAttribute('fill', LV[0][1]);
   sync();
 })();
