@@ -2910,19 +2910,8 @@ let pinsExpanded=false; // レイヤータブのピン一覧の展開状態（�
 let aiPinsExpanded=true; // レイヤータブの「AIの提案ピン」一覧の展開状態（既定=展開）
 let poiLayers={}; // POIをカテゴリ別の永続レイヤーに（cat -> {markers:[],visible})
 let lineLayers={}; // 路線・道路レイヤー（key -> {def,lines:[Polyline],visible,label}）
-// 路線・道路の強調表示：高速/鉄道はGoogle地図スタイルで全国・瞬時に再着色。航路(船)はデータ方式(OpenStreetMap・この範囲)。
+// 路線・道路の強調表示：高速/鉄道はGoogle地図スタイルで全国・瞬時に再着色。航路(船)は内蔵の線(ferry-lines.json)。
 // 高速道路＝controlled_access（高速自動車国道・自動車専用道）を緑・細線。鉄道＝transit.line（JR/私鉄。Google仕様上フェリー航路も含む）。航路は鉄道とは別トグル。
-const OVERPASS_EPS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
-async function overpassFetch(query){
-  const body='data='+encodeURIComponent('[out:json][timeout:25];('+query+');out geom;');
-  let lastErr;
-  for(const ep of OVERPASS_EPS){
-    const ac=new AbortController();const to=setTimeout(()=>ac.abort(),22000); // ハング防止：22秒で打ち切り次のエンドポイントへ
-    try{const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,signal:ac.signal});clearTimeout(to);if(!r.ok){lastErr=new Error('HTTP '+r.status);continue;}const j=await r.json();return j.elements||[];}
-    catch(e){clearTimeout(to);lastErr=e;}
-  }
-  throw lastErr||new Error('Overpass接続失敗');
-}
 const LINE_DEFS={
   highway:{label:'高速道路（緑・全国）', swatch:'#1e8e3e', stylers:[
     {featureType:'road.highway.controlled_access',elementType:'geometry',stylers:[{color:'#1e8e3e'},{visibility:'on'},{weight:FEST?1.0:0.7}]},   // ドライブ版は細め（2026-12-20）。本祭支援ツールは元の太さ
@@ -2933,8 +2922,7 @@ const LINE_DEFS={
     {featureType:'transit.line',elementType:'geometry',stylers:[{color:'#7048e8'},{visibility:'on'},{weight:1.4}]},
     {featureType:'transit.station.rail',elementType:'geometry',stylers:[{color:'#7048e8'},{visibility:'on'}]},
   ]},
-  ferry:{label:'航路（船）', swatch:'#1c7ed6', overpass:true, color:'#1c7ed6',
-    q:b=>`way["route"="ferry"](${b});`},
+  ferry:{label:'航路（船）', swatch:'#1c7ed6', data:'ferry-lines.json?v=1', color:'#1c7ed6'},
 };
 // ===== 地図の種類（ドライブ版）：標準・白地図・航空写真。右上の細いバーで切り替える（本祭支援ツールのバーと同じ形） =====
 const BASE_KEY='tabi_base', BASE_NAMES={map:'標準の地図',white:'白地図',sat:'航空写真'};
@@ -3047,49 +3035,40 @@ function applyMapStyles(){
   s=s.concat(lblStyles());
   map.setOptions({styles:s});
 }
-let lineReqSeq=0;
+// 航路：全国の線（ferry-lines.json：OpenStreetMap の航路を約25mの幅で間引いたもの）のうち、画面に入る線だけを描く
+let ferryData=null;
+async function ferryLoad(u){if(ferryData)return;const d=await (await fetch(u)).json();
+  ferryData=d.l.map(a=>{const p=[];let s=90,w=180,n=-90,e=-180;for(let i=0;i+1<a.length;i+=2){const y=a[i],x=a[i+1];p.push({lat:y,lng:x});if(y<s)s=y;if(y>n)n=y;if(x<w)w=x;if(x>e)e=x;}return {p,s,w,n,e};});}
+function ferryIcons(k,c){const [w,sc,r]=[[1.1,1.1,'6px'],[1.7,1.5,'8px'],[2.4,2,'11px']][k];return [{icon:{path:'M 0,-1 0,1',strokeColor:c,strokeOpacity:1,strokeWeight:w,scale:sc},offset:'0',repeat:r}];}
+function ferrySync(){const L=lineLayers.ferry,b=map&&map.getBounds();if(!L||L.loading||!ferryData||!b)return;
+  const z=map.getZoom()||5,k=z>=9?2:z>=7?1:0,sw=b.getSouthWest(),ne=b.getNorthEast(),wide=sw.lng()>ne.lng();
+  ferryData.forEach((f,i)=>{const on=L.visible&&f.n>=sw.lat()&&f.s<=ne.lat()&&(wide||(f.e>=sw.lng()&&f.w<=ne.lng()));let l=L.lines[i];
+    if(on&&!l)l=L.lines[i]=new google.maps.Polyline({path:f.p,strokeOpacity:0,zIndex:2,clickable:false});
+    if(!l)return;if(on&&l.__k!==k){l.__k=k;l.setOptions({icons:ferryIcons(k,L.def.color)});}if((l.getMap()||null)!==(on?map:null))l.setMap(on?map:null);});}
+function ferryWipe(L){if(L.on){google.maps.event.removeListener(L.on);L.on=null;}L.lines.forEach(l=>l.setMap(null));L.lines=[];}
 async function toggleLineLayer(key){
   const def=LINE_DEFS[key];
-  if(lineLayers[key]){ // OFF（取得中でも押せる＝キャンセルして解除）
-    const L=lineLayers[key];L._cancelled=true; // 取得中fetchがあれば結果を破棄させる
-    if(L.lines)L.lines.forEach(p=>p.setMap(null));
-    delete lineLayers[key];if(!L.overpass)applyMapStyles();
-    renderLayerPanel();if(activeTab==='custom')buildCustomPanel();
+  if(lineLayers[key]){ // OFF（読み込み中でも押せる）
+    const L=lineLayers[key];L._cancelled=true;
+    delete lineLayers[key];if(L.data)ferryWipe(L);else applyMapStyles();
+    renderLayerPanel();updateMapOverlayInfo();if(activeTab==='custom')buildCustomPanel();
     showStatus(def.label.replace(/（.*）/,'')+'の表示を解除',false);hideStatusLater();return;
   }
-  if(def.overpass){ // 航路：データ方式（この範囲）
-    if(!map.getBounds())return;
-    if(map.getZoom()<9){showStatus('航路は、都市や湾が見えるくらいまでズームしてから表示してください',false);hideStatusLater();return;}
-    // 先にレイヤーを登録＝ボタンが即ON表示（押した反応）＋取得中の再クリックで二重描画を防止
-    const reqId=++lineReqSeq;
-    const entry={def,lines:[],visible:true,label:def.label,overpass:true,loading:true,reqId};
+  if(def.data){   // 航路：内蔵の線
+    const entry={def,visible:true,label:def.label,data:true,loading:!ferryData,lines:[],z:null};
     lineLayers[key]=entry;renderLayerPanel();if(activeTab==='custom')buildCustomPanel();
-    const b=map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();
-    const bs=`${sw.lat().toFixed(4)},${sw.lng().toFixed(4)},${ne.lat().toFixed(4)},${ne.lng().toFixed(4)}`;
-    showStatus(def.label+'を取得中…（OpenStreetMap）',true);
-    try{
-      const els=await overpassFetch(def.q(bs));
-      if(entry._cancelled||lineLayers[key]!==entry)return; // 取得中に解除／再取得された→破棄
-      const lines=[];let drawn=0;
-      els.forEach(el=>{if(!el.geometry||el.geometry.length<2)return;const path=el.geometry.map(g=>({lat:g.lat,lng:g.lon}));
-        lines.push(new google.maps.Polyline({path,strokeOpacity:0,zIndex:2,clickable:false,map,icons:[{icon:{path:'M 0,-1 0,1',strokeColor:def.color,strokeOpacity:1,strokeWeight:2.4,scale:2},offset:'0',repeat:'11px'}]}));drawn++;});
-      if(!drawn){delete lineLayers[key];showStatus(def.label+'はこの範囲に見つかりませんでした',false);hideStatusLater();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();return;}
-      entry.lines=lines;entry.loading=false;
-      showStatus(def.label+' '+drawn+'本を表示（この範囲・青の破線）',false);hideStatusLater();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();
-    }catch(e){
-      if(lineLayers[key]===entry)delete lineLayers[key];
-      showStatus(def.label+'の取得に失敗しました（時間をおいて再試行）',false);hideStatusLater();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();
-    }
-    return;
+    try{await ferryLoad(def.data);}catch(e){if(lineLayers[key]===entry)delete lineLayers[key];showStatus('航路のデータを読み込めませんでした',false);hideStatusLater();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();return;}
+    if(entry._cancelled||lineLayers[key]!==entry)return;   // 読み込み中に解除された
+    entry.loading=false;entry.on=map.addListener('idle',ferrySync);ferrySync();
+    showStatus('航路を全国で表示（青の破線）',false);hideStatusLater();renderLayerPanel();updateMapOverlayInfo();if(activeTab==='custom')buildCustomPanel();return;
   }
   // スタイル方式（高速/鉄道）：全国・瞬時
   lineLayers[key]={def,visible:true,label:def.label};
   applyMapStyles();renderLayerPanel();if(activeTab==='custom')buildCustomPanel();
   showStatus(def.label.replace(/（.*）/,'')+'を全国で強調表示',false);hideStatusLater();
 }
-function toggleLineVisible(key){const L=lineLayers[key];if(!L)return;L.visible=!L.visible;if(L.overpass)L.lines.forEach(p=>p.setMap(L.visible?map:null));else applyMapStyles();renderLayerPanel();}
-function lineLayerClear(key){const L=lineLayers[key];if(!L)return;if(L.overpass&&L.lines)L.lines.forEach(p=>p.setMap(null));delete lineLayers[key];if(!L.overpass)applyMapStyles();}
-function refreshLineLayers(){applyMapStyles();Object.keys(lineLayers).forEach(k=>{const L=lineLayers[k];if(L&&L.overpass){L.lines.forEach(p=>p.setMap(null));delete lineLayers[k];toggleLineLayer(k);}});} // 航路のみ範囲取り直し
+function toggleLineVisible(key){const L=lineLayers[key];if(!L)return;L.visible=!L.visible;if(L.data){ferrySync();updateMapOverlayInfo();}else applyMapStyles();renderLayerPanel();}
+function lineLayerClear(key){const L=lineLayers[key];if(!L)return;L._cancelled=true;delete lineLayers[key];if(L.data){ferryWipe(L);updateMapOverlayInfo();}else applyMapStyles();}
 function buildLineToggles(){
   const wrap=document.createElement('div');wrap.style.cssText='width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;';
   wrap.innerHTML='<div style="width:100%;font-size:10.5px;font-weight:800;color:var(--muted);margin-bottom:-2px;">路線・道路の強調</div>';
@@ -3306,7 +3285,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.8.0';
+const APP_VERSION='1.8.1';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3472,7 +3451,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=40';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=41';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -3495,7 +3474,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
     // 本文を読み込めてから、同意できるようにする
     let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
-      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=3';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=4';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
     load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
     ck.onchange=()=>{ok.disabled=!ck.checked;};
     ok.onclick=()=>{if(!ck.checked||!ready)return;window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
@@ -3955,7 +3934,7 @@ function isSapaPlace(n){const s=String(n||'').normalize('NFKC').replace(/\([^)]*
   return /(サービスエリア|パーキングエリア|ハイウェイオアシス|(^|[^A-Za-z])[SP]A)$/.test(s)&&!/\S\s+\S/.test(s.replace(/\s*(サービスエリア|パーキングエリア|ハイウェイオアシス|[SP]A)$/,''))&&!Object.keys(SAPA_BY_CORE).some(k=>k.length>1&&c.endsWith(k));}
 function togglePoiCat(cat){const L=poiLayers[cat];if(!L)return;L.visible=!L.visible;L.markers.forEach(m=>m.setMap(L.visible?map:null));renderLayerPanel();}
 
-// ===== Overpass検索 =====
+// ===== 周辺の施設の検索 =====
 function categoryOf(t){if(t.amenity==='public_bath'||t.natural==='hot_spring'||t.leisure==='spa')return'onsen';if(t.highway==='services'||t.highway==='rest_area')return'sapa';if(t.amenity==='parking')return'parking';if(['hotel','hostel','guest_house','motel','apartment','chalet'].includes(t.tourism))return'hotel';if(t.shop==='convenience')return'conveni';if(['restaurant','fast_food','cafe'].includes(t.amenity))return'food';if(t.amenity==='fuel')return'fuel';return'other';}
 const PLACES={onsen:{keyword:'温泉'},parking:{type:'parking'},hotel:{type:'lodging'},sapa:{keyword:'サービスエリア'},michinoeki:{keyword:'道の駅'},conveni:{type:'convenience_store'},food:{type:'restaurant'},fuel:{type:'gas_station'}};
 function addPlaceMarker(place,cat){
@@ -4874,7 +4853,7 @@ function renderLayerPanel(){
   const poiCats=Object.keys(poiLayers);
   poiCats.forEach(cat=>{const L=poiLayers[cat],c=CATS[cat]||{emoji:'',label:cat},col=catColor(cat);h+=`<div class="ly-item"><span class="ly-sw poi-sw${L.visible?' on':''}" data-c="${cat}" style="border:1px solid ${col};"></span><span class="ly-name">${c.label} (${L.markers.length})</span><button class="ly-del poi-del" data-c="${cat}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   const lineKeys=Object.keys(lineLayers);
-  lineKeys.forEach(key=>{const L=lineLayers[key];const sub=L.overpass?(L.loading?'取得中…':((L.lines?L.lines.length:0)+'本・この範囲')):'全国強調';h+=`<div class="ly-item"><span class="ly-sw ln-sw${L.visible?' on':''}" data-k="${key}" style="border:1px solid ${L.def.swatch};"></span><span class="ly-name">${L.label} <small style="color:var(--muted);font-weight:500;">${sub}</small></span><button class="ly-del ln-del" data-k="${key}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
+  lineKeys.forEach(key=>{const L=lineLayers[key];const sub=L.data?(L.loading?'読み込み中…':'全国'):'全国強調';h+=`<div class="ly-item"><span class="ly-sw ln-sw${L.visible?' on':''}" data-k="${key}" style="border:1px solid ${L.def.swatch};"></span><span class="ly-name">${L.label} <small style="color:var(--muted);font-weight:500;">${sub}</small></span><button class="ly-del ln-del" data-k="${key}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   if(isoShapes.length)h+=`<div class="ly-item"><span class="ly-sw ly-iso-sw${isoVisible?' on':''}" style="border:1px solid #1a73e8;"></span><span class="ly-name">アイソクロンマップ</span><button class="ly-del" id="lyIsoDel"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;
   bufferLayers.forEach(bf=>{const col=bufColor();h+=`<div class="ly-item"><span class="ly-sw buf-sw${bf.visible?' on':''}" data-id="${bf.id}" style="border:1px solid ${col};"></span><span class="ly-name">距離円：${escapeHtml(bf.name)}</span><button class="ly-del buf-del" data-id="${bf.id}"><svg class="svgi" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/><path d="M10 11v6M14 11v6"/></svg></button></div>`;});
   if(savedPins.length){
@@ -6938,6 +6917,7 @@ function updateMapOverlayInfo(){
     if(festCampusOn)attr.push('建物: 国土交通省 PLATEAU（川崎市2022）・名称: 専修大学 生田キャンパス配置図');
     if(festCampusOn||festOsmOn||festWayOn||festFacOn)attr.push('名称・動線: © OpenStreetMap contributors');
   }
+  if(lineLayers.ferry&&lineLayers.ferry.visible)attr.push('航路: © OpenStreetMap contributors');
   if(window.roadSearch){const ra=roadSearch.attr();if(ra)attr.push(ra);}   // 塗った道路
   if(window.quakeLive){html+=quakeLive.legend();const qa=quakeLive.attr();if(qa)attr.push(qa);}   // 地震のぬり分け・黒帯
   if(window.railWatch){const ra=railWatch.attr();if(ra)attr.push(ra);}   // 遅延の案内（黒帯に出している間だけ）
@@ -8894,7 +8874,7 @@ document.getElementById('timeModeSeg').addEventListener('click',e=>{const b=e.ta
 document.getElementById('applyDisc').addEventListener('change',updateCost);
 document.getElementById('gmapsBtn').onclick=()=>navHandoff();
 document.getElementById('segBtn').onclick=()=>{const a=+document.getElementById('segFrom').value,b=+document.getElementById('segTo').value;if(!(a<b)){showStatus('起点は終点より前に',false);hideStatusLater();return;}openInGoogleMaps(points.slice(a,b+1));};
-document.getElementById('researchBtn').onclick=()=>{runSearch();refreshLineLayers();};
+document.getElementById('researchBtn').onclick=()=>{runSearch();};
 document.getElementById('locBtn').onclick=()=>{if(!navigator.geolocation){showStatus('現在地に対応していません',false);hideStatusLater();return;}showStatus('現在地を取得中…',true);navigator.geolocation.getCurrentPosition(pos=>{const la=pos.coords.latitude,ln=pos.coords.longitude;map.setCenter({lat:la,lng:ln});map.setZoom(15);statusEl.classList.remove('show');showCurrentLoc(la,ln,pos.coords.accuracy);runSearch();},err=>{showStatus(geoErrMsg(err),false);hideStatusLater();},{enableHighAccuracy:true,timeout:8000});};
 const overlay=document.getElementById('overlay');
 document.getElementById('setBtn').onclick=()=>{if(festDeny('settings','この配布版では設定を開けません'))return;document.getElementById('gmapInput').value=localStorage.getItem('tabi_gmap_key')||'';document.getElementById('rakInput').value=localStorage.getItem('tabi_rakuten_id')||'';document.getElementById('orsInput').value=localStorage.getItem('tabi_ors_id')||'';document.getElementById('mbxInput').value=localStorage.getItem('tabi_mapbox_key')||'';
@@ -9586,9 +9566,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=3"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=25"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=7"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=8"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=9','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=10','img-export.js?v=31'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
 </body>
 </html>

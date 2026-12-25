@@ -1,6 +1,6 @@
 // 道路の検索と強調表示（ドライブ版）
 // 検索バーで高速道路・国道・県道・通りの名前を探し、その道路全体を細い線で塗る。検索した直後は仮表示で、「地図に残す」を押したものだけが残る。
-// 高速道路・国道・県道・主なバイパス・観光道路・街道や通りは内蔵の線（roads/・tools/build-roads.py で作る）。それ以外の通りは、選んだときに OpenStreetMap から取り寄せる。
+// 高速道路・国道・県道・主なバイパス・観光道路・街道や通りは内蔵の線（roads/・tools/build-roads.py で作る）。表に無い通りの名前は、道路としては出さない（場所の候補に出る）。
 (function () {
   'use strict';
   const KEY = 'tabi_roads', COL = '#e03131', VER = 1, W = 2.6;
@@ -18,39 +18,10 @@
   }).catch(e => { idxP = null; throw e; }));
   const loadFile = f => files[f] || (files[f] = fetch('roads/g' + String(f).padStart(2, '0') + '.json?v=' + VER).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { delete files[f]; throw e; }));
   function dec(s) { const o = []; let i = 0, a = 0, b = 0; const n = () => { let r = 0, h = 0, c; do { c = s.charCodeAt(i++) - 63; r |= (c & 31) << h; h += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { a += n(); b += n(); o.push({ lat: a / 1e5, lng: b / 1e5 }); } return o; }
-  function enc(p) { let s = '', a = 0, b = 0; const w = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { s += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } s += String.fromCharCode(v + 63); }; p.forEach(q => { const x = Math.round(q.lat * 1e5), y = Math.round(q.lng * 1e5); w(x - a); w(y - b); a = x; b = y; }); return s; }
-  /** 端がつながる線をまとめ、約10m以内のずれで点を減らす */
-  function join(ws) {
-    const key = p => p.lat.toFixed(6) + ',' + p.lng.toFixed(6), at = {}, used = new Set(), out = [];
-    ws.forEach((g, i) => { [g[0], g[g.length - 1]].forEach(p => (at[key(p)] = at[key(p)] || []).push(i)); });
-    const grow = p => { for (;;) { const e = key(p[p.length - 1]), j = (at[e] || []).find(i => !used.has(i)); if (j == null) return p; used.add(j); const g = ws[j]; p = p.concat((key(g[0]) === e ? g : g.slice().reverse()).slice(1)); } };
-    ws.forEach((g, i) => { if (used.has(i)) return; used.add(i); out.push(thin(grow(grow(g.slice()).reverse()))); });
-    return out;
-  }
-  function thin(p) {
-    if (p.length < 3) return p; const k = Math.cos(p[0].lat * Math.PI / 180) * 111320, q = p.map(a => [a.lng * k, a.lat * 110574]), keep = new Set([0, p.length - 1]), st = [[0, p.length - 1]];
-    while (st.length) { const [a, b] = st.pop(), dx = q[b][0] - q[a][0], dy = q[b][1] - q[a][1], L = dx * dx + dy * dy; let m = 100, mi = -1;
-      for (let i = a + 1; i < b; i++) { const x = q[i][0] - q[a][0], y = q[i][1] - q[a][1], t = L ? Math.max(0, Math.min(1, (x * dx + y * dy) / L)) : 0, d = (x - t * dx) ** 2 + (y - t * dy) ** 2; if (d > m) { m = d; mi = i; } }
-      if (mi > 0) { keep.add(mi); st.push([a, mi], [mi, b]); } }
-    return p.filter((_, i) => keep.has(i));
-  }
-  /** 同じ名前の通りが各地にあるとき、at にいちばん近い、ひと続きのものだけを選ぶ */
-  function nearest(ws, at) {
-    const S = 0.02, cell = {}, par = ws.map((_, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
-    ws.forEach((g, i) => g.forEach(p => { const c = Math.floor(p.lat / S) + ',' + Math.floor(p.lng / S); if (cell[c] == null) cell[c] = i; else par[f(i)] = f(cell[c]); }));
-    Object.keys(cell).forEach(c => { const [x, y] = c.split(',').map(Number); [[1, 0], [0, 1], [1, 1], [1, -1]].forEach(([a, b]) => { const j = cell[(x + a) + ',' + (y + b)]; if (j != null) par[f(j)] = f(cell[c]); }); });
-    let best = null; ws.forEach((g, i) => g.forEach(p => { const d = (p.lat - at.lat) ** 2 + ((p.lng - at.lng) * .82) ** 2; if (!best || d < best[0]) best = [d, f(i)]; }));
-    return best ? ws.filter((_, i) => f(i) === best[1]) : [];
-  }
-  const geo = g => (g || []).filter(Boolean).map(p => ({ lat: p.lat, lng: p.lon }));
   /** 道路の線を用意する。返すもの：符号化した線の並び */
   async function shape(it) {
     if (it.enc) return it.enc;
-    if (it.f != null) return (await loadFile(it.f))[it.i];
-    const el = await overpassFetch('way["highway"]["name"="' + it.n.replace(/["\\]/g, '') + '"](24,122,46,146);');
-    let ws = nearest(el.map(w => geo(w.geometry)).filter(g => g.length > 1), it.at || { lat: map.getCenter().lat(), lng: map.getCenter().lng() });
-    ws = ws.filter(g => g.length > 1); if (!ws.length) throw new Error('none');
-    return it.enc = join(ws).filter(p => p.length > 1).map(enc);
+    return (await loadFile(it.f))[it.i];
   }
 
   // ---------- 名前で探す ----------
@@ -60,7 +31,7 @@
   }
   const short = n => n.replace(/自動車道$/, '道'), stem = n => n.replace(/(自動車道|高速道路|道路|街道|通り|通|道)$/, '');
   const ROADISH = /(道|道路|線|号|通り|通|街道|筋|坂|ライン|スカイ|バイパス|ハイウェイ|ウェイ|ターンパイク|高速|環状|高架)/;
-  /** → {top:[…], more:[…], live:…}。top＝名前がはっきり合うもの、more＝途中まで合うもの（場所の候補のあとに出す） */
+  /** → {top:[…], more:[…]}。top＝名前がはっきり合うもの、more＝途中まで合うもの（場所の候補のあとに出す） */
   function find(q) {
     const s = norm(q), top = [], more = [], c = map.getCenter(), near = r => (r.lat - c.lat()) ** 2 + ((r.lng - c.lng()) * .82) ** 2;
     if (s.length < 2) return { top, more };
@@ -81,15 +52,14 @@
     const exact = sc.filter(x => x[0] >= 8), rest = sc.filter(x => x[0] < 8);
     top.push(...exact.slice(0, pre && !pre[1] ? 6 : 4).map(x => x[1]));
     (road && s.length > 2 ? top : more).push(...rest.slice(0, exact.length ? 2 : road ? 4 : 3).map(x => x[1]));
-    const live = road && !num && !pre && !exact.length && s.length > 2 && /(道|道路|線|通り|通|街道|筋|坂|ライン|バイパス|ウェイ)$/.test(s) ? { n: String(q).normalize('NFKC').trim(), k: 'l', live: true } : null;
-    return { top, more, live };
+    return { top, more };
   }
-  const subOf = it => it.live ? 'この名前の通りを探して塗る' : (KIND[it.k] || '道路') + (it.area ? '・' + it.area + '付近' : '');
+  const subOf = it => (KIND[it.k] || '道路') + (it.area ? '・' + it.area + '付近' : '');
   /** 検索の候補の行（top は上、more は下に足す） */
   async function rows(q) {
     try { await loadIdx(); } catch (e) { return { top: [], more: [] }; }
     const r = find(q), mk = it => { const b = document.createElement('button'); b.className = 'tr-item tr-road'; b.dataset.n = it.n; b.innerHTML = '<span class="tr-ic">' + ICON + '</span><span class="tr-tx"><b>' + esc(it.n) + '</b><small>' + esc(subOf(it)) + '</small></span>'; b.onclick = () => select(it); return b; };
-    return { top: r.top.map(mk), more: r.more.concat(r.live ? [r.live] : []).map(mk) };
+    return { top: r.top.map(mk), more: r.more.map(mk) };
   }
 
   // ---------- 地図に描く ----------
@@ -120,17 +90,16 @@
     const my = ++tok; removeTempPin(); clearTemp();
     const k0 = kept.find(k => k.n === it.n && k.area === (it.area || '') && k.paths);   // もう残してある道路なら、その線を見せる
     if (k0) { if (k0.visible === false) toggle(k0.id); fit(k0); popup(k0, midPt(k0)); return; }
-    const say = () => showStatus('「' + it.n + '」を' + (it.f != null ? '読み込んでいます…' : '取り寄せています…'), true); say(); const tm = setInterval(() => my === tok ? say() : clearInterval(tm), 2500);   // 取り寄せが長いときも、案内を出したままにする
+    const say = () => showStatus('「' + it.n + '」を読み込んでいます…', true); say(); const tm = setInterval(() => my === tok ? say() : clearInterval(tm), 2500);   // 取り寄せが長いときも、案内を出したままにする
     try {
-      if (it.live && !it.at) { const g = await geocodeItems(it.n).catch(() => []); const c = map.getCenter(); if (g[0] && map.getZoom() < 9) it.at = { lat: g[0].lat, lng: g[0].lng }; else it.at = { lat: c.lat(), lng: c.lng() }; }
       const e = await shape(it); clearInterval(tm); if (my !== tok) return;
       temp = { n: it.n, k: it.k, area: it.area || '', color: COL, src: it };
       lines(temp, e.map(dec)); stack(); hideStatus(); fit(temp);
-      const p = midPt(temp); pushSearchHist({ name: it.n, lat: p.lat, lng: p.lng, sub: subOf(Object.assign({}, it, { live: false })), road: it.k, area: it.area || '' });
+      const p = midPt(temp); pushSearchHist({ name: it.n, lat: p.lat, lng: p.lng, sub: subOf(it), road: it.k, area: it.area || '' });
       const o = temp; let shown = false; const show = () => { if (!shown && o === temp) { shown = true; popup(o, p); } }; google.maps.event.addListenerOnce(map, 'idle', show); setTimeout(show, 1500); credit();
     } catch (e) {
       clearInterval(tm); if (my !== tok) return;
-      showStatus(e.message === 'none' ? '「' + it.n + '」という道路が見つかりませんでした' : '道路の線を取り寄せられませんでした。少し待ってから、もう一度お試しください', false); hideStatusLater();
+      showStatus('道路の線を読み込めませんでした。少し待ってから、もう一度お試しください', false); hideStatusLater();
     }
   }
   const hideStatus = () => { const s = $('status'); if (s) s.classList.remove('show'); };
@@ -140,7 +109,7 @@
   async function fromHist(h) {
     try { await loadIdx(); } catch (e) {}
     const r = (idx || []).find(x => x.n === h.name && (x.area || '') === (h.area || '') && x.k === h.road);
-    select(r || { n: h.name, k: h.road, area: h.area, live: true, at: { lat: h.lat, lng: h.lng } });
+    if (r) select(r); else topSelect({ lat: h.lat, lng: h.lng, name: h.name, sub: h.sub || '' });   // 表に無い通り（1.8.0までの履歴）は、その場所を出す
   }
 
   // ---------- 残した道路 ----------

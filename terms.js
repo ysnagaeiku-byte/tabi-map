@@ -184,9 +184,8 @@
   const EXT = [
     ['Google マップ（Google）', '地図、場所の検索、経路、所要時間、渋滞、施設の情報と写真', '表示している地図の範囲、検索した言葉、出発地・経由地・目的地、日時、現在地（使うとき）', [['https://maps.google.com/help/terms_maps/', '追加利用規約'], ['https://policies.google.com/privacy', 'プライバシーポリシー'], ['https://www.google.com/help/legalnotices_maps/', '法的通知']]],
     ['Firebase・Google Fonts（Google）', '共有コードの保存と読み込み／マップの編集・行程表の書体', '共有コードと、共有する内容／使う書体の名前', [['https://policies.google.com/privacy', 'プライバシーポリシー']]],
-    ['OpenStreetMap', '駅、インターチェンジ、道路、新幹線の線路などのデータ（アプリに入れてあります）', 'なし', [['https://www.openstreetmap.org/copyright', '著作権とライセンス'], ['https://osmfoundation.org/wiki/Terms_of_Use', '利用規約']], '© OpenStreetMap contributors（ODbL）'],
+    ['OpenStreetMap', '駅、インターチェンジ、道路、航路、新幹線の線路などのデータ（アプリに入れてあります）', 'なし', [['https://www.openstreetmap.org/copyright', '著作権とライセンス'], ['https://osmfoundation.org/wiki/Terms_of_Use', '利用規約']], '© OpenStreetMap contributors（ODbL）'],
     ['Photon（komoot）', '予備の検索（OpenStreetMap のデータ）', '検索した言葉、表示している地図の中心と範囲', [['https://photon.komoot.io/', '提供元'], ['https://www.openstreetmap.org/copyright', 'データのライセンス']]],
-    ['Overpass API', '航路と道路の形（OpenStreetMap のデータ）', '表示している地図の範囲、道路の名前', [['https://www.openstreetmap.org/copyright', 'データのライセンス']]],
     ['Mapbox', '到達圏（○分で行ける範囲）', '中心の地点、移動の方法、時間', [['https://www.mapbox.com/legal/tos', '利用規約'], ['https://www.mapbox.com/legal/privacy', 'プライバシーポリシー']]],
     ['Open-Meteo', '天気、気温、路面の凍結の目安', '地点、日時', [['https://open-meteo.com/en/terms', '利用規約'], ['https://creativecommons.org/licenses/by/4.0/deed.ja', 'CC BY 4.0']], '天気のデータ：Open-Meteo.com（本アプリで加工）'],
     ['気象庁', '雨雲、積雪、津波、特別警報など', '表示している地図の範囲', [['https://www.jma.go.jp/jma/kishou/info/coment.html', '利用規約']], '出典：気象庁ホームページ（本アプリで加工）'],
