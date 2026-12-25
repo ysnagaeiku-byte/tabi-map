@@ -11,6 +11,8 @@
 | --- | --- | --- | --- |
 | 列車 | NAVITIME Route(totalnavi)（RapidAPI） | 無料枠 月500回 | `RAPIDAPI_KEY` |
 | バス | [Transit API](https://api.transit.ls8h.com/)（非公式・オープンデータの時刻表） | 無料 | なし |
+| 運行情報（都営） | [公共交通オープンデータセンター](https://www.odpt.org/)の公開用の窓口（CC BY 4.0） | 無料 | なし |
+| 運行情報（東京メトロ） | 公共交通オープンデータセンター（開発者登録が必要） | 無料 | `ODPT_KEY` |
 
 - 端末から受け取るのは、出発・到着の場所と日時・条件だけ。IPアドレスは、日ごとに変わる値と混ぜたハッシュで回数を数えるためだけに使い、そのままは残しません。
 - NAVITIME の結果は、規約に合わせて保存も使い回しもしません（`cache: 0`）。端末側も、結果を保存せず、現在地を追っている間は地図に線を出しません。
@@ -36,8 +38,9 @@
 | --- | --- |
 | `POST /api/v1/transit/search` | `{kind,from,to,at,by,avoid?,direct?}` → 経路の一覧（`kind` は `train`／`bus`、`by` は `dep`／`arr`、`avoid` は使わないもの：列車 `shinkansen,ltd,air,shuttle`、バス `route,highway,night,airport`） |
 | `GET /api/v1/transit/suggest?q=` | バス停・駅の候補 |
+| `GET /api/v1/transit/status?lines=Toei.Asakusa,TokyoMetro.Ginza` | 運行情報。路線ごとに `ok`（平常）・`ng`（遅れなど。状態と文つき）・`na`（いまの情報がない）。`ready` は会社ごとに使える状態か |
 | `GET /api/v1/transit/limits` | 上限と、呼び出し元の今日の回数（設定画面に出す） |
-| `GET /health` | `{"ok":true,"train":true,"bus":true}`（それぞれ、使える状態か） |
+| `GET /health` | `{"ok":true,"train":true,"bus":true,"metro":false}`（それぞれ、使える状態か） |
 
 エラー：`400 bad_request`、`403 origin`、`429 daily_limit｜daily_total｜monthly_total`、`503 not_configured`、ほかに提供元の不調。
 
@@ -60,6 +63,14 @@ npm run db:prod
 npx wrangler deploy
 npx wrangler secret put RAPIDAPI_KEY                     # キーを貼る（画面には出ない）
 ```
+
+東京メトロの運行情報を使うときは、[開発者サイト](https://developer.odpt.org/)で登録して受け取ったアクセストークンを入れます。
+
+```sh
+npx wrangler secret put ODPT_KEY                         # トークンを貼る（画面には出ない）
+```
+
+運行情報は、会社ごとに1分に1回までしか取り寄せません（使う人が増えても変わりません）。だれがどの路線を見たかは残しません。有効期限（`dct:valid`）を過ぎた情報は返しません。
 
 キーを登録するまで、列車の検索は「準備中」と出ます。バスはそのまま使えます。
 

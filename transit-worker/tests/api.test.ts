@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle, jstDay, netOf, type Env } from "../src/app";
 import { buildUrl as nvUrl, navitime, parse } from "../src/navitime";
 import { pickProvider, PROVIDERS } from "../src/providers";
+import { judge } from "../src/status";
 import { _resetFeeds, buildUrl as tlUrl, busType, clock, shorten, tidy, transitLs8h } from "../src/transit-ls8h";
 import { thin, UpstreamError, type Item, type Provider, type RouteQuery } from "../src/types";
 
@@ -47,8 +48,8 @@ describe("呼び出せる相手と入口", () => {
   });
   it("health は、キーの有無で列車だけ準備中になる", async () => {
     const h = new Request("https://t.test/health");
-    expect(await (await handle(h, E(), NOW)).json()).toEqual({ ok: true, train: true, bus: true });
-    expect(await (await handle(h, E({ RAPIDAPI_KEY: undefined }), NOW)).json()).toEqual({ ok: true, train: false, bus: true });
+    expect(await (await handle(h, E(), NOW)).json()).toEqual({ ok: true, train: true, bus: true, metro: false });
+    expect(await (await handle(h, E({ RAPIDAPI_KEY: undefined }), NOW)).json()).toEqual({ ok: true, train: false, bus: true, metro: false });
   });
   it("キーが無い列車の検索は 503（回数には数えない）", async () => {
     const r = await handle(post(Q), E({ RAPIDAPI_KEY: undefined }), NOW);
@@ -360,5 +361,69 @@ describe("線の間引き", () => {
     for (let i = 0; i <= 100; i++) p.push([35 + i * 0.001, 139]);
     for (let i = 1; i <= 100; i++) p.push([35.1, 139 + i * 0.001]);
     expect(thin(p)).toEqual([[35, 139], [35.1, 139], [35.1, 139.1]]); // prettier-ignore
+  });
+});
+
+describe("運行情報（都営・東京メトロ）", () => {
+  const rec = (rw: string, o: Record<string, unknown> = {}) => ({ "dc:date": "2026-12-25T11:58:00+09:00", "dct:valid": "2026-12-25T12:03:00+09:00", "odpt:railway": "odpt.Railway:" + rw, "odpt:trainInformationText": { ja: "現在、１５分以上の遅延はありません。" }, ...o });
+  const NG = { "odpt:trainInformationStatus": { ja: "一部見合わせ" }, "odpt:trainInformationText": { ja: "浅草線は、<b>脱線</b>のため、\n運転を見合わせています。" } };
+  const TOEI = [rec("Toei.Asakusa", NG), rec("Toei.Mita"), rec("Toei.Unknown"), rec("JR-East.Yamanote", NG), null];
+  const up = (body: unknown, status = 200) => vi.fn(async (_u: string | URL | Request, _i?: RequestInit) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status }));
+  const ask = async (lines: string, o: Partial<Env> = {}, now = NOW) => (await handle(get("status?lines=" + lines), E({ ODPT_KEY: undefined, ...o }), now)).json<any>();
+  beforeEach(async () => void (await E().DB.prepare("DELETE FROM cache").run()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("平常かどうかの見分け", () => {
+    expect(judge("", "現在、１５分以上の遅延はありません。")).toBe("ok");
+    expect(judge("", "現在、平常どおり運転しています。")).toBe("ok");
+    expect(judge("平常運転", "遅れが出ていましたが、平常運転に戻りました。")).toBe("ok");
+    expect(judge("運行情報あり", "平常どおり運転しています。")).toBe("ng");
+    expect(judge("", "東西線は、遅れが出ています。千代田線は平常どおり運転しています。")).toBe("ng");
+    expect(judge("", "")).toBe("na");
+  });
+  it("たずねた路線だけを返し、平常のときは文を付けない", async () => {
+    vi.stubGlobal("fetch", up(TOEI));
+    const r = await ask("Toei.Asakusa,Toei.Mita,Toei.Oedo");
+    expect(r.ready).toEqual({ Toei: true, TokyoMetro: false });
+    expect(r.failed).toEqual([]);
+    expect(r.lines).toEqual([
+      { id: "Toei.Asakusa", st: "ng", label: "一部見合わせ", text: "浅草線は、脱線のため、 運転を見合わせています。", at: "2026-12-25T02:58:00.000Z", until: "2026-12-25T03:03:00.000Z" },
+      { id: "Toei.Mita", st: "ok", at: "2026-12-25T02:58:00.000Z", until: "2026-12-25T03:03:00.000Z" },
+      { id: "Toei.Oedo", st: "na" },
+    ]);
+  });
+  it("1分は聞き直さない。期限を過ぎた情報は出さない", async () => {
+    const f = up(TOEI);
+    vi.stubGlobal("fetch", f);
+    await ask("Toei.Asakusa");
+    await ask("Toei.Mita", {}, NOW + 59_000);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect((await ask("Toei.Asakusa", {}, NOW + 200_000)).lines).toEqual([{ id: "Toei.Asakusa", st: "na" }]);
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+  it("取り寄せられないときは failed に入れ、1分は聞き直さない", async () => {
+    const f = up("busy", 503);
+    vi.stubGlobal("fetch", f);
+    const r = await ask("Toei.Asakusa");
+    expect(r.failed).toEqual(["Toei"]);
+    expect(r.lines).toEqual([{ id: "Toei.Asakusa", st: "na" }]);
+    await ask("Toei.Asakusa", {}, NOW + 30_000);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+  it("東京メトロ：キーが無ければ聞かない。あれば支線を本線にまとめ、キーは返さない", async () => {
+    const f = up([rec("TokyoMetro.Marunouchi"), rec("TokyoMetro.MarunouchiBranch", { "odpt:trainInformationStatus": { ja: "遅延" }, "odpt:trainInformationText": { ja: "遅れが出ています。" } })]);
+    vi.stubGlobal("fetch", f);
+    expect((await ask("TokyoMetro.Marunouchi")).lines).toEqual([{ id: "TokyoMetro.Marunouchi", st: "na" }]);
+    expect(f).not.toHaveBeenCalled();
+    const r = await ask("TokyoMetro.Marunouchi", { ODPT_KEY: "test-odpt" });
+    expect(r.ready.TokyoMetro).toBe(true);
+    expect(r.lines[0]).toMatchObject({ id: "TokyoMetro.Marunouchi", st: "ng", label: "遅延" });
+    expect(String(f.mock.calls[0][0])).toContain("consumerKey=test-odpt");
+    expect(JSON.stringify(r)).not.toContain("test-odpt");
+  });
+  it("知らない路線・多すぎる路線は 400。路線なしは、使えるかどうかだけ", async () => {
+    vi.stubGlobal("fetch", up(TOEI));
+    for (const q of ["JR.Yamanote", "Toei.Ginza", "__proto__.x", "Toei", Array(16).fill(0).map((_, i) => "Toei.x" + i).join(",")]) expect((await handle(get("status?lines=" + q), E(), NOW)).status).toBe(400);
+    expect(await ask("")).toEqual({ ready: { Toei: true, TokyoMetro: false }, failed: [], lines: [] });
   });
 });

@@ -12,6 +12,7 @@
     send: '<rect x="3" y="5" width="8" height="14" rx="2"/><rect x="15" y="9" width="6" height="10" rx="1.6"/><path d="M12.8 5.2h4.4M15.4 3.2l2 2-2 2"/>',
     up: '<path d="M12 15V4.5M8 8.3l4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>',
     down: '<path d="M12 4.5V15M8 11.2l4 4 4-4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/>',
+    lab: '<path d="M9.5 3.5h5M10.5 3.5v6L5.600 17.800A1.800 1.800 0 0 0 7.200 20.500h9.600a1.800 1.800 0 0 0 1.600-2.700L13.500 9.500v-6"/><path d="M8 15h8"/>',
     info: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 9.5v3.6M12 6.9v.1"/>',
     map: '<path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>',
     iso: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12v.1"/>',
@@ -81,6 +82,9 @@
       <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
+  <div class="sx-sec"><div class="sx-h">開発中の機能</div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab', '#7048e8')}<span class="sx-tx"><b>α/β機能の表示</b><small>試験中の「列車・バス」「遅延の案内」を使えるようにする</small></span><span class="sx-sw"></span></button></div>
+    <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train', '#e8590c')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
   <div class="sx-sec"><div class="sx-h">この端末</div>
     <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app', '#1c7ed6')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
     <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
@@ -101,6 +105,10 @@
     const sh = d.querySelector('.sx-shr'); if (sh) sh.onclick = () => navigator.share({ title: 'たびマップ', url }).catch(() => {});
     $('sxUrl').appendChild(d);
   });
+  // 開発中の機能：ふつうの表示では、「α/β機能の表示」をONにするまで灰色で押せない（管理者の表示ではいつでも使える）
+  const rwShow = op => { $('sxRwBox').hidden = !op; $('sxRw').setAttribute('aria-expanded', op); $('sxRwCard').classList.toggle('open', op); };
+  $('sxAb').onclick = () => { abSet(!abFlag); refresh(); };
+  $('sxRw').onclick = () => { const op = $('sxRwBox').hidden; if (op && !window.railWatch) return; rwShow(op); if (op) { railWatch.mount($('sxRwBox')); setTimeout(() => $('sxRw').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); } };
   // アプリとして追加：ブラウザが対応していればその場で追加の画面を出し、そうでなければ手順を出す。追加したアプリで開いているときは出さない
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   $('sxInst').onclick = async () => {
@@ -162,6 +170,7 @@
   function refresh() {
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
+    { const ok = abOn(), b = $('sxAb'), rw = $('sxRw'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); rw.disabled = !ok; rw.title = ok ? '' : '「α/β機能の表示」をONにすると使えます'; $('sxRwCard').classList.toggle('off', !ok); if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
     trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
@@ -180,7 +189,7 @@ html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
 .sx-cp{flex:none;display:flex;align-items:center;gap:4px;color:var(--accent);font-size:12.5px;font-weight:600;} .sx-cp .svgi{width:15px;height:15px;} .sx-cp em{font-style:normal;} .sx-url.done .sx-cp{color:var(--open);}
 .sx-shr{flex:none;width:44px;border:none;background:none;color:var(--accent);cursor:pointer;display:flex;align-items:center;justify-content:center;} .sx-shr .svgi{width:19px;height:19px;}
 .sx-ins{padding:0 14px 13px 14px;} .sx-ins ol{margin:0;padding:0;list-style:none;counter-reset:n;} .sx-ins li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;counter-increment:n;padding:4px 0;} .sx-ins li::before{content:counter(n);flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;}
-.sx-ins .svgi{display:inline-block;width:16px;height:16px;vertical-align:-3px;color:var(--accent);} .sx-ins p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} #sxAppCard .sx-go{transition:transform .15s;} #sxAppCard.open .sx-go{transform:rotate(90deg);}
+.sx-ins .svgi{display:inline-block;width:16px;height:16px;vertical-align:-3px;color:var(--accent);} .sx-ins p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} #sxAppCard .sx-go{transition:transform .15s;} :is(#sxAppCard,#sxRwCard).open .sx-go{transform:rotate(90deg);}
 .sx-sec+.sx-sec{margin-top:16px;}
 .sx-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 7px;font-size:12.5px;font-weight:600;color:var(--muted);} .sx-h span{font-size:11px;font-weight:500;}
 .sx-card{border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-card{background:#2b2b2f;box-shadow:none;}
@@ -190,6 +199,7 @@ html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
 .sx-ic{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--c);background-image:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,0) 65%);} .sx-ic .svgi{width:20px;height:20px;}
 .sx-tx{flex:1;min-width:0;} .sx-tx b{display:block;font-size:14.5px;font-weight:600;line-height:1.3;} .sx-tx small{display:block;margin-top:1px;font-size:11.5px;line-height:1.4;color:var(--muted);}
 .sx-go{flex:none;display:flex;color:var(--muted);opacity:.6;transition:transform .18s;} .sx-go .svgi{width:16px;height:16px;}
+.sx-al{display:inline!important;margin-left:2px;font-size:11px!important;font-weight:600;} .sx-card.off .sx-row{cursor:not-allowed;} .sx-card.off :is(.sx-tx,.sx-go){opacity:.45;} .sx-card.off .sx-ic{--c:#adb2ba!important;background:#adb2ba;} html[data-theme="dark"] .sx-card.off .sx-ic{background:#55585f;}
 .sx-n{flex:none;font-size:13px;color:var(--muted);}
 .sx-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .sx-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:16px;background:#fff;color:var(--fg);text-decoration:none;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-app{background:#2b2b2f;}

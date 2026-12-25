@@ -206,8 +206,9 @@
   const bandOk = ev => ev.link || (FM && (ev.pref[LOCAL_PREF] || 0) >= 30);
   const latest = ok => st.evs.filter(ok).sort((a, b) => b.rcv - a.rcv)[0] || null;   // 新しく届いた方を出し、それが終われば前の地震に戻る
   // 津波予報（若干の海面変動）：ドライブ版では帯の1行で出す（地震の帯が出ていれば、その行の後ろに続ける。2行にはしない）。帯の色は青
-  let sea = null;
-  function lines() {
+  let sea = null, delay = '';   // delay：列車の遅延の案内（rail-watch.js から渡す）
+  function lines() { const L = lines0(); return delay ? Object.assign({ l1: '', l2: '' }, L, { l4: delay }) : L; }
+  function lines0() {
     let l1 = '';
     const sp = FM ? '' : spTxt;
     if (st.eew && st.eew.shown) l1 = eewHtml(st.eew);
@@ -223,7 +224,7 @@
   }
 
   // ---------- 黒帯（長い文は左へ流す） ----------
-  const B = { h1: null, h2: null, h3: null };
+  const B = { h1: null, h2: null, h3: null, h4: null };
   function scroll(inn) {
     if (inn.__a) { try { inn.__a.cancel(); } catch (e) {} inn.__a = null; }
     const over = inn.scrollWidth - inn.parentNode.clientWidth + 8;
@@ -237,12 +238,12 @@
   }
   function show(L) {
     const root = document.documentElement;
-    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2', 'qk-3', 'qk-e', 'qk-t', 'qk-s', 'qk-sea', 'qk-sea2'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); setRow('.qk-r3', '', 'h3'); } return; }
-    const n = (L.l1 ? 1 : 0) + (L.l2 ? 1 : 0) + (L.l3 ? 1 : 0), set = (c, v) => root.classList.toggle(c, !!v);
-    set('qk-on', 1); set('qk-2', n === 2); set('qk-3', n === 3);          // 行の数＝帯の高さ
-    set('qk-e', L.l1); set('qk-t', L.l2); set('qk-s', L.l3);              // 出す行：地震・津波・特別警報
+    if (!L) { if (root.classList.contains('qk-on')) { root.classList.remove('qk-on', 'qk-2', 'qk-3', 'qk-4', 'qk-e', 'qk-t', 'qk-s', 'qk-d', 'qk-sea', 'qk-sea2'); setRow('.qk-r1', '', 'h1'); setRow('.qk-r2', '', 'h2'); setRow('.qk-r3', '', 'h3'); setRow('.qk-r4', '', 'h4'); } return; }
+    const n = (L.l1 ? 1 : 0) + (L.l2 ? 1 : 0) + (L.l3 ? 1 : 0) + (L.l4 ? 1 : 0), set = (c, v) => root.classList.toggle(c, !!v);
+    set('qk-on', 1); set('qk-2', n === 2); set('qk-3', n === 3); set('qk-4', n === 4);   // 行の数＝帯の高さ
+    set('qk-e', L.l1); set('qk-t', L.l2); set('qk-s', L.l3); set('qk-d', L.l4);   // 出す行：地震・津波・特別警報・列車の遅延
     set('qk-sea', L.sea); set('qk-sea2', L.sea2);
-    setRow('.qk-r1', L.l1, 'h1'); setRow('.qk-r2', L.l2 || '', 'h2'); setRow('.qk-r3', L.l3 || '', 'h3');
+    setRow('.qk-r1', L.l1, 'h1'); setRow('.qk-r2', L.l2 || '', 'h2'); setRow('.qk-r3', L.l3 || '', 'h3'); setRow('.qk-r4', L.l4 || '', 'h4');
   }
   let rt = null;
   window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => document.querySelectorAll('#qkBand .qk-in').forEach(scroll), 200); });
@@ -396,6 +397,8 @@
     sync,
     /** 津波予報（若干の海面変動）の帯の中身（index-google.html の津波情報から渡す。null で消す） */
     setSea(h) { if (FM) return false; if ((h || null) === sea) return true; sea = h || null; render(); return true; },
+    /** 列車の遅延の案内（'' で消す） */
+    setDelay(h) { if (FM || (h || '') === delay) return; delay = h || ''; render(); },
     /** 地図の凡例：震度1〜7の色を小さく1列に並べる（この地震で観測のない震度は薄く） */
     legend() {
       const ev = fillKey && fillEv; if (!ev) return '';

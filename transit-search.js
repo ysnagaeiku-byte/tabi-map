@@ -320,7 +320,7 @@ html.rail .tr :is(.tr-od,.tr-seg,.tr-seg button,.tr-dt input,.tr-ch button,.tr-b
   }
   function close() { if (!on) return; on = false; zero(); panel.className = 'tr'; panel.innerHTML = ''; draw(false); }   // 閉じたら検索は初期画面に戻す（結果は残さない）
 
-  TAB_META.transit = { label: RL ? NAME : NAME + '<small class="tr-al">(α ver.)</small>', emoji: '', cv: '--c-transit' }; TAB_ICONS.transit = TRAIN;
+  TAB_META.transit = { label: RL ? NAME : NAME + '<small class="tr-al">(α ver.)</small>', emoji: '', cv: '--c-transit', ab: true }; TAB_ICONS.transit = TRAIN;
   if (!TAB_ORDER.includes('transit')) { const i = TAB_ORDER.indexOf('flight'); if (i >= 0) TAB_ORDER.splice(i + 1, 0, 'transit'); else TAB_ORDER.push('transit'); }   // 航空券のすぐ右
   window.transitSearch = { open, close, limits, tone() { shpK = ''; if (on) draw(false); }, track() { if (on) { draw(false); if (view === 'detail') render(); } }, _s: () => ({ S, R, view, sel, LIM, rows: rows(), ST }), _find: q => stFind(q).map(s => s.n + '/' + s.p), _yomi: yomi };
   buildTabs();

@@ -3,17 +3,20 @@
 //   POST    /api/v1/transit/search   {kind,from,to,at,by?,avoid?,direct?}  経路
 //   GET     /api/v1/transit/suggest  ?q=                                   バス停・駅・場所の候補（提供元が対応しているときだけ）
 //   GET     /api/v1/transit/limits   上限と、呼び出し元の今日の回数（設定画面に出す。提供元は呼ばない）
-//   GET     /health                  稼働の真偽と、列車・バスそれぞれが使えるか
+//   GET     /api/v1/transit/status   ?lines=Toei.Asakusa,…                 運行情報（遅れ・見合わせ）。都営と東京メトロ（status.ts）
+//   GET     /health                  稼働の真偽と、列車・バス・東京メトロの運行情報それぞれが使えるか
 //
 // ・どの提供元を使うかは wrangler.jsonc の TRAIN_PROVIDER / BUS_PROVIDER（providers.ts に登録した名前）
 // ・提供元のキーは Worker Secret にだけ置く。キー・調べた区間・接続元はログに出さない
 // ・結果の使い回しは、提供元ごとの cache（秒）に従う。0 の提供元の結果は保存しない（NAVITIME は規約で禁止）
 import { pickProvider, PROVIDERS } from "./providers";
+import { fetchStatus, LINES, pick, STATUS_TTL, type Op, type OpStatus } from "./status";
 import { UpstreamError, type Avoid, type Kind, type Place, type Provider, type RouteQuery } from "./types";
 
 export interface Env {
   DB: D1Database;
   RAPIDAPI_KEY?: string;
+  ODPT_KEY?: string;
   ALLOWED_ORIGINS?: string;
   TRAIN_PROVIDER?: string;
   BUS_PROVIDER?: string;
@@ -160,6 +163,39 @@ async function take(env: Env, day: string, pool: Pool, who: string): Promise<str
 }
 const giveBack = (env: Env, day: string, pool: Pool, who: string) => env.DB.batch([add(env, day, sj(pool, who), -1), add(env, day, sj(pool, "all"), -1)]);
 
+// ---------- 運行情報 ----------
+
+/** 1つの会社のいまの運行情報。1分は D1 の控えを使い、失敗したときも1分は聞き直さない（提供元に負担をかけない） */
+async function opStatus(env: Env, op: Op, key: string, now: number): Promise<OpStatus> {
+  const k = "status|" + op,
+    sec = Math.floor(now / 1000);
+  const hit = await env.DB.prepare("SELECT body FROM cache WHERE k = ?1 AND exp > ?2").bind(k, sec).first<{ body: string }>();
+  if (hit) return JSON.parse(hit.body) as OpStatus;
+  let v: OpStatus;
+  try {
+    v = { ok: true, lines: await fetchStatus(op, key) };
+    logResult("status", "ok", { op });
+  } catch (e) {
+    if (!(e instanceof UpstreamError)) throw e;
+    v = { ok: false, lines: [] };
+    logResult("status", "upstream_" + e.code, { op, status: e.status });
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO cache (k, exp, body) VALUES (?1, ?2, ?3)").bind(k, sec + STATUS_TTL, JSON.stringify(v)).run();
+  return v;
+}
+/** だれがどの路線を見たかは、数えも残しもしない（提供元に聞く回数は、使う人の数で増えない） */
+async function status(url: URL, env: Env, now: number): Promise<{ status: number; body: unknown }> {
+  const ids = [...new Set((url.searchParams.get("lines") ?? "").split(",").filter(Boolean))];
+  const opOf = (id: string) => id.split(".")[0] as Op;
+  if (ids.length > 15 || ids.some((id) => !/^\w+\.\w+$/.test(id) || !Object.hasOwn(LINES, opOf(id)) || !LINES[opOf(id)].includes(id.split(".")[1]))) return { status: 400, body: { error: "bad_request", field: "lines" } };
+  const keys: Record<Op, string | null> = { Toei: "", TokyoMetro: env.ODPT_KEY || null },
+    ready = { Toei: true, TokyoMetro: keys.TokyoMetro !== null };
+  const ops = [...new Set(ids.map(opOf))].filter((o) => keys[o] !== null);
+  const all: Partial<Record<Op, OpStatus>> = {};
+  await Promise.all(ops.map(async (o) => (all[o] = await opStatus(env, o, keys[o] as string, now))));
+  return { status: 200, body: { ready, failed: ops.filter((o) => !all[o]!.ok), lines: pick(ids, all, now) } };
+}
+
 // ---------- 入口 ----------
 
 const ERR: Record<string, [number, string]> = {
@@ -176,18 +212,22 @@ export async function handle(req: Request, env: Env, now: number, list: Provider
   const url = new URL(req.url),
     prov = (k: Kind) => pickProvider(k, k === "train" ? env.TRAIN_PROVIDER : env.BUS_PROVIDER, list),
     ready = (k: Kind) => keyOf(prov(k), env) !== null;
-  if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, train: ready("train"), bus: ready("bus") });
-  const m = /^\/api\/v1\/transit\/(search|suggest|limits)$/.exec(url.pathname);
+  if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, train: ready("train"), bus: ready("bus"), metro: !!env.ODPT_KEY });
+  const m = /^\/api\/v1\/transit\/(search|suggest|limits|status)$/.exec(url.pathname);
   if (!m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin),
-    route = m[1] as "search" | "suggest" | "limits";
+    route = m[1] as "search" | "suggest" | "limits" | "status";
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ch });
   if (req.method !== (route === "search" ? "POST" : "GET")) return json(405, { error: "method" }, ch);
   const day = jstDay(now),
     sec = Math.floor(now / 1000);
 
+  if (route === "status") {
+    const r = await status(url, env, now);
+    return json(r.status, r.body, ch);
+  }
   if (route === "limits") {
     const who = await subjectOf(req, env, day);
     const one = async (k: Kind) => {

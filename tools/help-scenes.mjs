@@ -6,7 +6,7 @@ const LONG=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:36.2387,lng
 const FIND=(q)=>`$('topSearch').focus();$('topSearch').value='${q}';$('topSearch').dispatchEvent(new Event('input'));await w(2500);`;
 const BTN=(t)=>`{const b=[...document.querySelectorAll('.gm-style-iw button')].find(b=>b.textContent.includes('${t}'));b.click();}`;
 const JP=(z,lat,lng)=>`map.setZoom(${z});map.setCenter({lat:${lat},lng:${lng}});`;
-const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxInst@l','#sxReset@l'];
+const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxAb@l','#sxInst@l','#sxReset@l'];
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
@@ -138,7 +138,7 @@ const groups={
   await P.ev(`$('tmTraffic').click();await w(300);$('tmSapa').click();await w(2500);toggleToolMenu(false);await w(500);`);
   await shot(P,'sapa',{clip:'#sapaOverlay .modal,.overlay.open .modal',pad:14,w:760});
   await P.ev(`$('sapaClose').click();$('setBtn').click();await w(900);`);
-  await P.ev(`document.querySelectorAll('.overlay.open .modal *').forEach(e=>e.scrollTop=0);`);await shot(P,'set',{clip:'.overlay.open .modal',pad:14,w:760,m:SETM});
+  await P.ev(`{const m=document.querySelector('.overlay.open .modal');m.style.maxHeight='none';m.style.zoom='.9';}await w(400);`);await shot(P,'set',{clip:'.overlay.open .modal',pad:14,w:760,m:SETM});
   await P.ev(`$('setClose').click();await w(400);${JP(9,35.6,138.6)}await w(2500);`);await P.ev(`if(!wxOn)toggleWeatherMode();for(let i=0;i<20&&!wxOn;i++)await w(300);await w(3500);`);await P.click(600,330);await P.ev(`for(let i=0;i<20&&!$('wxOverlay').classList.contains('open');i++)await w(400);await w(3500);`);
   await shot(P,'weather',{clip:'#wxOverlay .modal',pad:14,w:760});
   await P.close();},
