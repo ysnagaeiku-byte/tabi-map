@@ -2,12 +2,16 @@
 //
 //   POST    /api/v1/isochrones         {lat,lng,mode,minutes:[30,60]}  ○分で行ける範囲（時間ごとの多角形）
 //   GET     /api/v1/isochrones/limits  キーが登録済みか・上限・呼び出し元の今日の回数（Google は呼ばない）
+//   POST    /api/v1/weather            その先の天気（Google Weather API。処理は weather.ts）
+//   GET     /api/v1/weather/limits     同上の上限
 //   OPTIONS /api/v1/*                  許可した Origin のプリフライトだけ 204
 //   GET     /health                    稼働の真偽と、キーが登録済みかだけ
 //
 // Google のキー（GOOGLE_ISO_KEY）は Worker Secret にだけ置く。キー・地点・接続元はログに出さない。
-// 結果は Google の規約に合わせて、ここには残さない（使い回さない）。
+// アイソクロンの結果は Google の規約に合わせて、ここには残さない（使い回さない）。天気は規約で許された時間より短く残し、同じ地点の問い合わせを減らす。
 // 上限：接続元ごとの1日・全体の1日・全体の1か月。1つの時間につき1回と数える（Google への問い合わせの数と同じ）。
+
+import { weather } from "./weather";
 
 export interface Env {
   DB: D1Database;
@@ -16,6 +20,9 @@ export interface Env {
   DAILY_PER_IP?: string;
   DAILY_TOTAL?: string;
   MONTHLY_TOTAL?: string;
+  WX_PER_IP?: string;
+  WX_TOTAL?: string;
+  WX_MONTH?: string;
 }
 
 const ENDPOINT = "https://isochrones.googleapis.com/v1/isochrones:generate";
@@ -43,7 +50,7 @@ export function logResult(route: string, result: string, extra?: Record<string, 
 
 // ---------- 入力の確かめ ----------
 
-class BadInput extends Error {}
+export class BadInput extends Error {}
 const DAY = 86400_000;
 /** 日本時間の日付 YYYY-MM-DD */
 export const jstDay = (now: number) => new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
@@ -69,7 +76,7 @@ export function parse(b: Record<string, unknown>): Query {
   return { lat, lng, mode: b.mode, minutes: (m as number[]).slice().sort((x, y) => x - y) };
 }
 
-async function readBody(req: Request): Promise<Record<string, unknown>> {
+export async function readBody(req: Request): Promise<Record<string, unknown>> {
   if (Number(req.headers.get("Content-Length") ?? "0") > MAX_BODY) throw new BadInput("too_large");
   const t = await req.text();
   if (t.length > MAX_BODY) throw new BadInput("too_large");
@@ -119,34 +126,47 @@ async function subjectOf(req: Request, env: Env, day: string): Promise<string> {
 
 // ---------- 回数（D1） ----------
 
-const lim = (v: string | undefined, d: number) => {
+export const lim = (v: string | undefined, d: number) => {
   const n = Number(v);
   return v !== undefined && v !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : d;
 };
 const add = (env: Env, day: string, subject: string, n: number) =>
   env.DB.prepare("INSERT INTO usage (day, subject, n) VALUES (?1, ?2, ?3) ON CONFLICT(day, subject) DO UPDATE SET n = MAX(0, n + ?3)").bind(day, subject, n);
+/** 回数の種類。pre は数える先の頭に付ける文字（アイソクロンは無し、天気は w:） */
+export interface Cap {
+  pre: string;
+  perIp: number;
+  total: number;
+  month: number;
+}
 /** 先に k 回分を数えてから上限と比べる（同時に押されても超えない）。超えていたら戻して理由を返す */
-async function take(env: Env, day: string, subject: string, k: number): Promise<string | null> {
+export async function take(env: Env, cap: Cap, day: string, sub: string, k: number): Promise<string | null> {
+  const subject = cap.pre + sub,
+    all = cap.pre + "all";
   const r = await env.DB.batch([
     add(env, day, subject, k),
-    add(env, day, "all", k),
+    add(env, day, all, k),
     env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, subject),
-    env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = 'all'").bind(day),
-    env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE subject = 'all' AND day >= ?1 AND day <= ?2").bind(day.slice(0, 8) + "01", day),
+    env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, all),
+    env.DB.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE subject = ?3 AND day >= ?1 AND day <= ?2").bind(day.slice(0, 8) + "01", day, all),
   ]);
   const n = (i: number) => ((r[i].results?.[0] as { n?: number } | undefined)?.n ?? 0) as number;
   const over =
-    n(2) > lim(env.DAILY_PER_IP, DEFAULTS.perIp)
-      ? "daily_limit"
-      : n(3) > lim(env.DAILY_TOTAL, DEFAULTS.total)
-        ? "daily_total"
-        : n(4) > lim(env.MONTHLY_TOTAL, DEFAULTS.month)
-          ? "monthly_total"
-          : null;
-  if (over) await giveBack(env, day, subject, k);
+    n(2) > cap.perIp ? "daily_limit" : n(3) > cap.total ? "daily_total" : n(4) > cap.month ? "monthly_total" : null;
+  if (over) await giveBack(env, cap, day, sub, k);
   return over;
 }
-const giveBack = (env: Env, day: string, subject: string, k: number) => env.DB.batch([add(env, day, subject, -k), add(env, day, "all", -k)]);
+export const giveBack = (env: Env, cap: Cap, day: string, sub: string, k: number) => env.DB.batch([add(env, day, cap.pre + sub, -k), add(env, day, cap.pre + "all", -k)]);
+export const usedOf = async (env: Env, cap: Cap, day: string, sub: string) => (await env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, cap.pre + sub).first<{ n: number }>())?.n ?? 0;
+/** 古い日の分を消す（全体の回数だけは、月の合計のために残す） */
+export async function tidy(env: Env, day: string, now: number) {
+  if (Math.random() < 0.05)
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM salt WHERE day < ?1").bind(day),
+      env.DB.prepare("DELETE FROM usage WHERE (subject NOT IN ('all', 'w:all') AND day < ?1) OR day < ?2").bind(day, jstDay(now - 400 * DAY)),
+    ]);
+}
+const isoCap = (env: Env): Cap => ({ pre: "", perIp: lim(env.DAILY_PER_IP, DEFAULTS.perIp), total: lim(env.DAILY_TOTAL, DEFAULTS.total), month: lim(env.MONTHLY_TOTAL, DEFAULTS.month) });
 
 // ---------- Google Isochrones API ----------
 
@@ -218,17 +238,21 @@ const ERR: Record<Code, [number, string]> = {
 export async function handle(req: Request, env: Env, now: number): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, ready: !!env.GOOGLE_ISO_KEY });
-  const m = /^\/api\/v1\/isochrones(\/limits)?$/.exec(url.pathname);
+  const m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
   if (!m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ch });
-  const day = jstDay(now);
+  const day = jstDay(now),
+    cap = isoCap(env);
+  if (url.pathname.startsWith("/api/v1/weather")) {
+    if (req.method !== (m[1] ? "GET" : "POST")) return json(405, { error: "method" }, ch);
+    return weather(req, env, now, !!m[1], await subjectOf(req, env, day), ch);
+  }
   if (m[1]) {
     if (req.method !== "GET") return json(405, { error: "method" }, ch);
-    const u = await env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, await subjectOf(req, env, day)).first<{ n: number }>();
-    return json(200, { ready: !!env.GOOGLE_ISO_KEY, perIp: lim(env.DAILY_PER_IP, DEFAULTS.perIp), total: lim(env.DAILY_TOTAL, DEFAULTS.total), month: lim(env.MONTHLY_TOTAL, DEFAULTS.month), used: u?.n ?? 0 }, ch);
+    return json(200, { ready: !!env.GOOGLE_ISO_KEY, perIp: cap.perIp, total: cap.total, month: cap.month, used: await usedOf(env, cap, day, await subjectOf(req, env, day)) }, ch);
   }
   if (req.method !== "POST") return json(405, { error: "method" }, ch);
   const key = env.GOOGLE_ISO_KEY;
@@ -244,7 +268,7 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
 
   const sub = await subjectOf(req, env, day),
     n = q.minutes.length,
-    over = await take(env, day, sub, n);
+    over = await take(env, cap, day, sub, n);
   if (over) {
     logResult("isochrone", over);
     return json(429, { error: over }, ch);
@@ -260,12 +284,8 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
       err ??= r.reason;
     }
   });
-  if (miss.length) await giveBack(env, day, sub, miss.length); // 失敗した問い合わせは回数に入れない
-  if (Math.random() < 0.05)
-    await env.DB.batch([
-      env.DB.prepare("DELETE FROM salt WHERE day < ?1").bind(day),
-      env.DB.prepare("DELETE FROM usage WHERE (subject <> 'all' AND day < ?1) OR day < ?2").bind(day, jstDay(now - 400 * DAY)),
-    ]);
+  if (miss.length) await giveBack(env, cap, day, sub, miss.length); // 失敗した問い合わせは回数に入れない
+  await tidy(env, day, now);
   if (!items.length) {
     if (!(err instanceof UpstreamError)) throw err;
     logResult("isochrone", "upstream_" + err.code, { status: err.status });

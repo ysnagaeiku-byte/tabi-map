@@ -696,7 +696,7 @@ body:has(.fl.open) #spMark{display:none;}
   function fromPin(k, c) { airLoad().then(() => { if (!M[c]) { say('この空港は検索に対応していません'); return; } closeInfo(); setAir(k, c); if (activeTab !== 'flight') { view = 'input'; selectTab('flight'); } else { if (view !== 'input') view = 'input'; mini = false; render(); } draw(true); }).catch(() => say('空港の一覧を読み込めませんでした')); }
   const popup = c => c && !/^(AGJ|FKJ|KJP|IEJ|HTR)$/.test(c) ? `<div class="links fl-pin"><button type="button" onclick="flightSearch.fromPin('from','${c}')">ここから飛行機</button><button type="button" onclick="flightSearch.fromPin('to','${c}')">ここへ飛行機</button></div>` : '';
 
-  TAB_META.flight = { label: '航空券', emoji: '', cv: '--c-flight' }; TAB_ICONS.flight = PLANE; if (!TAB_ORDER.includes('flight')) TAB_ORDER.push('flight');
+  TAB_META.flight = { label: '航空券', emoji: '', cv: '--c-flight' }; TAB_ICONS.flight = PLANE; if (!TAB_ORDER.includes('flight')) { const i = TAB_ORDER.indexOf('edit'); if (i >= 0) TAB_ORDER.splice(i, 0, 'flight'); else TAB_ORDER.push('flight'); }   // 「マップの編集」の前（ルート・費用のすぐ右）
   window.flightSearch = {
     open, close, fromPin, popup, limits: async () => { const r = await fetch(API + 'limits', { credentials: 'omit', referrerPolicy: 'strict-origin' }); if (!r.ok) throw new Error('limits'); return r.json(); },   // 上限と今日の回数（設定画面）
     layerHtml, layerBind, sched, schedLeg, link: P => link(P), unlink, edit, rejoin, cut, fare, count: () => flights.length, exportList: () => flights.filter(f => f.on !== false && lines.has(f.id)).map(f => ({ name: '航空便 ' + title(f), objs: lines.get(f.id) })).concat(shapes.length ? [{ name: 'さがしている便', objs: shapes }] : []), serialize: () => JSON.parse(JSON.stringify(flights)),

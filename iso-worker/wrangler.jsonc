@@ -19,7 +19,13 @@
     // Google への問い合わせの上限（1つの時間につき1回）。月の上限は、Google の無料枠（正式公開後は月1万回の予定）より少なくしておく
     "DAILY_PER_IP": "100",
     "DAILY_TOTAL": "500",
-    "MONTHLY_TOTAL": "9000"
+    "MONTHLY_TOTAL": "9000",
+    // 天気（Google Weather API）の上限。使い回せた分は数えない。月の上限は無料枠（月1万回）より少なくしておく
+    "WX_PER_IP": "60",
+    "WX_TOTAL": "400",
+    "WX_MONTH": "9000"
   },
+  // 期限の切れた予報を消す
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

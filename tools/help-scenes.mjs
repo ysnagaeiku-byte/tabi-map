@@ -10,7 +10,7 @@ const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxAb@l',
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);
-  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::列車@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
+  await shot(P,'home',{w:1500,m:['#topSearch','#aiBtn@b','.tab::カスタム + .tab::マップの編集@b','#lblSeg@b','#helpBtn + #setBtn@r','#baseBar@l','#liveClock@l','#imgBtn + #myLocFab@l']});
   await P.ev(FIND('河口湖'));
   await shot(P,'search',{clip:[0,0,664,288],w:1000,m:['#topSearch@b','#topResults .tr-item@l','#topResults .tr-star@r']});
   await P.ev(`document.querySelector('#topResults .tr-item').click();await w(3500);document.activeElement&&document.activeElement.blur();`);
@@ -79,7 +79,7 @@ const groups={
   await shot(P,'fl-link',{clip:'#routeSheet',pad:8,w:760,m:['.pt-buf@l','.pt-fly@l','#ptList .pt-row:nth-of-type(4)@l','#ptList .pt-row:nth-of-type(9)@l']});},
  async custom({page,shot}){const P=await page(false);
   await P.ev(JP(8,36.2,138.6)+`selectTab('custom');await w(1500);`);
-  await shot(P,'custom',{clip:'#customPanel',pad:8,w:900,m:['#cSearch + #cSearchBtn','.chk::温泉街 + .chk::新幹線 + .chk::空港@l','.chk::温泉・銭湯 + .chk::ガソリン@l','.chk::高速道路 + .chk::航路@l','#cIsoBtn@l']});
+  await shot(P,'custom',{clip:'#customPanel',pad:8,w:900,m:['#cSearch + #cSearchBtn','.chk::温泉街 + .chk::空港 + .chk::アウトレット@l','.chk::温泉・銭湯 + .chk::ガソリン@l','.chk::高速道路 + .chk::航路@l','#cIsoBtn@l']});
   await P.ev(`$('cSki').closest('.chk').click();$('cOnsenGo').closest('.chk').click();await w(2500);selectTab('custom');${JP(8,36.4,138.4)}await w(4000);`);
   await shot(P,'onsen',{clip:[150,120,860,560]});
   await P.ev(`clearAllObjects();selectTab('custom');await w(400);const c=t=>[...document.querySelectorAll('#customPanel .chk')].find(x=>x.innerText.includes(t)).click();c('高速道路');await w(3500);selectTab('custom');await w(2500);`);

@@ -1,5 +1,6 @@
-// たびマップ アイソクロンマップ：Google Isochrones API への中継（Cloudflare Workers + D1）の入口。処理は app.ts
+// たびマップ アイソクロンマップと、その先の天気：Google Isochrones API・Weather API への中継（Cloudflare Workers + D1）の入口。処理は app.ts
 import { handle, json, logResult, type Env } from "./app";
+import { purge } from "./weather";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -9,5 +10,9 @@ export default {
       logResult("any", "internal_error"); // 例外の内容はログに出さない
       return json(500, { error: "internal_error" });
     }
+  },
+  // 期限の切れた予報を消す（wrangler.jsonc の triggers）
+  async scheduled(_c: ScheduledController, env: Env): Promise<void> {
+    await purge(env, Date.now());
   },
 } satisfies ExportedHandler<Env>;

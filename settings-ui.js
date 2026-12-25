@@ -16,6 +16,7 @@
     info: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><path d="M12 9.5v3.6M12 6.9v.1"/>',
     map: '<path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13L15 6.5z"/><path d="M9 4.5v13M15 6.5v13"/>',
     iso: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><path d="M12 12v.1"/>',
+    snow: '<path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500"/>',
     ai: '<path d="M12 3.5l1.9 5.6 5.6 1.9-5.6 1.9L12 18.5l-1.9-5.6L4.5 11l5.6-1.9z"/><path d="M18.5 16.5v4M16.5 18.5h4"/>',
     bed: '<path d="M3.5 18.5v-12M3.5 15.5h17v3M20.5 15.5v-2.8a2.7 2.7 0 0 0-2.7-2.7H10v5.5"/><circle cx="6.8" cy="11.8" r="1.6"/>',
     plane: '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="currentColor" stroke="none"/>',
@@ -32,15 +33,16 @@
     reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4.6v3.9h3.9"/><path d="M12 8.4v4.2M12 15.6v.1"/>',
   };
   const inj = n => { const v = (window.__TABI_KEYS__ || {})[n]; return !!v && !/^__.*__$/.test(v); }, ls = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-  // 外部サービス：[印, 色, 名前, 使いみち, 入力欄, 保存ボタン, メッセージ, 保存先, 共通キー, 説明]
+  // 外部サービス：[印, 名前, 使いみち, 入力欄, 保存ボタン, メッセージ, 保存先, 共通キー, 説明]
   const SV = [
-    ['map', '#34a853', 'Google マップ', '地図・検索・ルート', 'gmapInput', 'gmapSave', 'gmapMsg', 'tabi_gmap_key', 'gmap', 'Maps JavaScript API・Directions API・Routes API を有効にし、HTTPリファラー制限を付けたキーを入れます。保存すると画面を読み込み直します。'],
-    ['iso', '#4263eb', 'アイソクロンマップ', '○分で行ける範囲', '', '', '', '', '*', 'そのまま使えます。Google の Isochrones API から取り寄せます。キーは中継サーバーにだけ保存しています。'],
-    ['ai', '#7048e8', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
-    ['plane', '#5f3dc4', '航空券（飛行機の運賃）', '「航空券」タブの検索', '', '', '', '', '*', 'そのまま使えます。運賃は Ignav のAPIから取り寄せます。キーは中継サーバーにだけ保存しています。'],
-    ['train', '#2b8a3e', '列車の検索', '「列車・バス」タブの列車', '', '', '', '', '*', '経路と運賃は NAVITIME のAPI（RapidAPI）から取り寄せます。時刻は目安です。キーは中継サーバーにだけ保存しています。'],
-    ['bus', '#0b7285', 'バスの検索', '「列車・バス」タブのバス', '', '', '', '', '*', 'そのまま使えます。公開されている時刻表のデータをまとめた、非公式の Transit API から取り寄せます。'],
-    ['bed', '#e8590c', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
+    ['map', 'Google マップ', '地図・検索・ルート', 'gmapInput', 'gmapSave', 'gmapMsg', 'tabi_gmap_key', 'gmap', 'Maps JavaScript API・Directions API・Routes API を有効にし、HTTPリファラー制限を付けたキーを入れます。保存すると画面を読み込み直します。'],
+    ['iso', 'アイソクロンマップ', '○分で行ける範囲', '', '', '', '', '*', 'そのまま使えます。Google の Isochrones API から取り寄せます。キーは中継サーバーにだけ保存しています。'],
+    ['snow', '雪と気温（その先の日）', '「ルート・費用」タブの、通る所ごとの予報', '', '', '', '', '*', 'Google の Weather API（日本はウェザーニューズの予報）から取り寄せます。アイソクロンマップと同じキーを使い、キーは中継サーバーにだけ保存しています。使えないときは、気象庁の週間予報だけを出します。'],
+    ['ai', 'AI旅行プランナー', '検索バーの「AI」ボタン', 'aiKeyMain', 'aiKeyMainSave', 'aiKeyMainMsg', 'tabi_ai_key', '*', 'そのまま使えます。専用のアクセスキーがあるときだけ、キーか設定用のリンクを貼り付けます。'],
+    ['plane', '航空券（飛行機の運賃）', '「航空券」タブの検索', '', '', '', '', '*', 'そのまま使えます。運賃は Ignav のAPIから取り寄せます。キーは中継サーバーにだけ保存しています。'],
+    ['train', '列車の検索', '「列車・バス」タブの列車', '', '', '', '', '*', '経路と運賃は NAVITIME のAPI（RapidAPI）から取り寄せます。時刻は目安です。キーは中継サーバーにだけ保存しています。'],
+    ['bus', 'バスの検索', '「列車・バス」タブのバス', '', '', '', '', '*', 'そのまま使えます。公開されている時刻表のデータをまとめた、非公式の Transit API から取り寄せます。'],
+    ['bed', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
   ];
   // アプリ側で設けている制限（行を開いたときに出す）。AIと航空券は中継サーバーに聞いて、実際に効いている値を出す
   const n1 = v => Number(v).toLocaleString('ja-JP'), usedT = v => v == null ? '' : `<small>今日 ${n1(v)}回</small>`;
@@ -48,6 +50,8 @@
   const LIM = {
     'Google マップ': NONE('アプリ側では回数を制限していません。1日の上限は、Google Cloud の「割り当て」で決められます。'),
     'アイソクロンマップ': async () => { const j = await isoLimits();      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '選んだ時間1つにつき1回と数えます（車の60分、徒歩・自転車の120分を超える円は数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+    '雪と気温（その先の日）': async () => { const j = await roadWx.limits();
+      return { rows: [...(j.ready ? [] : [['状態', '準備中']]), ['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '1地点につき1回（10日分まとめて）、1時間ごとは24時間分につき1回と数えます。同じ所は6時間使い回し、その分は数えません。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '楽天トラベル': NONE('アプリ側では回数を制限していません。'),
     'AI旅行プランナー': async () => { const j = await aiAdvisor.limits(), l = j.limits, key = j.auth === 'key';
       return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
@@ -62,6 +66,7 @@
   let trAt = 0, trJ = null;
   function trReady(ask) {
     const put = () => [['列車の検索', 'train'], ['バスの検索', 'bus']].forEach(([n, k]) => { const w = [...document.querySelectorAll('#sxSv .sx-sv')].find(x => x.dataset.n === n); if (w && trJ && trJ[k] && !trJ[k].ready) { const s = w.querySelector('.sx-st'); s.textContent = '準備中'; s.className = 'sx-st'; } });
+    if (ask && !document.documentElement.classList.contains('guest') && window.roadWx && roadWx.limits) roadWx.limits().then(j => { const w = [...document.querySelectorAll('#sxSv .sx-sv')].find(x => x.dataset.n === '雪と気温（その先の日）'); if (w && !j.ready) { const s = w.querySelector('.sx-st'); s.textContent = '準備中'; s.className = 'sx-st'; } }).catch(() => {});
     if (trJ) put(); if (!ask || document.documentElement.classList.contains('guest') || Date.now() - trAt < 6e5 || !window.transitSearch) return; trAt = Date.now(); transitSearch.limits().then(j => { trJ = j; put(); }).catch(() => { trAt = 0; });
   }
   async function showLim(w, name) {
@@ -69,36 +74,36 @@
     let h; try { const r = await LIM[name](); h = r.rows.map(x => `<div class="sx-lr"><span>${x[0]}</span><b>${x[1]}${x[2] || ''}</b></div>`).join('') + `<p>${r.note}</p>`; b.dataset.ok = '1'; } catch (e) { h = '<div class="sx-lw">いまは確かめられません。通信を確かめて、もう一度開いてください。</div>'; delete b.dataset.ok; }
     if (my === b.__n) b.innerHTML = '<div class="sx-lh">アプリ側の制限</div>' + h;
   }
-  const tile = (ic, c) => `<span class="sx-ic" style="--c:${c}">${svg(IC[ic])}</span>`;
+  const tile = ic => `<span class="sx-ic">${svg(IC[ic])}</span>`;   // 印の色は1系統だけ（種類ごとに色を変えると、画面がにぎやかになりすぎる）
   const box = document.createElement('div'); box.id = 'sxBox';
   box.innerHTML = `
   <div class="sx-sec owner-only"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">アプリのURL<span>押すとコピーします</span></div><div class="sx-card" id="sxUrl"></div></div>
   <div class="sx-sec" id="sxAcct"></div>
   <div class="sx-sec"><div class="sx-h">地図のデータ</div>
-    <div class="sx-card"><button type="button" class="sx-row" id="sxLs">${tile('layer', '#1c7ed6')}<span class="sx-tx"><b>保存したレイヤー</b><small>まとめて保存した地図を開く</small></span><span class="sx-n" id="sxLsN"></span><i class="sx-go">${svg(IC.go)}</i></button></div>
-    <div class="sx-card sx-share"><div class="sx-row sx-flat">${tile('send', '#0ca678')}<span class="sx-tx"><b>ほかの端末に引き継ぐ</b><small>ピン・レイヤー・いまの地図をまとめて</small></span></div>
+    <div class="sx-card"><button type="button" class="sx-row" id="sxLs">${tile('layer')}<span class="sx-tx"><b>保存したレイヤー</b><small>まとめて保存した地図を開く</small></span><span class="sx-n" id="sxLsN"></span><i class="sx-go">${svg(IC.go)}</i></button></div>
+    <div class="sx-card sx-share"><div class="sx-row sx-flat">${tile('send')}<span class="sx-tx"><b>ほかの端末に引き継ぐ</b><small>ピン・レイヤー・いまの地図をまとめて</small></span></div>
       <div class="sx-duo"><div class="sx-half"><div class="sx-hh">${svg(IC.up)}渡す</div><p>コードを相手に伝えます</p><div id="sxPub"></div></div>
       <div class="sx-half"><div class="sx-hh">${svg(IC.down)}受け取る</div><div id="sxIn"></div></div></div>
       <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
-    <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info', '#f59f00')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も自動で表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
+    <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
   <div class="sx-sec"><div class="sx-h">開発中の機能</div>
-    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab', '#7048e8')}<span class="sx-tx"><b>α/β機能の表示</b><small>試験中の「列車・バス」「遅延の案内」を使えるようにする</small></span><span class="sx-sw"></span></button></div>
-    <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train', '#e8590c')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>α/β機能の表示</b><small>試験中の「列車・バス」「遅延の案内」を使う</small></span><span class="sx-sw"></span></button></div>
+    <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
   <div class="sx-sec"><div class="sx-h">この端末</div>
-    <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app', '#1c7ed6')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
-    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset', '#e03131')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータをすべて消して、最初の状態に戻す</small></span><i class="sx-go">${svg(IC.go)}</i></button></div>
-    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxTerms">${tile('doc', '#5c677d')}<span class="sx-tx"><b>利用規約</b><small>免責事項、権利、送信される情報など</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
+    <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
+    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータを、すべて消します</small></span><i class="sx-go">${svg(IC.go)}</i></button></div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxTerms">${tile('doc')}<span class="sx-tx"><b>利用規約</b><small>免責事項、権利、送信される情報など</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
   modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
   modal.appendChild(box); root.classList.add('sx');
 
   // アプリの切り替え
-  [['verGoogle', 'car', '#1c7ed6', 'ドライブ'], ['verTest', 'fest', '#e8590c', '本祭支援'], ['verRail', 'rail', '#2f9e44', '鉄道マップ']].forEach(([id, ic, c, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic, c) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
+  [['verGoogle', 'car', 'ドライブ'], ['verTest', 'fest', '本祭支援'], ['verRail', 'rail', '鉄道マップ']].forEach(([id, ic, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
   // アプリのURL（管理者だけ）：管理者用（?owner=1）と、ふつうのURL。押すだけでコピーし、スマホは共有もできる
-  [['key', '#f08c00', '管理者用のURL', 'APIキーや版の切り替えの設定が出ます', true], ['user', '#1c7ed6', 'ふつうのURL', '友人などに送るとき', false]].forEach(([ic, c, n, use, own]) => {
+  [['key', '管理者用のURL', 'APIキーや版の切り替えの設定が出ます', true], ['user', 'ふつうのURL', '友人などに送るとき', false]].forEach(([ic, n, use, own]) => {
     const url = location.origin + ownerUrl(own), d = document.createElement('div'); d.className = 'sx-url';
-    d.innerHTML = `<button type="button" class="sx-row">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-cp">${svg(IC.copy)}<em>コピー</em></span></button>${navigator.share && matchMedia('(pointer:coarse)').matches ? `<button type="button" class="sx-shr" aria-label="${n}を共有" title="共有">${svg(IC.share)}</button>` : ''}`;
+    d.innerHTML = `<button type="button" class="sx-row">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-cp">${svg(IC.copy)}<em>コピー</em></span></button>${navigator.share && matchMedia('(pointer:coarse)').matches ? `<button type="button" class="sx-shr" aria-label="${n}を共有" title="共有">${svg(IC.share)}</button>` : ''}`;
     const b = d.querySelector('.sx-row'), em = d.querySelector('em'); b.title = url;
     b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
       if (!ok) { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; modal.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); }
@@ -132,9 +137,9 @@
   $('sxLs').onclick = () => $('lsOpenBtn').click();
   $('sxAdv').onclick = () => { $('advSearchBtn').click(); refresh(); };
   // サービスの接続：1行ずつ。押すと入力欄が開く
-  SV.forEach(([ic, c, n, use, inp, btn, msg, key, common, note]) => {
+  SV.forEach(([ic, n, use, inp, btn, msg, key, common, note]) => {
     const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common; w.dataset.n = n;
-    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic, c)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
+    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
     const i = $(inp), b = $(btn), m = $(msg); if (inp && (!i || !b)) return;
     w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; const see = () => { if (w.classList.contains('open')) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; showLim(w, n).then(() => setTimeout(see, 0)); setTimeout(see, 0); } };
     $('sxSv').appendChild(w); if (!inp) return;
@@ -152,7 +157,7 @@
     const routes = typeof savedRoutes !== 'undefined' ? savedRoutes.length : 0, hasKey = OWNER && KEYS.some(ls);
     const n = (v, u) => v ? `<em>${v}${u}</em>` : '';
     const o = document.createElement('div'); o.className = 'overlay open'; o.id = 'sxAsk'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'sxAskT');
-    o.innerHTML = `<div class="modal" tabindex="-1"><span class="sx-ic" style="--c:#e03131">${svg(IC.reset)}</span><b id="sxAskT">アプリを初期化しますか？</b><p>この端末に保存した次のものがすべて消えます。<strong>元には戻せません。</strong></p>
+    o.innerHTML = `<div class="modal" tabindex="-1"><span class="sx-ic red">${svg(IC.reset)}</span><b id="sxAskT">アプリを初期化しますか？</b><p>この端末に保存した次のものがすべて消えます。<strong>元には戻せません。</strong></p>
       <ul><li>保存したレイヤー${n(sets, '件')}</li><li>保存したピン${n(len('tabi_pins'), '個')}</li><li>保存したルート${n(routes, '本')}</li><li>移動の軌跡${n(len('tabi_tracks'), '本')}</li><li>マップの編集で置いたもの${n(len('tabi_edit_items'), '個')}</li><li>入力中のルート・お気に入り・検索の履歴</li><li>すべての設定（表示や費用の条件など）</li></ul>
       ${hasKey ? '<label class="sx-chk"><input type="checkbox" id="sxAskKey"><span>入力したAPIキーと管理者の表示も消す<small>外したままなら、キーは残ります</small></span></label>' : ''}
       <p class="sx-tip">残したいものがあるときは、先に「ほかの端末に引き継ぐ」でコードを発行しておくと、あとで受け取れます。</p>
@@ -170,7 +175,7 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=8'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=9'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
@@ -188,41 +193,44 @@
 
   const css = document.createElement('style');
   css.textContent = `
-#overlay.sx .modal{max-width:410px;padding:16px 14px 18px;border-radius:22px;background:#f3f4f8;}
+#overlay.sx .modal,#sxAsk .modal{--accent:#3f5878;--accent-weak:rgba(63,88,120,.1);} html[data-theme="dark"] #overlay.sx .modal,html[data-theme="dark"] #sxAsk .modal{--accent:#a9bcd6;--accent-weak:rgba(169,188,214,.14);}
+#overlay.sx .modal{max-width:392px;padding:16px 14px 18px;border-radius:22px;background:#f3f4f8;}
 html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
-#overlay.sx .modal-h{position:sticky;top:-16px;z-index:3;margin:-16px -14px 6px;padding:16px 18px 8px;background:#f3f4f8;} html[data-theme="dark"] #overlay.sx .modal-h{background:#1c1c1f;} #overlay.sx .modal-h b{font-size:19px;}
+#overlay.sx .modal-h{position:sticky;top:-16px;z-index:3;margin:-16px -14px 6px;padding:16px 18px 8px;background:#f3f4f8;} html[data-theme="dark"] #overlay.sx .modal-h{background:#1c1c1f;} #overlay.sx .modal-h b{font-size:17px;}
 #overlay.sx .sx-old{display:none!important;}
 .sx-url{display:flex;align-items:stretch;} .sx-url+.sx-url{box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-url .sx-row{flex:1;min-width:0;}
 .sx-cp{flex:none;display:flex;align-items:center;gap:4px;color:var(--accent);font-size:12.5px;font-weight:600;} .sx-cp .svgi{width:15px;height:15px;} .sx-cp em{font-style:normal;} .sx-url.done .sx-cp{color:var(--open);}
 .sx-shr{flex:none;width:44px;border:none;background:none;color:var(--accent);cursor:pointer;display:flex;align-items:center;justify-content:center;} .sx-shr .svgi{width:19px;height:19px;}
 .sx-ins{padding:0 14px 13px 14px;} .sx-ins ol{margin:0;padding:0;list-style:none;counter-reset:n;} .sx-ins li{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;counter-increment:n;padding:4px 0;} .sx-ins li::before{content:counter(n);flex:none;width:20px;height:20px;border-radius:50%;background:var(--accent-weak);color:var(--accent);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center;}
 .sx-ins .svgi{display:inline-block;width:16px;height:16px;vertical-align:-3px;color:var(--accent);} .sx-ins p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} #sxAppCard .sx-go{transition:transform .15s;} :is(#sxAppCard,#sxRwCard).open .sx-go{transform:rotate(90deg);}
-.sx-sec+.sx-sec{margin-top:16px;}
-.sx-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 7px;font-size:12.5px;font-weight:600;color:var(--muted);} .sx-h span{font-size:11px;font-weight:500;}
-.sx-card{border-radius:16px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-card{background:#2b2b2f;box-shadow:none;}
+.sx-sec+.sx-sec{margin-top:14px;}
+.sx-h{display:flex;align-items:baseline;justify-content:space-between;margin:0 6px 5px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-h span{font-size:11px;font-weight:500;}
+.sx-card{border-radius:12px;background:#fff;overflow:hidden;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-card{background:#2b2b2f;box-shadow:none;}
 .sx-card+.sx-card{margin-top:8px;}
-.sx-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:9px 12px;border:none;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer;}
+.sx-row{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 11px;border:none;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer;}
 .sx-flat{cursor:default;} button.sx-row:active{background:var(--fill);}
-.sx-ic{flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--c);background-image:linear-gradient(160deg,rgba(255,255,255,.24),rgba(255,255,255,0) 65%);} .sx-ic .svgi{width:20px;height:20px;}
-.sx-tx{flex:1;min-width:0;} .sx-tx b{display:block;font-size:14.5px;font-weight:600;line-height:1.3;} .sx-tx small{display:block;margin-top:1px;font-size:11.5px;line-height:1.4;color:var(--muted);}
+.sx-ic{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#4d5a70;background:rgba(77,90,112,.09);} .sx-ic .svgi{width:17px;height:17px;} html[data-theme="dark"] .sx-ic{color:#b9c3d2;background:rgba(255,255,255,.07);}
+.sx-ic.red,.sx-red .sx-ic{color:#a8483f;background:rgba(168,72,63,.09);} html[data-theme="dark"] :is(.sx-ic.red,.sx-red .sx-ic){color:#e59a92;background:rgba(229,154,146,.12);}
+.sx-tx{flex:1;min-width:0;} .sx-tx b{display:block;font-size:13.5px;font-weight:600;line-height:1.3;} .sx-tx small{display:block;font-size:11px;line-height:1.4;color:var(--muted);}
 .sx-go{flex:none;display:flex;color:var(--muted);opacity:.6;transition:transform .18s;} .sx-go .svgi{width:16px;height:16px;}
-.sx-al{display:inline!important;margin-left:2px;font-size:11px!important;font-weight:600;} .sx-card.off .sx-row{cursor:not-allowed;} .sx-card.off :is(.sx-tx,.sx-go){opacity:.45;} .sx-card.off .sx-ic{--c:#adb2ba!important;background:#adb2ba;} html[data-theme="dark"] .sx-card.off .sx-ic{background:#55585f;}
+.sx-al{display:inline!important;margin-left:2px;font-size:11px!important;font-weight:600;} .sx-card.off .sx-row{cursor:not-allowed;} .sx-card.off :is(.sx-tx,.sx-go){opacity:.45;} .sx-card.off .sx-ic{opacity:.45;}
 .sx-n{flex:none;font-size:13px;color:var(--muted);}
 .sx-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
-.sx-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;border-radius:16px;background:#fff;color:var(--fg);text-decoration:none;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-app{background:#2b2b2f;}
-.sx-app .sx-ic{width:40px;height:40px;border-radius:12px;} .sx-app .sx-ic .svgi{width:24px;height:24px;} .sx-app b{font-size:12.5px;font-weight:600;}
-.sx-app small{position:absolute;top:6px;right:6px;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:600;color:var(--accent);background:var(--accent-weak);} .sx-app.on{box-shadow:0 0 0 2px var(--accent);}
+.sx-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px 8px;border-radius:12px;background:#fff;color:var(--fg);text-decoration:none;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-app{background:#2b2b2f;}
+.sx-app .sx-ic{width:30px;height:30px;border-radius:9px;} .sx-app .sx-ic .svgi{width:19px;height:19px;} .sx-app b{font-size:12px;font-weight:600;}
+.sx-app small{position:absolute;top:5px;right:5px;padding:0 5px;border-radius:99px;font-size:8.5px;line-height:14px;font-weight:600;color:var(--accent);background:var(--accent-weak);} .sx-app.on{box-shadow:0 0 0 1.5px var(--accent);}
 .sx-duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px;}
-.sx-half{display:flex;flex-direction:column;padding:10px;border-radius:13px;background:var(--fill);} .sx-half p{margin:0 0 8px;font-size:11.5px;line-height:1.4;color:var(--muted);flex:1;}
-.sx-hh{display:flex;align-items:center;gap:5px;margin-bottom:6px;font-size:13px;font-weight:600;} .sx-hh .svgi{width:16px;height:16px;color:#0ca678;}
+.sx-half{display:flex;flex-direction:column;padding:9px;border-radius:10px;background:var(--fill);} .sx-half p{margin:0 0 8px;font-size:11.5px;line-height:1.4;color:var(--muted);flex:1;}
+.sx-hh{display:flex;align-items:center;gap:5px;margin-bottom:5px;font-size:12.5px;font-weight:600;} .sx-hh .svgi{width:15px;height:15px;color:var(--accent);}
 #sxIn{display:flex;flex-direction:column;justify-content:space-between;gap:7px;flex:1;}
-html:not(.fest) #overlay.sx #sxPub .set-save,html:not(.fest) #overlay.sx #sxIn .set-save{width:100%;min-height:36px;margin:0;padding:0 8px;border-radius:10px;font-size:13px;}
-html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:36px;padding:0 10px;border:none;border-radius:10px;background:#fff;color:var(--fg);font-size:16px;letter-spacing:2px;text-align:center;box-sizing:border-box;} html[data-theme="dark"]:not(.fest) #overlay.sx #shareCodeInput{background:#1c1c1f;} #shareCodeInput::placeholder{font-size:12.5px;letter-spacing:0;}
+html:not(.fest) #overlay.sx #sxPub .set-save,html:not(.fest) #overlay.sx #sxIn .set-save{width:100%;min-height:33px;margin:0;padding:0 8px;border-radius:9px;font-size:12.5px;}
+html:not(.fest) body :is(#overlay.sx,#sxAsk) .set-save:not(.sx-do){background:rgba(63,88,120,.15) !important;color:var(--accent) !important;} html[data-theme="dark"]:not(.fest) body :is(#overlay.sx,#sxAsk) .set-save:not(.sx-do){background:rgba(169,188,214,.18) !important;}
+html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:33px;padding:0 10px;border:none;border-radius:10px;background:#fff;color:var(--fg);font-size:16px;letter-spacing:2px;text-align:center;box-sizing:border-box;} html[data-theme="dark"]:not(.fest) #overlay.sx #shareCodeInput{background:#1c1c1f;} #shareCodeInput::placeholder{font-size:12.5px;letter-spacing:0;}
 #sxCode{padding:0 12px;} #sxCode .set-msg:empty{display:none;}
 .sx-note{padding:8px 14px 12px;font-size:11.5px;line-height:1.5;color:var(--muted);}
-.sx-sw{flex:none;position:relative;width:46px;height:28px;border-radius:99px;background:var(--fill-2,rgba(120,120,128,.24));transition:background .18s;} .sx-sw::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s;} .on>.sx-sw{background:#34c759;} .on>.sx-sw::after{transform:translateX(18px);}
+.sx-sw{flex:none;position:relative;width:38px;height:23px;border-radius:99px;background:var(--fill-2,rgba(120,120,128,.24));transition:background .18s;} .sx-sw::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s;} .on>.sx-sw{background:#4f7a68;} .on>.sx-sw::after{transform:translateX(15px);}
 .sx-sv+.sx-sv,.sx-sv.open+.sx-sv{border-top:.5px solid var(--sep,var(--line));}
-.sx-st{flex:none;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#1b7f3b;background:rgba(52,199,89,.16);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#5fdc82;}
+.sx-st{flex:none;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#3f6b59;background:rgba(79,122,104,.13);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#9fcab6;}
 .sx-lim{margin:0 12px 13px;padding:10px 12px 11px;border-radius:12px;background:var(--fill);} .sx-lh{margin-bottom:3px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;} .sx-lr+.sx-lr{border-top:1px solid var(--line);} .sx-lr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;} .sx-lr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted);} .sx-lim p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-lw{padding:5px 0;font-size:12.5px;color:var(--muted);}
 .sx-ed{display:none;} .sx-sv.open .sx-ed{display:block;} .sx-sv.open .sx-go{transform:rotate(90deg);}
 .sx-line{display:flex;gap:8px;padding:0 12px;} .sx-inp{position:relative;flex:1;min-width:0;}
@@ -230,12 +238,12 @@ html:not(.fest) #overlay.sx .sx-inp input{width:100%;height:38px;padding:0 36px 
 .sx-mask{-webkit-text-security:disc;} .sx-mask:placeholder-shown{-webkit-text-security:none;}
 .sx-eye{position:absolute;right:2px;top:2px;width:34px;height:34px;border:none;background:none;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;} .sx-eye .svgi{width:18px;height:18px;} .sx-eye.on{color:var(--accent);}
 html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin:0;padding:0 16px;border-radius:10px;font-size:13.5px;}
-#overlay.sx .sx-red b{color:#d6281f;} html[data-theme="dark"] #overlay.sx .sx-red b{color:#ff6b63;}
+#overlay.sx .sx-red b{color:#a8483f;} html[data-theme="dark"] #overlay.sx .sx-red b{color:#e59a92;}
 #sxAsk{z-index:4100;} #sxAsk .modal{max-width:350px;padding:22px 20px 18px;} #sxAsk .modal>.sx-ic{width:44px;height:44px;border-radius:13px;margin:0 auto 10px;} #sxAsk .modal>.sx-ic .svgi{width:26px;height:26px;} #sxAsk .modal>b{display:block;text-align:center;font-size:17.5px;}
-#sxAsk p{margin:8px 0 10px;font-size:13px;line-height:1.6;color:var(--fg);} #sxAsk p strong{color:#d6281f;} html[data-theme="dark"] #sxAsk p strong{color:#ff6b63;} #sxAsk .sx-tip{margin:10px 2px 0;font-size:11.5px;color:var(--muted);}
+#sxAsk p{margin:8px 0 10px;font-size:13px;line-height:1.6;color:var(--fg);} #sxAsk p strong{color:#a8483f;} html[data-theme="dark"] #sxAsk p strong{color:#e59a92;} #sxAsk .sx-tip{margin:10px 2px 0;font-size:11.5px;color:var(--muted);}
 #sxAsk ul{list-style:none;margin:0;padding:4px 14px;border-radius:13px;background:var(--fill);} #sxAsk li{display:flex;justify-content:space-between;gap:10px;padding:6.5px 0;font-size:13px;} #sxAsk li+li{border-top:.5px solid var(--sep,var(--line));} #sxAsk em{flex:none;font-style:normal;font-weight:600;}
-#sxAsk .sx-chk{display:flex;gap:9px;align-items:flex-start;margin:11px 2px 0;font-size:13px;cursor:pointer;} #sxAsk .sx-chk input{width:18px;height:18px;margin:1px 0 0;accent-color:#e03131;} #sxAsk .sx-chk small{display:block;font-size:11.5px;color:var(--muted);}
-#sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#e03131 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
+#sxAsk .sx-chk{display:flex;gap:9px;align-items:flex-start;margin:11px 2px 0;font-size:13px;cursor:pointer;} #sxAsk .sx-chk input{width:18px;height:18px;margin:1px 0 0;accent-color:#a8483f;} #sxAsk .sx-chk small{display:block;font-size:11.5px;color:var(--muted);}
+#sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#b04a40 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
 #overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
   document.head.appendChild(css);
   window.settingsUi = { refresh };
