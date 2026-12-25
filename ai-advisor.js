@@ -372,6 +372,7 @@ function searchPlaces(inp){return new Promise(res=>{
   placesSvc.textSearch(req,(r,s)=>{
     const SS=google.maps.places.PlacesServiceStatus;
     if(s===SS.ZERO_RESULTS)return res({results:[]});
+    if(s==='OVER_QUERY_LIMIT')return res({error:'今日の場所の検索は、アプリの1日の上限に達しました。日本時間の0時に戻ります。これ以上は検索せず、いま分かっている範囲で答えてください'});
     if(s!==SS.OK||!r)return res({error:'検索に失敗しました（'+s+'）'});
     res({results:r.slice(0,5).map(p=>{const lat=p.geometry.location.lat(),lng=p.geometry.location.lng();
       S.reg[p.place_id]={place_id:p.place_id,name:p.name,lat,lng,addr:p.formatted_address||''};
@@ -389,6 +390,7 @@ async function driveTimes(inp){
   const dests=[],unknown=[];ids.forEach(id=>{const p=resolvePlace(id);if(p)dests.push(p);else unknown.push(id);});
   if(!dests.length)return {error:'所要時間を調べる場所がありません（search_places で取得した place_id を使ってください）',unknown_place_ids:unknown};
   const key=typeof cfgKey==='function'?cfgKey('gmap'):'';if(!key)return {error:'所要時間を取得できません（Googleのキーが未設定）'};
+  if(!capTake('route',dests.length))return {error:'今日のルートの計算は、アプリの1日の上限に達しました。日本時間の0時に戻ります。所要時間は調べずに答えてください'};   // 行き先1つにつき1回と数える（利用料も行き先ごと）
   const wp=p=>({waypoint:{location:{latLng:{latitude:p.lat,longitude:p.lng}}}});
   const r=await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix',{method:'POST',
     headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'originIndex,destinationIndex,duration,distanceMeters,condition'},

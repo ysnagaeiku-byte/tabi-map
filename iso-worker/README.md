@@ -20,6 +20,8 @@
 | `GET /api/v1/isochrones/limits` | キーが登録済みか・上限・呼び出し元の今日の回数 |
 | `POST /api/v1/weather` | `{points:[[lat,lng],…]}`（8地点まで）→ 1日ごと10日分　／　`{hourly:[lat,lng],hours:24\|48\|72}` → 1時間ごと |
 | `GET /api/v1/weather/limits` | 使えるか・上限・呼び出し元の今日の回数 |
+| `GET /api/v1/caps` | アプリの「Google の1日の上限」の全員の値（端末が6時間に1回読む） |
+| `PUT /api/v1/caps` | 同上を変える。`Authorization: Bearer <合言葉>`、`{caps:{route,place,geo,map}}`（0〜999） |
 | `GET /health` | `{"ok":true,"ready":true}`（`ready` は、キーが登録済みか） |
 
 `mode` は `driving`（60分まで）・`walking`・`cycling`（120分まで）。
@@ -46,6 +48,15 @@
 ```sh
 cd iso-worker
 npx wrangler secret put GOOGLE_ISO_KEY
+```
+
+## 全員の上限を変えるための合言葉
+
+設定画面の「Google の1日の上限」→「全員」で使います。12文字以上の合言葉を自分で決めて、次を実行し、貼り付けます（画面には出ません）。登録するまで、だれも変えられません。
+
+```sh
+cd iso-worker
+npx wrangler secret put ADMIN_KEY
 ```
 
 ## 開発

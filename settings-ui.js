@@ -48,7 +48,7 @@
   const n1 = v => Number(v).toLocaleString('ja-JP'), usedT = v => v == null ? '' : `<small>今日 ${n1(v)}回</small>`;
   const NONE = t => async () => ({ rows: [['1人あたり', 'なし'], ['全体', 'なし']], note: t });
   const LIM = {
-    'Google マップ': NONE('アプリ側では回数を制限していません。1日の上限は、Google Cloud の「割り当て」で決められます。'),
+    'Google マップ': async () => ({ rows: Object.keys(CAP_DEF).map(k => [CAP_NAME[k], `1日 ${n1(capOf(k))}回`, usedT(capUse()[k] || 0)]), note: '端末ごとの上限です。この下の「Google の1日の上限」で変えられます。' }),
     'アイソクロンマップ': async () => { const j = await isoLimits();      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '選んだ時間1つにつき1回と数えます（車の60分、徒歩・自転車の120分を超える円は数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '雪と気温（その先の日）': async () => { const j = await roadWx.limits();
       return { rows: [...(j.ready ? [] : [['状態', '準備中']]), ['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '1地点につき1回（10日分まとめて）、1時間ごとは24時間分につき1回と数えます。同じ所は6時間使い回し、その分は数えません。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
@@ -88,6 +88,7 @@
       <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
+  <div class="sx-sec owner-only" id="sxCapSec"><div class="sx-h">Google の1日の上限<span>端末ごと・0時に戻ります</span></div><div class="sx-card" id="sxCap"></div></div>
   <div class="sx-sec"><div class="sx-h">開発中の機能</div>
     <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>α/β機能の表示</b><small>試験中の「列車・バス」「遅延の案内」を使う</small></span><span class="sx-sw"></span></button></div>
     <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
@@ -149,6 +150,41 @@
     b.addEventListener('click', () => setTimeout(refresh, 0)); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } });
   });
 
+  // Google の1日の上限（管理者だけ）：「この端末」はすぐ効く。「全員」は中継サーバーに置き、管理用の合言葉がいる（各端末には6時間以内に届く）
+  let capAll = false, capMsg = '', capEd = null;
+  const capKeys = Object.keys(CAP_DEF), capAllV = () => Object.assign({}, CAP_DEF, capGet('tabi_cap_all').v || {});
+  function capDraw() {
+    const me = capGet('tabi_cap_me'), all = capAllV(), u = capUse(), ready = !!capGet('tabi_cap_all').ready, own = capKeys.some(k => capOk(me[k]) && me[k] !== all[k]);
+    if (!capEd) capEd = Object.assign({}, all);
+    $('sxCap').innerHTML = `<div class="seg sx-cseg"><button type="button" data-all="0"${capAll ? '' : ' class="on"'}>この端末</button><button type="button" data-all="1"${capAll ? ' class="on"' : ''}>全員</button></div>`
+      + capKeys.map(k => `<div class="sx-cr"><span><b>${CAP_NAME[k]}</b><small>${capAll ? 'いまは ' + n1(all[k]) + '回' : '今日 ' + n1(u[k] || 0) + '回'}</small></span><button type="button" data-k="${k}" data-d="-10" aria-label="${CAP_NAME[k]}の上限を10回減らす">−</button><input type="number" inputmode="numeric" min="0" max="${CAP_MAX}" data-k="${k}" value="${capAll ? capEd[k] : capOf(k)}" aria-label="${CAP_NAME[k]}の1日の上限"><button type="button" data-k="${k}" data-d="10" aria-label="${CAP_NAME[k]}の上限を10回増やす">＋</button></div>`).join('')
+      + (capAll ? (ready ? `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" class="sx-mask" id="sxCapKey" placeholder="管理用の合言葉" autocomplete="off" spellcheck="false" value=""></span><button type="button" class="set-save" id="sxCapSend">全員に反映</button></div>` : `<div class="sx-note">管理用の合言葉を中継サーバーに登録すると使えます。</div>`)
+        : own ? `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxCapBack">全員の上限に合わせる</button></div>` : '')
+      + `<div class="sx-note" id="sxCapMsg">${capMsg || (capAll ? '各端末には、6時間以内に届きます。' : '変えると、すぐに効きます。')}</div>`;
+    capMsg = '';
+  }
+  function capSetV(k, n) {
+    n = Math.round(Number(n)); if (!Number.isFinite(n)) return capDraw(); n = Math.min(CAP_MAX, Math.max(0, n));
+    if (capAll) capEd[k] = n; else { const me = capGet('tabi_cap_me'); me[k] = n; capPut('tabi_cap_me', me); if (k === 'map' && !(window.google && google.maps)) bootGoogle(); }   // 地図が上限で止まっていたときは、その場で読み込む
+    const pw = ($('sxCapKey') || {}).value; capDraw(); if (pw) $('sxCapKey').value = pw;
+  }
+  $('sxCap').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.all) { capAll = b.dataset.all === '1'; capEd = null; capDraw(); if (capAll) { await capSync(true); if (capAll) { capEd = null; capDraw(); } } return; }
+    if (b.dataset.d) return capSetV(b.dataset.k, +$('sxCap').querySelector(`input[data-k="${b.dataset.k}"]`).value + +b.dataset.d);
+    if (b.id === 'sxCapBack') { try { localStorage.removeItem('tabi_cap_me'); } catch (x) { /* 消せないときはそのまま */ } return capDraw(); }
+    if (b.id === 'sxCapSend') {
+      const pw = $('sxCapKey').value.trim(); if (!pw) { $('sxCapMsg').textContent = '管理用の合言葉を入れてください。'; return; }
+      b.disabled = true; let t = ''; try {
+        const r = await fetch(CAP_API, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + encodeURIComponent(pw) }, body: JSON.stringify({ caps: capEd }) });
+        t = r.ok ? '全員の上限を変えました。各端末には、6時間以内に届きます。' : r.status === 401 ? '合言葉が違います。' : r.status === 429 ? '間違いが続いたため、今日は変えられません。' : '変えられませんでした。時間をおいて、もう一度押してください。';
+        if (r.ok) { await capSync(true); capEd = null; }
+      } catch (x) { t = '通信できませんでした。'; }
+      capMsg = t; capDraw(); if (!/変えました/.test(t)) $('sxCapKey').value = pw;
+    }
+  });
+  $('sxCap').addEventListener('change', e => { if (e.target.dataset.k) capSetV(e.target.dataset.k, e.target.value); });
+
   // アプリの初期化：確認の画面を出し、「初期化する」を押したときだけ、印を付けて開き直す（消すのは開き直した直後。index-google.html の先頭）
   const KEYS = ['tabi_gmap_key', 'tabi_ai_key', 'tabi_ai_api', 'tabi_rakuten_id', 'tabi_ors_id', 'tabi_share_db'];
   const len = k => { try { const a = JSON.parse(ls(k) || '[]'); return Array.isArray(a) ? a.length : 0; } catch (e) { return 0; } };
@@ -183,7 +219,7 @@
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
     { const ok = abOn(), b = $('sxAb'), rw = $('sxRw'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); rw.disabled = !ok; rw.title = ok ? '' : '「α/β機能の表示」をONにすると使えます'; $('sxRwCard').classList.toggle('off', !ok); if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
-    trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
+    capEd = null; capDraw(); trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
@@ -232,6 +268,9 @@ html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:33px;pad
 .sx-sv+.sx-sv,.sx-sv.open+.sx-sv{border-top:.5px solid var(--sep,var(--line));}
 .sx-st{flex:none;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#3f6b59;background:rgba(79,122,104,.13);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#9fcab6;}
 .sx-lim{margin:0 12px 13px;padding:10px 12px 11px;border-radius:12px;background:var(--fill);} .sx-lh{margin-bottom:3px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;} .sx-lr+.sx-lr{border-top:1px solid var(--line);} .sx-lr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;} .sx-lr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted);} .sx-lim p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-lw{padding:5px 0;font-size:12.5px;color:var(--muted);}
+.sx-cseg{margin:10px 12px 4px;} .sx-cr{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 12px;} .sx-cr+.sx-cr{box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-cr span{flex:1;min-width:0;} .sx-cr b{display:block;font-size:13.5px;font-weight:600;line-height:1.3;} .sx-cr small{font-size:11px;color:var(--muted);}
+.sx-cr button{flex:none;width:32px;height:32px;border:none;border-radius:9px;background:var(--fill);color:var(--accent);font-size:17px;font-weight:600;line-height:1;cursor:pointer;} .sx-cr button:active{background:var(--fill-2,rgba(120,120,128,.24));} html:not(.fest) #overlay.sx .sx-cr input{flex:none;width:52px;height:32px;padding:0 2px;border:none;border-radius:9px;background:var(--fill);color:var(--fg);font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-cr input{font-size:16px;} .sx-cr input::-webkit-inner-spin-button{display:none;}
+.sx-cl{margin-top:8px;} .sx-cl>.set-save:first-child{flex:1;} html:not(.fest) #overlay.sx .sx-cl .sx-inp input{padding-right:11px;}
 .sx-ed{display:none;} .sx-sv.open .sx-ed{display:block;} .sx-sv.open .sx-go{transform:rotate(90deg);}
 .sx-line{display:flex;gap:8px;padding:0 12px;} .sx-inp{position:relative;flex:1;min-width:0;}
 html:not(.fest) #overlay.sx .sx-inp input{width:100%;height:38px;padding:0 36px 0 11px;border:none;border-radius:10px;background:var(--fill);color:var(--fg);font-size:14px;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-inp input{font-size:16px;} .sx-inp input::placeholder{font-size:12.5px;}
@@ -246,5 +285,5 @@ html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin
 #sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#b04a40 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
 #overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
   document.head.appendChild(css);
-  window.settingsUi = { refresh };
+  window.settingsUi = { refresh, caps: () => $('sxCapSec').scrollIntoView({ block: 'center' }) };
 })();

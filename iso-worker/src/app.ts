@@ -4,6 +4,7 @@
 //   GET     /api/v1/isochrones/limits  キーが登録済みか・上限・呼び出し元の今日の回数（Google は呼ばない）
 //   POST    /api/v1/weather            その先の天気（Google Weather API。処理は weather.ts）
 //   GET     /api/v1/weather/limits     同上の上限
+//   GET・PUT /api/v1/caps              アプリの「Google の1日の上限」の全員の値（処理は caps.ts）
 //   OPTIONS /api/v1/*                  許可した Origin のプリフライトだけ 204
 //   GET     /health                    稼働の真偽と、キーが登録済みかだけ
 //
@@ -11,11 +12,13 @@
 // アイソクロンの結果は Google の規約に合わせて、ここには残さない（使い回さない）。天気は規約で許された時間より短く残し、同じ地点の問い合わせを減らす。
 // 上限：接続元ごとの1日・全体の1日・全体の1か月。1つの時間につき1回と数える（Google への問い合わせの数と同じ）。
 
+import { caps } from "./caps";
 import { weather } from "./weather";
 
 export interface Env {
   DB: D1Database;
   GOOGLE_ISO_KEY?: string;
+  ADMIN_KEY?: string; // 全員の上限を変えるときの合言葉（12文字以上）
   ALLOWED_ORIGINS?: string;
   DAILY_PER_IP?: string;
   DAILY_TOTAL?: string;
@@ -98,8 +101,8 @@ function allowedOrigin(req: Request, env: Env): string | null {
 }
 const cors = (origin: string) => ({
   "Access-Control-Allow-Origin": origin,
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
 });
@@ -130,7 +133,7 @@ export const lim = (v: string | undefined, d: number) => {
   const n = Number(v);
   return v !== undefined && v !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : d;
 };
-const add = (env: Env, day: string, subject: string, n: number) =>
+export const add = (env: Env, day: string, subject: string, n: number) =>
   env.DB.prepare("INSERT INTO usage (day, subject, n) VALUES (?1, ?2, ?3) ON CONFLICT(day, subject) DO UPDATE SET n = MAX(0, n + ?3)").bind(day, subject, n);
 /** 回数の種類。pre は数える先の頭に付ける文字（アイソクロンは無し、天気は w:） */
 export interface Cap {
@@ -238,14 +241,17 @@ const ERR: Record<Code, [number, string]> = {
 export async function handle(req: Request, env: Env, now: number): Promise<Response> {
   const url = new URL(req.url);
   if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, ready: !!env.GOOGLE_ISO_KEY });
-  const m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
-  if (!m) return json(404, { error: "not_found" });
+  const cp = url.pathname === "/api/v1/caps",
+    m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
+  if (!cp && !m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: ch });
   const day = jstDay(now),
     cap = isoCap(env);
+  if (cp) return caps(req, env, now, day, () => subjectOf(req, env, day), ch);
+  if (!m) return json(404, { error: "not_found" });
   if (url.pathname.startsWith("/api/v1/weather")) {
     if (req.method !== (m[1] ? "GET" : "POST")) return json(405, { error: "method" }, ch);
     return weather(req, env, now, !!m[1], await subjectOf(req, env, day), ch);

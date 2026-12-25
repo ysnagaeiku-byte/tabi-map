@@ -506,7 +506,7 @@ async function shootMap(b,outW,outH,base,reuse){
     if(P){m=P.m;const wasMask=!!m.__masked;m.__masked=false;
       const idle=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,wasMask?'tilesloaded':'idle',fin);setTimeout(fin,wasMask?5000:2500);});
       m.setOptions(opt);await idle;await sleep(250);if(wasMask)await settleTiles(div,4000);}   // 前回が見本（マスク）の色なら、区画が描き直されるまで待つ   // プレビュー：同じ地図を動かして使う（毎回地図を作らない）
-    else{m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':seaOn()?SEA_KEY:'#aadaff'}));
+    else{if(typeof capAdd==='function')capAdd('map');m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':seaOn()?SEA_KEY:'#aadaff'}));
       if(reuse)pvMaps[reuse]={div,m};
       await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,reuse?4000:20000);});
       await sleep(reuse?150:400);}
