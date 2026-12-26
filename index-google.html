@@ -3562,7 +3562,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(WORLD)document.getElementById('topSearch').placeholder='国・都市・観光地を検索';else if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.20.1';
+const APP_VERSION='1.20.2';
 if(!FEST&&!RAIL){const own='<i class="p-'+PLAN+'">'+PLAN_NAME[PLAN]+'</i>';   // バージョンの直前に、版の札（管理者・試供・通常版・試供・無料版）を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -7116,7 +7116,7 @@ function rainBar(){   // 凡例の中の時間のバー。凡例を作り直し�
 function rainUi(){const e=RAIN.el,o=RAIN.L[RAIN.i];if(!e||!o)return;const r=e.querySelector('input'),n=RAIN.L.length-1,df=Math.round((o.t-RAIN.L[RAIN.now].t)/6e4),ab=Math.abs(df),h=Math.floor(ab/60),m=ab%60,w=(h?h+'時間':'')+(m||!h?m+'分':'');
   r.max=n;r.value=RAIN.i;r.setAttribute('aria-valuetext',rainText(o));e.querySelector('b').textContent=rainText(o);const i=e.querySelector('i');i.className=o.k==='n'?'now':o.k==='p'?'':'fc';i.textContent=o.k==='n'?'いま':o.k==='p'?w+'前':'予報・'+(o.k==='h'?'約'+Math.round(df/60)+'時間':w)+'後';
   const p=e.querySelector('[data-p]');p.innerHTML=RAIN.play?'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';p.setAttribute('aria-label',RAIN.play?'止める':'動かす');p.title=RAIN.play?'止める':'動かす';
-  const k=RAIN.L.length+'|'+RAIN.L[0].t;if(e.__k!==k){e.__k=k;const lab=[[0,'3時間前'],[RAIN.now,'いま']],q=RAIN.L.map(x=>x.k).lastIndexOf('f');if(q>0&&q<n-6)lab.push([q,'1時間後']);if(n>RAIN.now)lab.push([n,Math.round((RAIN.L[n].t-RAIN.L[RAIN.now].t)/36e5)+'時間後']);
+  const k=RAIN.L.length+'|'+RAIN.L[0].t;if(e.__k!==k){e.__k=k;const lab=[[0,'3時間前'],[RAIN.now,'いま']];if(n>RAIN.now)lab.push([n,Math.round((RAIN.L[n].t-RAIN.L[RAIN.now].t)/36e5)+'時間後']);
     e.querySelector('.rn-s').innerHTML=lab.map(x=>'<span style="left:'+(x[0]/n*100).toFixed(1)+'%">'+x[1]+'</span>').join('');}}
 function rainGo(i){RAIN.i=Math.max(0,Math.min(RAIN.L.length-1,i));rainUi();clearTimeout(RAIN.tm);RAIN.tm=setTimeout(()=>{if(rainLayer)rainLayer.refresh();const o=RAIN.L[RAIN.i],h=!!o&&o.k==='h';if(RAIN.h!==h){RAIN.h=h;updateMapOverlayInfo();}},RAIN.play?0:110);}   // つまみを動かしている間は、止まった所だけ読み込む
 function rainPlay(on){clearInterval(RAIN.play);RAIN.play=0;if(on){   // 10分ごと（1時間より先は1時間ごと）に最後まで進んで止まる。最後の位置で押したら1時間前から
