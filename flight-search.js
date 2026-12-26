@@ -96,6 +96,7 @@
     try { r = await fetch(API + route, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal, credentials: 'omit', referrerPolicy: 'strict-origin' }); j = await r.json(); }
     catch (e) { throw { code: 'offline' }; } finally { clearTimeout(t); }
     if (!r.ok) throw { code: (j && j.error) || 'upstream_busy' };
+    useAdd('flight');   // 利用状況の提供（1日の回数）
     return j;
   }
   const query = () => ({ from: S.from, to: S.to, date: S.date, ...(ret() ? { ret: ret() } : {}), adults: S.ad, children: S.ch, direct: S.direct });

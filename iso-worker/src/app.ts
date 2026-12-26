@@ -13,6 +13,7 @@
 // 上限：接続元ごとの1日・全体の1日・全体の1か月。1つの時間につき1回と数える（Google への問い合わせの数と同じ）。
 
 import { caps } from "./caps";
+import { people } from "./people";
 import { weather } from "./weather";
 
 export interface Env {
@@ -108,7 +109,7 @@ const cors = (origin: string) => ({
 });
 
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const sha = async (t: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+export const sha = async (t: string) => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
 /** IPv6 は同じ家・同じ端末の中で下半分が変わるので、上半分（/64）でまとめる */
 export function netOf(ip: string): string {
   if (!ip.includes(":")) return ip;
@@ -242,8 +243,9 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
   const url = new URL(req.url);
   if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, ready: !!env.GOOGLE_ISO_KEY });
   const cp = url.pathname === "/api/v1/caps",
+    up = url.pathname === "/api/v1/usage",
     m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
-  if (!cp && !m) return json(404, { error: "not_found" });
+  if (!cp && !up && !m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin);
@@ -251,6 +253,7 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
   const day = jstDay(now),
     cap = isoCap(env);
   if (cp) return caps(req, env, now, day, () => subjectOf(req, env, day), ch);
+  if (up) return people(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (!m) return json(404, { error: "not_found" });
   if (url.pathname.startsWith("/api/v1/weather")) {
     if (req.method !== (m[1] ? "GET" : "POST")) return json(405, { error: "method" }, ch);

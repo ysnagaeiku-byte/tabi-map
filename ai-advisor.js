@@ -112,7 +112,8 @@ const css=document.createElement('style');css.textContent=`
 const SPARK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
 const GEAR='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>';
 
-function makeBtn(){const bar=document.querySelector('#topbar .searchbar');const has=getKey()||OPEN_TO_ALL;const old=$('aiBtn');
+function makeBtn(){const bar=document.querySelector('#topbar .searchbar');const has=!FREE&&(getKey()||OPEN_TO_ALL);const old=$('aiBtn');   // 試供・無料版では出さない
+
   if(!has){if(old)old.remove();return;}if(!bar||old)return;
   const b=document.createElement('button');b.type='button';b.id='aiBtn';b.className='s-ai';b.title='AI旅行プランナー';b.setAttribute('aria-label','AI旅行プランナー');b.innerHTML=SPARK+'AI';bar.appendChild(b);
   b.onclick=()=>{const q=$('topSearch');const t=q&&q.value.trim();open();if(t&&!$('aiText').value)$('aiText').value=t;if(!TOUCH)$('aiText').focus();};}   // スマホは開いただけでキーボードを出さない
@@ -283,7 +284,7 @@ async function callApi(){
   try{r=await fetch(apiBase()+'/api/v1/advise',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},getKey()?{Authorization:'Bearer '+getKey()}:{}),body:JSON.stringify({messages:S.msgs})});}
   catch(e){throw new ApiErr('AIに接続できませんでした。通信状態を確かめて、もう一度送ってください。');}
   const j=await r.json().catch(()=>({}));
-  if(r.ok)return j;
+  if(r.ok){useAdd('ai');return j;}
   const code=j.error||'';
   if(r.status===401)throw new ApiErr(code==='key_required'?'アクセスキーを設定してください（右上の設定）。':'アクセスキーが違うか、取り消されています。');
   if(code==='daily_limit')throw new ApiErr('今日の利用回数の上限に達しました。明日また使えます。');

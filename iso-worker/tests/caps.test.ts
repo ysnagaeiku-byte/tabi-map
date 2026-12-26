@@ -18,9 +18,9 @@ beforeEach(async () => {
 
 describe("全員の上限", () => {
   it("初めは空。合言葉があれば変えられ、だれでも読める", async () => {
-    expect(await (await call("GET", undefined, null)).json()).toEqual({ caps: null, ready: true });
+    expect(await (await call("GET", undefined, null)).json()).toEqual({ caps: null, free: null, ready: true });
     expect((await call("PUT", { caps: C })).status).toBe(200);
-    expect(await (await call("GET", undefined, null, { ip: "198.51.100.9" })).json()).toEqual({ caps: C, ready: true });
+    expect(await (await call("GET", undefined, null, { ip: "198.51.100.9" })).json()).toEqual({ caps: C, free: null, ready: true });
     expect((await call("PUT", { caps: { ...C, route: 0 } })).status).toBe(200);
     expect(((await (await call("GET")).json()) as { caps: typeof C }).caps.route).toBe(0);
   });
@@ -29,7 +29,7 @@ describe("全員の上限", () => {
     expect((await call("PUT", { caps: C }, "ちがう")).status).toBe(401);
     expect((await call("PUT", { caps: C }, "", { e: { ADMIN_KEY: undefined } })).status).toBe(503);
     expect((await call("PUT", { caps: C }, "short", { e: { ADMIN_KEY: "short" } })).status).toBe(503);
-    expect(await (await call("GET", undefined, null, { e: { ADMIN_KEY: undefined } })).json()).toEqual({ caps: null, ready: false });
+    expect(await (await call("GET", undefined, null, { e: { ADMIN_KEY: undefined } })).json()).toEqual({ caps: null, free: null, ready: false });
   });
   it("間違いは接続元ごとに10回まで。その後は、正しい合言葉でも翌日まで断る", async () => {
     for (let i = 0; i < 10; i++) expect((await call("PUT", { caps: C }, "x" + i)).status).toBe(401);
@@ -45,6 +45,15 @@ describe("全員の上限", () => {
     for (const b of [{}, { caps: null }, { caps: [] }, { caps: { ...C, route: -1 } }, { caps: { ...C, route: 1000 } }, { caps: { ...C, route: 1.5 } }, { caps: { ...C, route: "30" } }, { caps: { route: 1 } }, { caps: { ...C, x: 1 } }])
       expect((await call("PUT", b)).status).toBe(400);
     expect(((await (await call("GET")).json()) as { caps: unknown }).caps).toBeNull();
+  });
+  it("無料版の上限は、通常版の上限と別に持つ", async () => {
+    const F = { route: 3, place: 0, geo: 0, map: 6 };
+    expect((await call("PUT", { free: F })).status).toBe(200);
+    expect(await (await call("GET", undefined, null)).json()).toEqual({ caps: null, free: F, ready: true });
+    expect((await call("PUT", { caps: C })).status).toBe(200);
+    expect(await (await call("GET", undefined, null)).json()).toEqual({ caps: C, free: F, ready: true });
+    expect((await call("PUT", { caps: C, free: F })).status).toBe(400);
+    expect((await call("PUT", { free: F }, "ちがう")).status).toBe(401);
   });
   it("ほかのサイトからは読めず、変えられない。ほかの方法も断る", async () => {
     expect((await call("PUT", { caps: C }, PW, { origin: "https://evil.example" })).status).toBe(403);

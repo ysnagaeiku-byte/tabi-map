@@ -79,6 +79,7 @@
     try { r = await fetch(API + route, { method: body ? 'POST' : 'GET', ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: ac.signal, credentials: 'omit', referrerPolicy: 'strict-origin', cache: 'no-store' }); j = await r.json(); }
     catch (e) { throw { code: 'offline' }; } finally { clearTimeout(t); }
     if (!r.ok) throw { code: (j && ((j.error === 'bad_request' && ERR[j.field] && j.field) || j.error)) || 'upstream_busy' };
+    if (route === 'search') useAdd(body.kind === 'train' ? 'train' : 'bus');   // 利用状況の提供（1日の回数）
     return j;
   }
   const limits = () => call('limits', null, 12000);

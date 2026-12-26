@@ -101,7 +101,7 @@ function ensureUi(){
 .ix-prev{display:block;width:100%;max-height:46dvh;object-fit:contain;border-radius:10px;background:var(--fill,#eee);margin:4px 0 8px;}
 `;document.head.appendChild(css);
   const ov=document.createElement('div');ov.className='overlay';ov.id='ixOverlay';
-  ov.innerHTML='<div class="modal" role="dialog" aria-label="画像出力"><div class="modal-h"><b>画像出力</b><button id="ixClose" aria-label="閉じる">✕</button></div><div class="ix-seg" id="ixSeg"><button data-m="view">表示中の地図</button><button data-m="base">地図だけ</button></div><div class="ix-pv" id="ixPv" aria-label="プレビュー"><span>更新中</span></div><div id="ixBody"></div><div class="ix-foot" id="ixFoot"></div></div>';
+  ov.innerHTML='<div class="modal" role="dialog" aria-label="画像出力"><div class="modal-h"><b>画像出力</b><button id="ixClose" aria-label="閉じる">✕</button></div><div class="ix-seg no-free" id="ixSeg"><button data-m="view">表示中の地図</button><button data-m="base">地図だけ</button></div><div class="ix-pv" id="ixPv" aria-label="プレビュー"><span>更新中</span></div><div id="ixBody"></div><div class="ix-foot" id="ixFoot"></div></div>';
   document.body.appendChild(ov);
   ov.addEventListener('click',e=>{if(e.target===ov&&!busy)close();});
   $('ixClose').onclick=()=>{if(!busy)close();};
@@ -109,6 +109,7 @@ function ensureUi(){
   $('ixBody').addEventListener('click',onBody);$('ixBody').addEventListener('change',onBody);
 }
 function open(){
+  if(FREE)st.mode='view';   // 無料版：「地図だけ」は、地図を新しく読み込む（回数を使う）ので出さない
   if(window.transitSearch&&transitSearch.noImg&&transitSearch.noImg()){setPlain();showStatus('列車の検索結果は、提供元の決まりで画像にできないため閉じました',false);hideStatusLater();}
   ensureUi();cat=buildCatalog();offSet=new Set();openG=new Set();result=null;live=[];$('ixPv').innerHTML='<span>更新中</span>';$('ixOverlay').classList.add('open');render();pv();}
 function close(){$('ixOverlay').classList.remove('open');result=null;pvTok++;clearTimeout(pvTimer);restoreLive();}

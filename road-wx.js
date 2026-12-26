@@ -76,14 +76,14 @@
   // 問い合わせを減らす：約5kmのます目にそろえる／約20kmごとに1地点・1ルート8地点まで（雪の予報が無く、冷え込むだけの所は4地点まで）／週間予報で雪や冷え込みの無い地方は聞かない／同じ所は30分使い回す（中継の側でも6時間）
   const WX_MAX=8,WX_COLD=4,wxDay=new Map(),wxHour=new Map();let wxOff=0,wxMsg='';
   const wxKey=p=>(Math.round(p.lat*20)/20).toFixed(2)+','+(Math.round(p.lng*20)/20).toFixed(2),ll=k=>k.split(',').map(Number);
-  async function wxPost(b){const r=await fetch(ISO_API.replace('isochrones','weather'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),referrerPolicy:'no-referrer'}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.error||''});return j;}
+  async function wxPost(b){const r=await fetch(ISO_API.replace('isochrones','weather'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b),referrerPolicy:'no-referrer'}),j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.error||''});useAdd('wx',b.points?b.points.length:1);return j;}
   async function spotsOf(far,locs){
     const gs=[],mid=v=>Math.abs(v/.2-Math.round(v/.2));
     far.forEach(x=>{const p=locs[x.i],c=Math.round(p.lat/.2)+','+Math.round(p.lng/.2)+dayOf(x.t),l=gs[gs.length-1];if(l&&l.c===c)l.a.push(x);else gs.push({c,a:[x]});});
     const far1=x=>mid(locs[x.i].lat)+mid(locs[x.i].lng),even=(a,n)=>a.length<=n?a:a.filter((x,i)=>Math.floor(i*n/a.length)!==Math.floor((i-1)*n/a.length));
     let L=gs.map(g=>g.a.reduce((m,x)=>far1(x)<far1(m)?x:m)).filter(x=>x.ask&&x.t-Date.now()<864e6);   // ます目の真ん中にいちばん近い所（人や出発地が違っても、同じ所になりやすい）
     {const sn=even(L.filter(x=>x.ask>1),WX_MAX),n=Math.min(WX_COLD,WX_MAX-sn.length),ot=n>0?even(L.filter(x=>x.ask===1),n):[];L=L.filter(x=>sn.includes(x)||ot.includes(x));}
-    wxMsg='';if(!L.length||Date.now()<wxOff)return [];
+    wxMsg='';if(!L.length||Date.now()<wxOff||FREE)return [];
     L.forEach(x=>{x.k=wxKey(locs[x.i]);});
     const need=[...new Set(L.map(x=>x.k))].filter(k=>!(wxDay.has(k)&&Date.now()-wxDay.get(k).at<18e5));
     if(need.length)try{const j=await wxPost({points:need.map(ll)});j.items.forEach((v,i)=>{if(v)wxDay.set(need[i],{at:Date.now(),days:v.days});});}

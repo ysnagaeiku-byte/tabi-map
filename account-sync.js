@@ -1,5 +1,5 @@
 /* ===== アカウント連携（Googleログインで、端末どうしの保存内容を自動でそろえる） =====
-   準備中：設定値（Google のクライアントID と Firebase のウェブ用キー）が入るまで、画面には何も出ない。
+   管理者の表示だけ（試供版にはログインを付けない）。設定値（Google のクライアントID と Firebase のウェブ用キー）が入るまで、画面には何も出ない。
    考え方と、使い始めるまでの手順は docs/google-login-plan.md。
 
    ・ログイン＝Google の公式ボタン（Google Identity Services）→ 受け取った ID トークンを Firebase Authentication に渡す（REST。SDK は使わない）
@@ -140,7 +140,7 @@ async function wipe(){if(!confirm('クラウドに置いた内容と、このア
   catch(e){note='消せませんでした（'+e.message+'）';}draw();}
 function draw(){const s=$('acctSec');if(!s)return;const t=d=>{const m=Math.round((Date.now()-d)/60000);return m<1?'たった今':m<60?m+'分前':new Date(d).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});};
   s.style.display='';
-  if(!acct){s.innerHTML='<div class="set-label">アカウント</div><div class="set-help" style="margin:0 0 10px">Googleでログインすると、PCとスマホの保存ピン・お気に入り・保存したレイヤーが自動でそろいます。</div><div id="acctBtn" style="min-height:40px"></div><div class="set-msg"></div><div class="set-help"><a href="privacy.html" target="_blank" rel="noopener">データの扱い</a></div>';
+  if(!acct){s.innerHTML='<div class="set-label">アカウント</div><div class="set-help" style="margin:0 0 10px">Googleでログインすると、PCとスマホの保存ピン・お気に入り・保存したレイヤーが自動でそろいます。</div><div id="acctBtn" style="min-height:40px"></div><div class="set-msg"></div>';
     loadGsi().then(()=>{const b=$('acctBtn');if(b&&!b.firstChild)google.accounts.id.renderButton(b,{type:'standard',size:'large',shape:'pill',text:'signin_with',locale:'ja',theme:document.documentElement.dataset.theme==='dark'?'filled_black':'outline'});}).catch(e=>{note=e.message;s.querySelector('.set-msg').textContent=note;});}
   else{s.innerHTML='<div class="set-label">アカウント</div><div class="acct-me"><b></b><span></span></div><button class="set-save" data-k="sync">今すぐそろえる</button><div class="set-msg"></div><div class="acct-cur"></div><div class="acct-ft"><button data-k="out">ログアウト</button><button data-k="wipe">クラウドの内容を消す</button></div>';
     s.querySelector('b').textContent=acct.name||acct.mail;s.querySelector('.acct-me span').textContent=acct.name?acct.mail:'';
