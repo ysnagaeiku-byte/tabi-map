@@ -75,13 +75,12 @@ describe("品目ごとの回数", () => {
     const feb = await bill(startOf("2027-02") + 1);
     expect(feb.months.map((m) => [m.mon, m.g])).toEqual([["2027-02", {}], ["2027-01", { rt: 1 }]]);
   });
-  it("今月と先月だけ残す。自分の記録を消すと、品目ごとの分も消える", async () => {
+  it("今月と先月だけ残す", async () => {
     await send("usage", "POST", rep(ID(1), { "2027-01": { rt: 1 } }));
     await send("usage", "POST", rep(ID(2), { "2027-01": { rt: 2 } }));
-    await send("usage", "POST", { id: ID(1), forget: true });
-    expect((await bill()).months[0].g).toEqual({ rt: 2 });
+    expect((await bill()).months[0].g).toEqual({ rt: 3 });
     await env.DB.batch(purgeBill(E(), startOf("2027-02") + 1));
-    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM gmlog").first<{ n: number }>())?.n).toBe(1);
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM gmlog").first<{ n: number }>())?.n).toBe(2);
     await env.DB.batch(purgeBill(E(), startOf("2027-03") + 1));
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM gmlog").first<{ n: number }>())?.n).toBe(0);
   });

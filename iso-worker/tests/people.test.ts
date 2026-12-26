@@ -14,7 +14,7 @@ const send = (method: string, body?: unknown, o: { pw?: string; ip?: string; ori
   return handle(new Request("https://iso.test/api/v1/usage" + (o.q ?? ""), { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) }), E(), o.now ?? NOW);
 };
 const rep = (id: string, name: string, days: Record<string, Record<string, number>>, x: Record<string, unknown> = {}) => ({ id, name, kind: "std", dev: "sp", days, ...x });
-type List = { people: { k: string; name: string; kind: string; dev: string }[]; rows: [string, string, string, number][] };
+type List = { people: { k: string; name: string; kind: string; dev: string; inv: string | null; memo: string | null }[]; rows: [string, string, string, number][] };
 const list = async (o: { now?: number; q?: string } = {}) => (await (await send("GET", undefined, { pw: PW, ...o })).json()) as List;
 beforeEach(async () => {
   await env.DB.batch(["usage", "salt", "conf", "people", "uselog"].map((t) => env.DB.prepare("DELETE FROM " + t)));
@@ -39,13 +39,23 @@ describe("利用者ごとの回数", () => {
     expect(l.rows[0][3]).toBe(5);
     expect(l.people.map((p) => p.name)).toEqual(["花子"]);
   });
-  it("自分の記録を消せる。ほかの人の分は残る", async () => {
+  it("どの招待リンクの端末かを、管理者のメモと一緒に出す。管理者の端末には付けない", async () => {
+    const c = "ABCDEFGH2345", d = "ABCDEFGH6789", day = { "2026-12-26": { route: 1 } };
+    await env.DB.batch([env.DB.prepare("DELETE FROM invites"), env.DB.prepare("INSERT INTO invites (code, name, max, made) VALUES (?1, ?2, 6, ?3)").bind(c, "大学の友人", NOW)]);
+    await send("POST", rep(ID(1), "はなこ", day, { inv: c }));
+    await send("POST", rep(ID(2), "たろう", day, { inv: d })); // もう消した招待リンク
+    await send("POST", rep(ID(3), "じろう", day));
+    await send("POST", rep(ID(4), "管理者", day, { kind: "owner", inv: c }));
+    const l = await list(), g = (n: string) => l.people.filter((p) => p.name === n).map((p) => [p.inv, p.memo])[0];
+    expect([g("はなこ"), g("たろう"), g("じろう"), g("管理者")]).toEqual([[c, "大学の友人"], [d, null], [null, null], [null, null]]);
+    await send("POST", rep(ID(1), "はなこ", day)); // 番号を付けずに送っても、前の番号は残る
+    expect((await list()).people.find((p) => p.name === "はなこ")?.inv).toBe(c);
+    for (const inv of ["", "abc", "abcdefgh2345", 5]) expect((await send("POST", rep(ID(1), "はなこ", day, { inv }))).status).toBe(400);
+  });
+  it("記録を消す頼みは、もう受け付けない", async () => {
     await send("POST", rep(ID(1), "はなこ", { "2026-12-26": { route: 1 } }));
-    await send("POST", rep(ID(2), "たろう", { "2026-12-26": { route: 2 } }));
-    expect((await send("POST", { id: ID(1), forget: true })).status).toBe(200);
-    const l = await list();
-    expect(l.people.map((p) => p.name)).toEqual(["たろう"]);
-    expect(l.rows.map((r) => r[3])).toEqual([2]);
+    expect((await send("POST", { id: ID(1), forget: true })).status).toBe(400);
+    expect((await list()).people).toHaveLength(1);
   });
   it("90日で消える。期間を選べる", async () => {
     await send("POST", rep(ID(1), "はなこ", { "2026-12-26": { route: 1 }, "2026-12-10": { route: 9 } }));

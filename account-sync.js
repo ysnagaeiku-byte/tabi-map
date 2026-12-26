@@ -86,7 +86,7 @@ if(typeof module!=='undefined'&&module.exports){module.exports={canon,hash,merge
 
 /* ---------- ここから画面側 ---------- */
 const CFG=root.__TABI_KEYS__||{},ok=v=>!!v&&!/^__.*__$/.test(v);
-if(!ok(CFG.gclient)||!ok(CFG.fbkey)||FEST||RAIL)return;   // 設定値が無い・別モードでは動かさない
+if(!ok(CFG.gclient)||!ok(CFG.fbkey)||FEST||RAIL||WORLD)return;   // 設定値が無い・別モードでは動かさない
 const $=id=>document.getElementById(id),A='tabi_acct',DB=()=>shareDbUrl();
 let acct=null,tok='',tokEnd=0,busy=null,last=null,note='',others=[];
 try{acct=JSON.parse(localStorage.getItem(A)||'null');}catch(e){}

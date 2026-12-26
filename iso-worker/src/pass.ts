@@ -4,7 +4,7 @@
 //   POST /api/v1/pass   Authorization: Bearer <端末の印>        {check:true}       印がまだ有効か（合言葉を変えると、全部の端末の印が無効になる）
 //   POST /api/v1/pass   {invite, id}                                               招待リンクを使う・確かめ直す
 //   GET  /api/v1/pass   管理者だけ                                                  招待リンクの一覧
-//   PUT  /api/v1/pass   管理者だけ  {make:{name,max}} ／ {code,off:true|false} ／ {code,del:true}
+//   PUT  /api/v1/pass   管理者だけ  {make:{name,max}}（name＝管理者のメモ。空でもよい。使う人には渡さない） ／ {code,off:true|false} ／ {code,del:true}
 //
 // id は端末がでたらめに作る番号。使える台数を数えるためだけに持ち、30日使わないと数に入れず、90日で消す。
 // 画面を開けるかどうかの確かめなので、アプリのファイルそのものは守れない。使いすぎを確実に止めるのは Google Cloud の「割り当て」。
@@ -43,9 +43,10 @@ const codeOf = (v: unknown) => {
   if (c.length !== LEN) throw new BadInput("code");
   return c;
 };
-const nameOf = (v: unknown) => {
+/** 招待リンクのメモ（管理者だけが見る。空でもよい） */
+const memoOf = (v: unknown) => {
   const n = typeof v === "string" ? v.normalize("NFKC").replace(/[\p{Cc}\p{Cf}<>]/gu, "").replace(/\s+/g, " ").trim() : "";
-  if (!n || [...n].length > 20) throw new BadInput("name");
+  if ([...n].length > 20) throw new BadInput("name");
   return n;
 };
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(LEN))].map((x) => ABC[x & 31]).join("");
@@ -68,7 +69,7 @@ async function admin({ req, env, now, ch }: Ctx): Promise<Response> {
   const b = await readBody(req);
   if (b.make !== undefined) {
     const v = (b.make ?? {}) as Record<string, unknown>,
-      name = nameOf(v.name),
+      name = memoOf(v.name),
       max = v.max ?? 6;
     if (typeof max !== "number" || !Number.isInteger(max) || max < 1 || max > MAX_DEV) throw new BadInput("max");
     if (((await env.DB.prepare("SELECT COUNT(*) AS n FROM invites").first<{ n: number }>())?.n ?? 0) >= MAX_INV) return json(409, { error: "too_many" }, ch);
@@ -94,7 +95,7 @@ async function enter({ env, now, day, subject, ch }: Ctx, b: Record<string, unkn
     ip = await subject(),
     n = async (s: string) => (await env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, s).first<{ n: number }>())?.n ?? 0;
   if ((await n("i:" + ip)) >= MISS_IP || (await n("p:" + ip)) >= POST_IP) return json(429, { error: "too_many" }, ch);
-  const v = await env.DB.prepare("SELECT name, max, off FROM invites WHERE code = ?1").bind(code).first<{ name: string; max: number; off: number }>();
+  const v = await env.DB.prepare("SELECT max, off FROM invites WHERE code = ?1").bind(code).first<{ max: number; off: number }>();
   if (!v) {
     await add(env, day, "i:" + ip, 1).run();
     logResult("pass", "no_invite");
@@ -108,7 +109,7 @@ async function enter({ env, now, day, subject, ch }: Ctx, b: Record<string, unkn
     ).bind(code, id, now, now - LIVE * DAY, v.max),
   ]);
   if (!r.meta.changes) return json(409, { error: "full", max: v.max }, ch);
-  return json(200, { ok: true, name: v.name }, ch);
+  return json(200, { ok: true }, ch);
 }
 
 export async function pass(req: Request, env: Env, now: number, day: string, subject: () => Promise<string>, ch: Record<string, string>): Promise<Response> {

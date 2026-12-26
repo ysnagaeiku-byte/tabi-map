@@ -14,6 +14,7 @@ const TOUCH=matchMedia('(pointer:coarse)').matches;
 const K='tabi_imgx';
 let st={mode:'view',base:'map',regs:['all'],orient:'auto',paper:'A4',color:'color',sea:'clear',dpiV:Math.round(Math.min(window.devicePixelRatio||1,2)*96),dpiB:300,fmt:'png'};   // dpiV＝表示中の地図（画面の1px＝1/96インチとして）、dpiB＝地図だけ   // sea：地図だけ×標準のときの外海（keep=そのまま／white=白／clear=透明）
 try{Object.assign(st,JSON.parse(localStorage.getItem(K)||'{}'));}catch(e){}
+if(typeof WORLD!=='undefined'&&WORLD)st.mode='view';   // 世界地図は「表示中の地図」だけ（「地図だけ」は日本の地図のため）
 const saveSt=()=>{try{localStorage.setItem(K,JSON.stringify({mode:st.mode,base:st.base,regs:st.regs,orient:st.orient,paper:st.paper,color:st.color,sea:st.sea,dpiV:st.dpiV,dpiB:st.dpiB,fmt:st.fmt}));}catch(e){}};
 const DPI_MIN=72,DPI_MAX=450,PX_MAX=TOUCH?15.5e6:40e6;   // スマホのブラウザが扱える画像の大きさに収める
 const clampDpi=v=>Math.max(DPI_MIN,Math.min(DPI_MAX,Math.round(+v)||300));

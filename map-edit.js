@@ -79,7 +79,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- 写真の置き場（IndexedDB） ---------- */
 let dbP=null;
-function db(){if(!dbP)dbP=new Promise((ok,ng)=>{const r=indexedDB.open('tabi_edit',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('img'))r.result.createObjectStore('img',{keyPath:'id'});};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);}).catch(e=>{dbP=null;throw e;});return dbP;}
+function db(){if(!dbP)dbP=new Promise((ok,ng)=>{const r=indexedDB.open(typeof WORLD!=='undefined'&&WORLD?'tabi_edit_world':'tabi_edit',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('img'))r.result.createObjectStore('img',{keyPath:'id'});};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);}).catch(e=>{dbP=null;throw e;});return dbP;}
 function tx(mode,fn){return db().then(d=>new Promise((ok,ng)=>{const t=d.transaction('img',mode),rq=fn(t.objectStore('img'));t.oncomplete=()=>ok(rq&&rq.result);t.onerror=t.onabort=()=>ng(t.error||new Error('idb'));}));}
 const imgPut=(id,blob)=>tx('readwrite',s=>s.put({id,blob}));
 const imgGet=id=>tx('readonly',s=>s.get(id));

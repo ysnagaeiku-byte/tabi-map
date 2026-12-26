@@ -62,7 +62,7 @@ html[data-theme="dark"] #passGate input{background:#2a2b2f;border-color:#44464d;
     screen('<b id="passT">招待リンクを確かめています</b><div class="sp"></div>'); const v = capGet(INV), id = /^[0-9a-f]{32}$/.test(v.i || '') ? v.i : rnd(), r = await call('POST', { invite: PLN.code, id });
     let t = BAD[r.s] || (r.s === 409 ? `この招待リンクで使える端末は${+r.j.max || 6}台までで、いっぱいです。30日使っていない端末の分は、自動で空きます。` : r.s === 429 ? '間違いが続いたため、今日はもう確かめられません。明日、もう一度お試しください。' : '通信できませんでした。電波のよい所で、もう一度押してください。');
     if (r.s === 200) {
-      if (put(INV, { c: PLN.code, i: id, at: Date.now() })) { del('tabi_inv_note'); if (r.j.name && !lsGet('tabi_name')) try { localStorage.setItem('tabi_name', String(r.j.name).slice(0, 20)); } catch (e) { /* 名前は、同意の画面で入れてもらう */ } location.reload(); return; }
+      if (put(INV, { c: PLN.code, i: id, at: Date.now() })) { del('tabi_inv_note'); location.reload(); return; }
       t = NOSAVE;
     }
     const g = screen(`<b id="passT">招待リンクを使えませんでした</b><p class="er" role="alert">${t}</p>${r.s === 0 || r.s >= 500 ? '<button type="button" data-re>もう一度</button>' : ''}${other()}`); wire(g); const re = g.querySelector('[data-re]'); if (re) re.onclick = askInvite;

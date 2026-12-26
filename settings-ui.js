@@ -26,6 +26,7 @@
     go: '<path d="M9.5 6l6 6-6 6"/>',
     app: '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.5l3 3 3-3M10.5 18.5h3"/>',
     key: '<circle cx="8" cy="15.500" r="3.700"/><path d="m10.700 12.800 8.300-8.300M15.500 8l2.700 2.700"/>',
+    globe: '<circle cx="12" cy="12" r="8.700"/><path d="M3.300 12h17.400M12 3.300c2.500 2.500 3.700 5.400 3.700 8.700s-1.200 6.200-3.700 8.700c-2.500-2.500-3.700-5.400-3.700-8.700S9.500 5.800 12 3.300z"/>',
     user: '<circle cx="12" cy="8.300" r="3.600"/><path d="M4.800 20c.6-4 3.400-6 7.200-6s6.600 2 7.200 6"/>',
     copy: '<rect x="8.500" y="8.500" width="11" height="11" rx="2.200"/><path d="M15.500 8.500V6.700a2.200 2.200 0 0 0-2.200-2.200H6.700a2.200 2.200 0 0 0-2.200 2.200v6.600a2.200 2.200 0 0 0 2.200 2.200h1.800"/>',
     share: '<path d="M12 14.500V3.500M8.300 7 12 3.500 15.700 7M7 10.500H5.500V20h13v-9.500H17"/>',
@@ -43,7 +44,7 @@
     ['train', '列車の検索', '「列車・バス」タブの列車', '', '', '', '', '*', '経路と運賃は NAVITIME のAPI（RapidAPI）から取り寄せます。時刻は目安です。キーは中継サーバーにだけ保存しています。'],
     ['bus', 'バスの検索', '「列車・バス」タブのバス', '', '', '', '', '*', 'そのまま使えます。公開されている時刻表のデータをまとめた、非公式の Transit API から取り寄せます。'],
     ['bed', '楽天トラベル', '宿の料金', 'rakInput', 'rakSave', 'rakMsg', 'tabi_rakuten_id', '', '楽天の applicationId を入れます。'],
-  ];
+  ].filter(x => !(WORLD && /^(雪と気温|列車の検索|バスの検索)/.test(x[1])));   // 世界地図では使わないものは出さない
   // アプリ側で設けている制限（行を開いたときに出す）。AIと航空券は中継サーバーに聞いて、実際に効いている値を出す
   const n1 = v => Number(v).toLocaleString('ja-JP'), usedT = v => v == null ? '' : `<small>今日 ${n1(v)}回</small>`;
   const NONE = t => async () => ({ rows: [['1人あたり', 'なし'], ['全体', 'なし']], note: t });
@@ -51,7 +52,7 @@
     'Google マップ': async () => ({ rows: Object.keys(CAP_DEF).map(k => [CAP_NAME[k], `1日 ${n1(capOf(k))}回`, usedT(capUse()[k] || 0)]), note: '端末ごとの上限です。この下の「Google の1日の上限」で変えられます。' }),
     'アイソクロンマップ': async () => { const j = await isoLimits();      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '選んだ時間1つにつき1回と数えます（車の60分、徒歩・自転車の120分を超える円は数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '雪と気温（その先の日）': async () => { const j = await roadWx.limits();
-      return { rows: [...(j.ready ? [] : [['状態', '準備中']]), ['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '1地点につき1回（10日分まとめて）、1時間ごとは24時間分につき1回と数えます。同じ所は6時間使い回し、その分は数えません。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '1地点につき1回（10日分まとめて）、1時間ごとは24時間分につき1回と数えます。同じ所は6時間使い回し、その分は数えません。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '楽天トラベル': NONE('アプリ側では回数を制限していません。'),
     'AI旅行プランナー': async () => { const j = await aiAdvisor.limits(), l = j.limits, key = j.auth === 'key';
       return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
@@ -61,13 +62,21 @@
     'バスの検索': () => trLim('bus', '「さがす」と、前後の便を見たときに1回と数えます（同じ内容の開き直しは数えません）。'),
   };
   async function trLim(k, note) { const j = (await transitSearch.limits())[k];
-    return { rows: [...(j.ready ? [] : [['状態', '準備中']]), ['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: note + '1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; }
-  // 列車・バス：キーを登録するまでは「準備中」と出す（10分に1回だけ中継サーバーに聞く）
-  let trAt = 0, trJ = null;
-  function trReady(ask) {
-    const put = () => [['列車の検索', 'train'], ['バスの検索', 'bus']].forEach(([n, k]) => { const w = [...document.querySelectorAll('#sxSv .sx-sv')].find(x => x.dataset.n === n); if (w && trJ && trJ[k] && !trJ[k].ready) { const s = w.querySelector('.sx-st'); s.textContent = '準備中'; s.className = 'sx-st'; } });
-    if (ask && !document.documentElement.classList.contains('guest') && window.roadWx && roadWx.limits) roadWx.limits().then(j => { const w = [...document.querySelectorAll('#sxSv .sx-sv')].find(x => x.dataset.n === '雪と気温（その先の日）'); if (w && !j.ready) { const s = w.querySelector('.sx-st'); s.textContent = '準備中'; s.className = 'sx-st'; } }).catch(() => {});
-    if (trJ) put(); if (!ask || document.documentElement.classList.contains('guest') || Date.now() - trAt < 6e5 || !window.transitSearch) return; trAt = Date.now(); transitSearch.limits().then(j => { trJ = j; put(); }).catch(() => { trAt = 0; });
+    return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: note + '1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; }
+  // サービスの接続の状態は、利用可・未設定・エラーの3つだけ。キーを中継サーバーに置いているものは、設定を開いたときに中継サーバーへ聞いて決める（10分に1回。料金はかからない）
+  const stV = {}, stB = {}; let stAt = 0, stTr = null;
+  const ST_N = { ok: '利用可', none: '未設定', err: 'エラー', wait: '確認中' }, ST_W = { none: k => k ? 'キーが入っていません。上の欄に入れると使えます。' : 'キーが、まだ中継サーバーに登録されていません。登録すると使えます。', err: () => '返事がありませんでした。通信を確かめて、時間をおいてもう一度開いてください。', key: () => '地図を読み込めませんでした。キーが正しいか、確かめてください。' };
+  const stAsk = { 'アイソクロンマップ': () => isoLimits().then(j => j.ready !== false), '雪と気温（その先の日）': () => roadWx.limits().then(j => !!j.ready), 'AI旅行プランナー': () => aiAdvisor.limits().then(() => true), '航空券（飛行機の運賃）': () => flightSearch.limits().then(j => j.ready !== false),
+    '列車の検索': () => stTr.then(j => !!j.train.ready), 'バスの検索': () => stTr.then(j => !!j.bus.ready) };
+  function stDraw(w) {
+    const n = w.dataset.n, k = w.dataset.k, c = w.dataset.c, s = w.querySelector('.sx-st'), y = w.querySelector('.sx-why'), nk = document.getElementById('nokey');
+    const st = stAsk[n] ? stV[n] || 'wait' : k && ls(k) || c && inj(c) ? n === 'Google マップ' && nk && nk.classList.contains('show') ? 'err' : 'ok' : 'none';
+    s.textContent = ST_N[st]; s.className = 'sx-st ' + st; y.textContent = st === 'none' ? ST_W.none(k && c !== '*') : st === 'err' ? (stAsk[n] ? ST_W.err() : ST_W.key()) : '';
+  }
+  const stAll = () => document.querySelectorAll('#sxSv .sx-sv').forEach(stDraw);
+  function stCheck() {
+    if (document.documentElement.classList.contains('guest') || Date.now() - stAt < 6e5) return; stAt = Date.now(); stTr = window.transitSearch ? transitSearch.limits() : Promise.reject(new Error('none')); stTr.catch(() => {});
+    Object.keys(stAsk).forEach(n => { if (stB[n]) return; stB[n] = 1; Promise.resolve().then(stAsk[n]).then(ok => { stV[n] = ok ? 'ok' : 'none'; }, () => { stV[n] = 'err'; stAt = 0; }).then(() => { stB[n] = 0; stAll(); }); });
   }
   async function showLim(w, name) {
     const b = w.querySelector('.sx-lim'), my = b.__n = (b.__n || 0) + 1; if (!b.dataset.ok) b.innerHTML = '<div class="sx-lh">アプリ側の制限</div><div class="sx-lw">確かめています…</div>';
@@ -80,7 +89,7 @@
   <div class="sx-sec adm-only"><div class="sx-h">表示する版<span>管理者の端末だけに出ます</span></div><div class="seg sx-pseg" id="sxPlan" role="group" aria-label="表示する版">${[['owner', '管理者'], ['std', '通常版'], ['free', '無料版']].map(([p, n]) => `<button type="button" data-p="${p}" aria-pressed="${PLAN === p}"${PLAN === p ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div>
   <div class="sx-sec free-only"><div class="sx-h">試供・無料版<span>毎月1日に戻ります</span></div><div class="sx-card" id="sxFree"></div></div>
   <div class="sx-sec free-only" id="sxInvSec"><div class="sx-h">試供・通常版<span>招待リンクを持つ方だけ</span></div><div class="sx-card" id="sxInv"></div></div>
-  <div class="sx-sec owner-only"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
+  <div class="sx-sec" id="sxAppSec"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">アプリのURL<span>押すとコピーします</span></div><div class="sx-card" id="sxUrl"></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">通常版の招待リンク<span>1人に1つ</span></div><div class="sx-card" id="sxLinks"></div></div>
   <div class="sx-sec" id="sxAcct"></div>
@@ -96,7 +105,7 @@
   <div class="sx-sec owner-only" id="sxCapSec"><div class="sx-h">Google の利用の上限<span>端末ごと</span></div><div class="sx-card" id="sxCap"></div></div>
   <div class="sx-sec owner-only" id="sxUsersSec"><div class="sx-h">利用者ごとの利用状況<span>通常版と、管理者の端末</span></div><div class="sx-card" id="sxUsers"></div></div>
   <div class="sx-sec no-free"><div class="sx-h owner-only">開発中の機能</div>
-    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>開発中の機能</b><small>列車・バス、遅延の案内、緊急避難を使う</small></span><span class="sx-sw"></span></button></div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>開発中の機能</b><small>世界地図、列車・バス、遅延の案内、緊急避難を使う</small></span><span class="sx-sw"></span></button></div>
     <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
   <div class="sx-sec std-only"><div class="sx-h">利用状況の提供</div><div class="sx-card" id="sxUse"></div></div>
   <div class="sx-sec"><div class="sx-h">この端末</div>
@@ -122,24 +131,22 @@
   const invGo = () => { if (PLN.inv) { planSet('std'); return; } const m = /(?:^|[?&]i=)([0-9A-Za-z-]{12,20})(?:$|&)/.exec($('sxInvIn').value.trim()), c = m ? m[1].toUpperCase().replace(/[^0-9A-Z]/g, '') : ''; if (c.length !== 12) { $('sxInvMsg').textContent = '番号は12文字です。もう一度、確かめてください。'; return; } location.href = tabiPass.linkOf(c); };
   $('sxInv').addEventListener('click', e => { if (e.target.closest('#sxInvGo')) invGo(); });
   $('sxInv').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sxInvIn') { e.preventDefault(); invGo(); } });
-  // 通常版：利用状況の提供（名前の変更・今日の回数・記録の消去）
+  // 通常版：利用状況の提供（名前の変更・今日の回数）
   const chips = o => Object.keys(USE_NAME).filter(k => o[k]).map(k => `<i>${USE_NAME[k]} ${n1(o[k])}</i>`).join('');
   function useDraw(msg) {
     const c = chips(useLog().d[capDay()] || {});
     $('sxUse').innerHTML = `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" id="sxName" maxlength="20" autocomplete="off" aria-label="お名前" placeholder="お名前（ニックネーム可）"></span><button type="button" class="set-save" id="sxNameSave">変更</button></div>
       <div class="sx-chips">${c ? '<b>今日</b>' + c : '<b>今日</b><span>まだ使っていません</span>'}</div>
-      <div class="sx-note" id="sxUseMsg">${msg || '無料で使っていただく代わりに、各機能を1日に何回使ったかを、お名前と一緒に開発者へ送っています。行き先や、検索した言葉は送りません。'}</div>
-      <button type="button" class="sx-row sx-red sx-mini" id="sxForget"><span class="sx-tx"><b>これまでの記録を消す</b><small>届いている記録を、すべて消します</small></span></button>`;
+      <div class="sx-note" id="sxUseMsg">${msg || '無料で使っていただく代わりに、各機能を1日に何回使ったかを、お名前と一緒に開発者へ送っています。行き先や、検索した言葉は送りません。'}</div>`;
     $('sxName').value = useWho();
   }
-  $('sxUse').addEventListener('click', async e => {
+  $('sxUse').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'sxNameSave') { const v = $('sxName').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(); if (!v) { $('sxUseMsg').textContent = 'お名前を入れてください。'; return; } try { localStorage.setItem('tabi_name', v); } catch (x) { /* 保存できないときはそのまま */ } useSend(); useDraw('お名前を変えました。'); return; }
-    if (b.id === 'sxForget') { if (!confirm('この端末から届いた、これまでの利用回数の記録をすべて消します。元には戻せません。よろしいですか？\n（このあと使った分は、また記録されます）')) return; b.disabled = true; useDraw(await useForget() ? '記録を消しました。' : '消せませんでした。通信を確かめて、もう一度押してください。'); }
   });
 
-  // アプリの切り替え
-  [['verGoogle', 'car', 'ドライブ'], ['verTest', 'fest', '本祭支援'], ['verRail', 'rail', '鉄道マップ']].forEach(([id, ic, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
+  // アプリの切り替え。世界地図は開発中の機能（オンのときだけ出す。通常版でも使える）。鉄道マップは管理者だけ。本祭支援ツールは切り離した（1.20.0。URLを直接開けば使える）
+  [['verGoogle', 'car', 'ドライブ'], ['verWorld', 'globe', '世界地図'], ['verRail', 'rail', '鉄道マップ']].forEach(([id, ic, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
   const copyText = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* 次の方法へ */ }
     const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; modal.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); return ok; };
   const canShare = !!navigator.share && matchMedia('(pointer:coarse)').matches;
@@ -153,30 +160,31 @@
     const sh = d.querySelector('.sx-shr'); if (sh) sh.onclick = () => navigator.share({ title: 'たびマップ', url }).catch(() => {});
     $('sxUrl').appendChild(d);
   });
-  // 通常版の招待リンク（管理者だけ）：渡す相手ごとに作る。使っている台数が見え、止める・戻す・消すができる
+  // 通常版の招待リンク（管理者だけ）：渡す相手ごとに作る。使っている台数が見え、止める・戻す・消すができる。メモは自分用で、相手には渡らない
+  const lkN = x => x.name || 'メモなし（' + md(jst(1, x.made)) + '作成）', lkQ = x => x.name ? `「${x.name}」の招待リンク` : `${md(jst(1, x.made))}に作った招待リンク`;
   let lk = null, lkAt = 0, lkBusy = false;
   const lkErr = r => r.s === 401 ? tabiPass.denied() : r.s === 0 ? '通信できませんでした。' : r.s === 503 ? '管理用の合言葉を中継サーバーに登録すると使えます。' : r.s === 409 ? '作れるのは40本までです。使わないものを消してください。' : r.s === 404 ? 'もう消えています。' : 'できませんでした。時間をおいて、もう一度押してください。';
   function linksDraw(msg) {
     const nm = $('sxLkName') ? $('sxLkName').value : '', mx = $('sxLkMax') ? $('sxLkMax').value : 6;
-    $('sxLinks').innerHTML = `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" id="sxLkName" maxlength="20" autocomplete="off" aria-label="渡す相手の名前" placeholder="渡す相手の名前"></span><span class="sx-mx"><input type="number" id="sxLkMax" inputmode="numeric" min="1" max="20" aria-label="使える台数">台</span><button type="button" class="set-save" id="sxLkMake"${lkBusy ? ' disabled' : ''}>作る</button></div>
-      <div class="sx-note" id="sxLkMsg">${msg || '名前は、相手が最初に開いたときの「お名前」に入ります。スマホのブラウザとホーム画面のアプリは、別の1台と数えます。'}</div>`
-      + (lk || []).map(x => `<div class="sx-lk${x.off ? ' off' : ''}" data-c="${x.code}"><div class="sx-tx"><b>${esc(x.name)}${x.off ? '<em>止めています</em>' : ''}</b><small>${x.n}／${x.max}台${x.seen ? '・最後に確かめた日 ' + md(jst(1, x.seen)) : '・まだ開かれていません'}</small></div><div class="sx-lb">${x.off ? '<button type="button" data-a="on">戻す</button><button type="button" data-a="del" class="rd">消す</button>' : `<button type="button" data-a="copy">コピー</button>${canShare ? '<button type="button" data-a="share">送る</button>' : ''}<button type="button" data-a="off" class="rd">止める</button>`}</div></div>`).join('');
+    $('sxLinks').innerHTML = `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" id="sxLkName" maxlength="20" autocomplete="off" aria-label="メモ（自分用・なくてもよい）" placeholder="メモ（自分用）"></span><span class="sx-mx"><input type="number" id="sxLkMax" inputmode="numeric" min="1" max="20" aria-label="使える台数">台</span><button type="button" class="set-save" id="sxLkMake"${lkBusy ? ' disabled' : ''}>作る</button></div>
+      <div class="sx-note" id="sxLkMsg">${msg || 'メモは、だれに渡したかの控えです。なくても作れます。相手の画面には出ません。スマホのブラウザとホーム画面のアプリは、別の1台と数えます。'}</div>`
+      + (lk || []).map(x => `<div class="sx-lk${x.off ? ' off' : ''}" data-c="${x.code}"><div class="sx-tx"><b>${esc(lkN(x))}${x.off ? '<em>止めています</em>' : ''}</b><small>${x.n}／${x.max}台${x.seen ? '・最後に確かめた日 ' + md(jst(1, x.seen)) : '・まだ開かれていません'}</small></div><div class="sx-lb">${x.off ? '<button type="button" data-a="on">戻す</button><button type="button" data-a="del" class="rd">消す</button>' : `<button type="button" data-a="copy">コピー</button>${canShare ? '<button type="button" data-a="share">送る</button>' : ''}<button type="button" data-a="off" class="rd">止める</button>`}</div></div>`).join('');
     $('sxLkName').value = nm; $('sxLkMax').value = mx;
   }
   async function linksGet(force) {
     if (!window.tabiPass || lkBusy || !force && Date.now() - lkAt < 3e5) return; lkBusy = true; const r = await tabiPass.invites(); lkBusy = false; if (r.s === 200) { lk = r.j.invites; lkAt = Date.now(); linksDraw(); } else linksDraw(lkErr(r));
   }
   async function linksSet(b, done) { if (lkBusy) return; lkBusy = true; linksDraw('送っています…'); const r = await tabiPass.change(b); lkBusy = false; if (r.s === 200) { lk = r.j.invites; lkAt = Date.now(); linksDraw(await done(r.j)); } else linksDraw(lkErr(r)); }
-  const lkMake = () => { const n = $('sxLkName').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(), m = Math.round(Number($('sxLkMax').value)); if (!n) { $('sxLkMsg').textContent = '渡す相手の名前を入れてください。'; return; } if (!(m >= 1 && m <= 20)) { $('sxLkMsg').textContent = '台数は、1〜20で入れてください。'; return; }
-    linksSet({ make: { name: n, max: m } }, async j => { $('sxLkName').value = ''; return `「${esc(n)}」の招待リンクを作${await copyText(tabiPass.linkOf(j.code)) ? 'り、コピーしました。相手に送ってください。' : 'りました。「コピー」を押して、相手に送ってください。'}`; }); };
+  const lkMake = () => { const n = $('sxLkName').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(), m = Math.round(Number($('sxLkMax').value)); if (!(m >= 1 && m <= 20)) { $('sxLkMsg').textContent = '台数は、1〜20で入れてください。'; return; }
+    linksSet({ make: { name: n, max: m } }, async j => { $('sxLkName').value = ''; return `${n ? `「${esc(n)}」の` : ''}招待リンクを作${await copyText(tabiPass.linkOf(j.code)) ? 'り、コピーしました。相手に送ってください。' : 'りました。「コピー」を押して、相手に送ってください。'}`; }); };
   $('sxLinks').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxLkMake') return lkMake();
     const w = b.closest('.sx-lk'), x = w && (lk || []).find(y => y.code === w.dataset.c); if (!x) return; const a = b.dataset.a, url = tabiPass.linkOf(x.code);
     if (a === 'copy') { if (await copyText(url)) { b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1800); } else prompt('招待リンク（コピーしてお使いください）', url); }
     else if (a === 'share') navigator.share({ title: 'たびマップ', url }).catch(() => {});
-    else if (a === 'off') { if (confirm(`「${x.name}」の招待リンクを止めますか？\nこのリンクを使っている端末は、1日以内に、次に開いたときから無料版になります。`)) linksSet({ code: x.code, off: true }, () => `「${esc(x.name)}」の招待リンクを止めました。`); }
-    else if (a === 'on') linksSet({ code: x.code, off: false }, () => `「${esc(x.name)}」の招待リンクを戻しました。無料版になっていた端末は、リンクをもう一度開くと通常版に戻ります。`);
-    else if (a === 'del' && confirm(`「${x.name}」の招待リンクを消しますか？ 元には戻せません。`)) linksSet({ code: x.code, del: true }, () => `「${esc(x.name)}」の招待リンクを消しました。`);
+    else if (a === 'off') { if (confirm(`${lkQ(x)}を止めますか？\nこのリンクを使っている端末は、1日以内に、次に開いたときから無料版になります。`)) linksSet({ code: x.code, off: true }, () => `${esc(lkQ(x))}を止めました。`); }
+    else if (a === 'on') linksSet({ code: x.code, off: false }, () => `${esc(lkQ(x))}を戻しました。無料版になっていた端末は、リンクをもう一度開くと通常版に戻ります。`);
+    else if (a === 'del' && confirm(`${lkQ(x)}を消しますか？ 元には戻せません。`)) linksSet({ code: x.code, del: true }, () => `${esc(lkQ(x))}を消しました。`);
   });
   $('sxLinks').addEventListener('keydown', e => { if (e.key === 'Enter' && /^sxLk(Name|Max)$/.test(e.target.id)) { e.preventDefault(); lkMake(); } });
   // 開発中の機能：通常版では、オンにするまで画面に出さない（管理者の表示ではいつでも使える）。オンにするたびに、確認の画面を出す
@@ -228,7 +236,7 @@
   // サービスの接続：1行ずつ。押すと入力欄が開く
   SV.forEach(([ic, n, use, inp, btn, msg, key, common, note]) => {
     const w = document.createElement('div'); w.className = 'sx-sv'; w.dataset.k = key; w.dataset.c = common; w.dataset.n = n;
-    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
+    w.innerHTML = `<button type="button" class="sx-row" aria-expanded="false">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-st"></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ed">${inp ? `<div class="sx-line"><span class="sx-inp"><button type="button" class="sx-eye" title="入力した文字を表示">${svg(IC.eye)}</button></span></div>` : ''}<div class="sx-why" role="status"></div><div class="sx-note">${note}${inp ? '空のまま保存すると解除します。' : ''}</div><div class="sx-lim"></div></div>`;
     const i = $(inp), b = $(btn), m = $(msg); if (inp && (!i || !b)) return;
     w.querySelector('.sx-row').onclick = () => { const op = !w.classList.contains('open'); document.querySelectorAll('#sxSv .sx-sv').forEach(x => { x.classList.remove('open'); x.querySelector('.sx-row').setAttribute('aria-expanded', 'false'); }); if (op) { w.classList.add('open'); w.querySelector('.sx-row').setAttribute('aria-expanded', 'true'); if (m) m.textContent = ''; const see = () => { if (w.classList.contains('open')) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }; showLim(w, n).then(() => setTimeout(see, 0)); setTimeout(see, 0); } };
     $('sxSv').appendChild(w); if (!inp) return;
@@ -316,7 +324,7 @@
   const yenB = v => v <= 0 ? '0円' : v < 1 ? '1円未満' : '約' + n1(Math.round(v)) + '円';
   const yen1 = (usd, m) => { const v = usd * TAX * blFx(m); return v < .1 ? '約' + v.toFixed(2) + '円' : '約' + (Math.round(v * 10) / 10) + '円'; };
   const jdt = t => { const d = new Date(t + 324e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}時`; };
-  const BQ_ST = { none: ['未接続', 'つなぐと、無料版の端末やほかの使い道の分も入ります'], table: ['待機中', '書き出しが届くのを待っています。設定してから、数時間から1日ほどかかります'], key: ['要確認', '鍵が使えません。鍵を作り直して、登録し直してください'], role: ['要確認', '権限が足りません。サービスアカウントに「BigQuery データ閲覧者」と「BigQuery ジョブユーザー」を付けてください'], api: ['要確認', 'Google Cloud で BigQuery API を有効にしてください'], net: ['読込失敗', '読み込めませんでした。15分ごとに、もう一度試します'] };
+  const BQ_ST = { none: ['未設定', 'つなぐと、無料版の端末やほかの使い道の分も入ります'], table: ['待機中', '書き出しが届くのを待っています。設定してから、数時間から1日ほどかかります'], key: ['エラー', '鍵が使えません。鍵を作り直して、登録し直してください'], role: ['エラー', '権限が足りません。サービスアカウントに「BigQuery データ閲覧者」と「BigQuery ジョブユーザー」を付けてください'], api: ['エラー', 'Google Cloud で BigQuery API を有効にしてください'], net: ['エラー', '読み込めませんでした。15分ごとに、もう一度試します'] };
   function billRow(id, name, n, free, yen, more, sub, side) {
     const op = blOpen === id, r = free ? Math.min(100, n / free * 100) : 0;
     return `<button type="button" class="sx-row sx-br${op ? ' open' : ''}${side != null ? ' pre' : ''}" data-b="${id}" aria-expanded="${op}"><span class="sx-tx"><b>${name}</b><small>${sub || `${n1(n)}回<i> ／ 無料 ${n1(free)}回</i>`}</small>${free && side == null ? `<span class="sx-bar${n > free ? ' over' : ''}"><i style="width:${n ? Math.max(1.5, r) : 0}%"></i></span>` : ''}</span><span class="sx-n">${side != null ? side : yen == null ? '' : yenB(yen)}</span></button>` + (op ? `<div class="sx-bd">${more}</div>` : '');
@@ -364,13 +372,13 @@
     const bx = $('sxUsers');
     if (!us) { bx.innerHTML = `<div class="sx-note">${msg || '読み込んでいます…'}</div>` + (msg ? `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe">読み直す</button></div>` : ''); return; }
     const from = jst(usN), G = new Map();   // 同じ名前の端末は、1人にまとめる
-    us.people.forEach(p => { const id = p.kind + '|' + p.name, g = G.get(id) || { id, name: p.name, kind: p.kind, dev: [], seen: 0, ks: new Set(), sum: {}, days: {} }; g.dev.push(devN[p.dev] || ''); g.seen = Math.max(g.seen, p.seen); g.ks.add(p.k); G.set(id, g); });
+    us.people.forEach(p => { const id = p.kind + '|' + p.name, g = G.get(id) || { id, name: p.name, kind: p.kind, dev: [], seen: 0, ks: new Set(), iv: new Set(), sum: {}, days: {} }; g.dev.push(devN[p.dev] || ''); if (p.inv) g.iv.add(p.memo || (p.memo === '' ? 'メモなし' : '消した招待リンク')); g.seen = Math.max(g.seen, p.seen); g.ks.add(p.k); G.set(id, g); });
     us.rows.forEach(([d, k, c, n]) => { if (d < from) return; for (const g of G.values()) if (g.ks.has(k)) { g.sum[c] = (g.sum[c] || 0) + n; const o = g.days[d] || (g.days[d] = {}); o[c] = (o[c] || 0) + n; } });
     const L = [...G.values()].sort((a, b) => cost(b.sum) - cost(a.sum) || b.seen - a.seen), all = L.reduce((a, g) => a + cost(g.sum), 0);
     bx.innerHTML = `<div class="seg sx-cseg">${[[1, '今日'], [7, '7日間'], [30, '30日間']].map(([n, t]) => `<button type="button" data-n="${n}"${usN === n ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`
       + `<div class="sx-lr sx-ut"><span>${L.length}人の合計</span><b>${yenT(all)}</b></div>`
       + (L.length ? L.map(g => { const ds = Object.keys(g.days).sort().reverse(), ks = Object.keys(USE_NAME).filter(k => g.sum[k]), op = usOpen === g.id && ds.length;
-        return `<button type="button" class="sx-row sx-ur${op ? ' open' : ''}" data-u="${esc(g.id)}" aria-expanded="${!!op}"${ds.length ? '' : ' disabled'}><span class="sx-tx"><b>${esc(g.name)}${g.kind === 'owner' ? '<em>管理者の端末</em>' : ''}</b><small>${[...new Set(g.dev)].join('・')}${g.dev.length > 1 ? '（' + g.dev.length + '台）' : ''}・最後に使った日 ${md(jst(1, g.seen))}</small><span class="sx-chips">${chips(g.sum) || '<span>この期間は使っていません</span>'}</span></span><span class="sx-n">${yenT(cost(g.sum))}</span></button>`
+        return `<button type="button" class="sx-row sx-ur${op ? ' open' : ''}" data-u="${esc(g.id)}" aria-expanded="${!!op}"${ds.length ? '' : ' disabled'}><span class="sx-tx"><b>${esc(g.name)}${g.kind === 'owner' ? '<em>管理者の端末</em>' : ''}</b><small>${[...new Set(g.dev)].join('・')}${g.dev.length > 1 ? '（' + g.dev.length + '台）' : ''}・最後に使った日 ${md(jst(1, g.seen))}</small>${g.iv.size ? `<small class="sx-iv">招待リンク：${[...g.iv].map(esc).join('、')}</small>` : ''}<span class="sx-chips">${chips(g.sum) || '<span>この期間は使っていません</span>'}</span></span><span class="sx-n">${yenT(cost(g.sum))}</span></button>`
           + (op ? `<div class="sx-ug"><table><thead><tr><th>日</th>${ks.map(k => `<th>${USE_NAME[k]}</th>`).join('')}<th>費用</th></tr></thead><tbody>${ds.map(d => `<tr><th>${md(d)}</th>${ks.map(k => `<td>${g.days[d][k] ? n1(g.days[d][k]) : '–'}</td>`).join('')}<td>${yenT(cost(g.days[d]))}</td></tr>`).join('')}</tbody></table></div>` : ''); }).join('') : '<div class="sx-note">まだ届いていません。</div>')
       + `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe"${usBusy ? ' disabled' : ''}>読み直す</button></div><div class="sx-note">${msg || '人を押すと、日ごとの回数が出ます。費用は、無料枠を考えない目安（税込み）で、人どうしを比べるためのものです。実際の請求の見込みは、上の「今月の費用」に出ます。記録は90日で消えます。'}</div>`;
   }
@@ -410,20 +418,19 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=13'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=14'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
   function refresh() {
-    document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
-       s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
-    { const ok = abOn(), b = $('sxAb'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); $('sxRwCard').style.display = ok ? '' : 'none'; if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
-    capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { billDraw(); usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
+    document.querySelectorAll('#sxSv .sx-sv').forEach(w => { stDraw(w); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : w.dataset.c && inj(w.dataset.c) && !ls(w.dataset.k) ? '共通キーを使用中' : 'キーを貼り付け'; });   // *：キーがなくても使えるもの
+    { const ok = abOn(), b = $('sxAb'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); $('sxRwCard').style.display = ok && !WORLD ? '' : 'none'; $('sxAppSec').style.display = ok && !FEST ? '' : 'none'; if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
+    capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { billDraw(); usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
   }
-  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; if (PLAN === 'owner') { billGet(); usersGet(); linksGet(); } });
+  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); stCheck(); modal.scrollTop = 0; if (PLAN === 'owner') { billGet(); usersGet(); linksGet(); } });
   refresh();
 
   const css = document.createElement('style');
@@ -465,7 +472,8 @@ html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:33px;pad
 .sx-note{padding:8px 14px 12px;font-size:11.5px;line-height:1.5;color:var(--muted);}
 .sx-sw{flex:none;position:relative;width:38px;height:23px;border-radius:99px;background:var(--fill-2,rgba(120,120,128,.24));transition:background .18s;} .sx-sw::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .18s;} .on>.sx-sw{background:#4f7a68;} .on>.sx-sw::after{transform:translateX(15px);}
 .sx-sv+.sx-sv,.sx-sv.open+.sx-sv{border-top:.5px solid var(--sep,var(--line));}
-.sx-st{flex:none;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#3f6b59;background:rgba(79,122,104,.13);} .sx-st.com{color:var(--accent);background:var(--accent-weak);} html[data-theme="dark"] .sx-st.ok{color:#9fcab6;}
+.sx-st{flex:none;padding:2px 8px;border-radius:99px;font-size:10.5px;font-weight:600;color:var(--muted);background:var(--fill);} .sx-st.ok{color:#3f6b59;background:rgba(79,122,104,.13);} .sx-st.err{color:#b3261e;background:rgba(179,38,30,.1);} .sx-st.wait{background:none;} html[data-theme="dark"] .sx-st.ok{color:#9fcab6;} html[data-theme="dark"] .sx-st.err{color:#ff8a80;background:rgba(255,138,128,.14);}
+.sx-why{padding:2px 14px 0;font-size:12.5px;line-height:1.5;font-weight:600;color:var(--fg);} .sx-why:empty{display:none;}
 .sx-lim{margin:0 12px 13px;padding:10px 12px 11px;border-radius:12px;background:var(--fill);} .sx-lh{margin-bottom:3px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;} .sx-lr+.sx-lr{border-top:1px solid var(--line);} .sx-lr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;} .sx-lr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted);} .sx-lim p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-lw{padding:5px 0;font-size:12.5px;color:var(--muted);}
 .sx-cseg{margin:10px 12px 4px;} .sx-pseg{margin:0;} .sx-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);} .sx-chips i{padding:2px 7px;border-radius:6px;background:var(--fill);color:var(--fg);font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;} .sx-card>.sx-chips{padding:4px 14px 0;} .sx-chips b{font-size:12px;} .sx-tx .sx-chips{margin-top:5px;}
 #sxUse .sx-line,#sxUsers .sx-line{padding-top:12px;} #sxFree .sx-lr{padding:10px 14px;} .sx-mini{min-height:44px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ut{padding:8px 14px;} .sx-ut b{font-size:15px;} .sx-ur{align-items:flex-start;padding-top:9px;padding-bottom:9px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ur:disabled{opacity:1;cursor:default;} .sx-ur em{margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--fill);color:var(--muted);font-size:10px;font-style:normal;font-weight:600;} .sx-ur .sx-n{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums;}

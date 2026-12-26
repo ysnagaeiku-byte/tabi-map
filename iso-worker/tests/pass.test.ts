@@ -60,10 +60,17 @@ describe("招待リンク", () => {
     expect(c).toMatch(/^[2-9A-HJ-NP-Z]{12}$/);
     const r = await call("POST", { invite: c.slice(0, 4) + "-" + c.slice(4, 8).toLowerCase() + "-" + c.slice(8), id: ID(1) });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, name: "はなこ" });
+    expect(await r.json()).toEqual({ ok: true });
     const l = await list();
     expect(l.map((x) => [x.code, x.name, x.max, x.off, x.n, x.seen])).toEqual([[c, "はなこ", 6, 0, 1, NOW]]);
     expect(JSON.stringify(l)).not.toContain(ID(1));
+  });
+  it("メモは空でもよく、使う人には渡さない", async () => {
+    const c = await make(""),
+      t = await (await call("POST", { invite: c, id: "b".repeat(32) })).text();
+    expect(JSON.parse(t)).toEqual({ ok: true });
+    const l = (await (await call("GET", undefined, { pw: PW })).json()) as { invites: Inv[] };
+    expect(l.invites.map((x) => [x.code, x.name])).toEqual([[c, ""]]);
   });
   it("台数を超えると断る。同じ端末は何度でもよい。30日使わない端末の分は空く", async () => {
     const c = await make("たろう", 2);
@@ -98,7 +105,7 @@ describe("招待リンク", () => {
   it("でたらめな番号は30回まで。形の違うものは受け付けない", async () => {
     const c = await make();
     for (const b of [{}, { invite: c }, { invite: "ABC", id: ID(1) }, { invite: c, id: "x" }, { owner: true }]) expect((await call("POST", b, { pw: PW })).status).toBe(400);
-    for (const m of [{ name: "" }, { name: "あ".repeat(21) }, { name: "a", max: 0 }, { name: "a", max: 21 }, { name: "a", max: 1.5 }]) expect((await call("PUT", { make: m }, { pw: PW })).status).toBe(400);
+    for (const m of [{ name: "あ".repeat(21) }, { name: "a", max: 0 }, { name: "a", max: 21 }, { name: "a", max: 1.5 }]) expect((await call("PUT", { make: m }, { pw: PW })).status).toBe(400);
     expect((await call("PUT", { code: c }, { pw: PW })).status).toBe(400);
     for (let i = 0; i < 30; i++) expect((await call("POST", { invite: "ZZZZZZZZZZZ" + "23456789AB"[i % 10], id: ID(1) })).status).toBe(404);
     expect((await call("POST", { invite: c, id: ID(1) })).status).toBe(429);
