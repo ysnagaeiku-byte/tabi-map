@@ -370,7 +370,7 @@ function searchPlaces(inp){return new Promise(res=>{
   const q=String(inp.query||'').trim().slice(0,120);if(!q)return res({error:'query が空です'});
   if(typeof placesSvc==='undefined'||!placesSvc)return res({error:'施設検索を使えません（Googleのキーが未設定）'});
   const near=okLL(inp.near)?inp.near:ctxOrigin;const rad=Math.min(50,Math.max(1,+inp.radius_km||50))*1000;
-  const req={query:q,language:'ja'};if(near){req.location=new google.maps.LatLng(near.lat,near.lng);req.radius=rad;}
+  const req={query:q,language:'ja',rate:true};if(near){req.location=new google.maps.LatLng(near.lat,near.lng);req.radius=rad;}
   placesSvc.textSearch(req,(r,s)=>{
     const SS=google.maps.places.PlacesServiceStatus;
     if(s===SS.ZERO_RESULTS)return res({results:[]});

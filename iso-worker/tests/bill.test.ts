@@ -61,6 +61,8 @@ describe("品目ごとの回数", () => {
     expect(b).toMatchObject({ from: "2027-01", start0: Date.UTC(2027, 0, 1, 8) });
     expect(b.months.map((m) => m.mon)).toEqual(["2027-01", "2026-12"]);
     expect(b.months[0]).toMatchObject({ g: { rt: 12, map: 1, ts: 4 }, dev: 2, start: startOf("2027-01"), end: startOf("2027-02") });
+    await send("usage", "POST", rep(ID(2), { "2027-01": { tp: 6, te: 5, np: 4, de: 3, pn: 2 } })); // 場所の検索の新しい方式
+    expect((await bill()).months[0].g).toMatchObject({ ts: 4, tp: 6, te: 5, np: 4, de: 3, pn: 2 });
   });
   it("数え始める前の月は捨てる。月が変わると0から", async () => {
     const dec = Date.UTC(2027, 0, 1, 7, 59); // 日本時間の1月1日16時59分＝Google ではまだ12月

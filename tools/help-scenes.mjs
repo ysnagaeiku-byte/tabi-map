@@ -6,7 +6,7 @@ const LONG=[{lat:35.6896,lng:139.7006,label:'新宿駅',stay:0},{lat:36.2387,lng
 const FIND=(q)=>`$('topSearch').focus();$('topSearch').value='${q}';$('topSearch').dispatchEvent(new Event('input'));await w(2500);`;
 const BTN=(t)=>`{const b=[...document.querySelectorAll('.gm-style-iw button')].find(b=>b.textContent.includes('${t}'));b.click();}`;
 const JP=(z,lat,lng)=>`map.setZoom(${z});map.setCenter({lat:${lat},lng:${lng}});`;
-const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxAb@l','#sxInst@l','#sxReset@l','#sxTerms@l'];
+const SETM=['#sxLs@l','.sx-half::渡す@l','.sx-half::受け取る@r','#sxAb@l','#sxUse@l','#sxInst@l','#sxTerms@l','#sxReset@l'];   // 無料版の図 set-free は、#sxAb と #sxUse を除く
 const groups={
  async home({page,shot}){const P=await page(false);
   await P.ev(JP(10,35.36,138.95)+`await w(3500);`);

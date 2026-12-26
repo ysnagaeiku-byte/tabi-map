@@ -95,14 +95,14 @@
   <div class="sx-sec owner-only" id="sxBillSec"><div class="sx-h">今月の費用<span>全員の合計・概算</span></div><div class="sx-card" id="sxBill"></div></div>
   <div class="sx-sec owner-only" id="sxCapSec"><div class="sx-h">Google の利用の上限<span>端末ごと</span></div><div class="sx-card" id="sxCap"></div></div>
   <div class="sx-sec owner-only" id="sxUsersSec"><div class="sx-h">利用者ごとの利用状況<span>通常版と、管理者の端末</span></div><div class="sx-card" id="sxUsers"></div></div>
-  <div class="sx-sec no-free"><div class="sx-h">開発中の機能</div>
-    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>α/β機能の表示</b><small>試験中の「列車・バス」「遅延の案内」を使う</small></span><span class="sx-sw"></span></button></div>
+  <div class="sx-sec no-free"><div class="sx-h owner-only">開発中の機能</div>
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxAb" role="switch">${tile('lab')}<span class="sx-tx"><b>開発中の機能</b><small>列車・バス、遅延の案内、緊急避難を使う</small></span><span class="sx-sw"></span></button></div>
     <div class="sx-card" id="sxRwCard"><button type="button" class="sx-row" id="sxRw" aria-expanded="false">${tile('train')}<span class="sx-tx"><b>遅延の案内<small class="sx-al">(α ver.)</small></b><small>登録した駅・路線（都営・東京メトロ）の遅れを、画面のいちばん上に流す</small></span><span class="sx-n" id="sxRwN"></span><i class="sx-go">${svg(IC.go)}</i></button><div id="sxRwBox" hidden></div></div></div>
   <div class="sx-sec std-only"><div class="sx-h">利用状況の提供</div><div class="sx-card" id="sxUse"></div></div>
   <div class="sx-sec"><div class="sx-h">この端末</div>
     <div class="sx-card" id="sxAppCard"><button type="button" class="sx-row" id="sxInst" aria-expanded="false">${tile('app')}<span class="sx-tx"><b>アプリとして追加</b><small>ホーム画面やデスクトップから、すぐに開けます</small></span><i class="sx-go">${svg(IC.go)}</i></button><div class="sx-ins" id="sxInsBox" hidden></div></div>
-    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータを、すべて消します</small></span><i class="sx-go">${svg(IC.go)}</i></button></div>
-    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxTerms">${tile('doc')}<span class="sx-tx"><b>利用規約</b><small>免責事項、権利、送信される情報など</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;
+    <div class="sx-card guest-only"><button type="button" class="sx-row" id="sxTerms">${tile('doc')}<span class="sx-tx"><b>利用規約</b><small>免責事項、権利、送信される情報など</small></span><i class="sx-go">${svg(IC.go)}</i></button></div>
+    <div class="sx-card"><button type="button" class="sx-row sx-red" id="sxReset">${tile('reset')}<span class="sx-tx"><b>アプリの初期化</b><small>設定と保存したデータを、すべて消します</small></span><i class="sx-go">${svg(IC.go)}</i></button></div></div>`;   // 初期化は、どの版でもいちばん下に置く
   modal.querySelectorAll(':scope > .set-sec').forEach(s => s.classList.add('sx-old'));
   modal.appendChild(box); root.classList.add('sx');
 
@@ -179,9 +179,19 @@
     else if (a === 'del' && confirm(`「${x.name}」の招待リンクを消しますか？ 元には戻せません。`)) linksSet({ code: x.code, del: true }, () => `「${esc(x.name)}」の招待リンクを消しました。`);
   });
   $('sxLinks').addEventListener('keydown', e => { if (e.key === 'Enter' && /^sxLk(Name|Max)$/.test(e.target.id)) { e.preventDefault(); lkMake(); } });
-  // 開発中の機能：ふつうの表示では、「α/β機能の表示」をONにするまで灰色で押せない（管理者の表示ではいつでも使える）
+  // 開発中の機能：通常版では、オンにするまで画面に出さない（管理者の表示ではいつでも使える）。オンにするたびに、確認の画面を出す
   const rwShow = op => { $('sxRwBox').hidden = !op; $('sxRw').setAttribute('aria-expanded', op); $('sxRwCard').classList.toggle('open', op); };
-  $('sxAb').onclick = () => { abSet(!abFlag); refresh(); };
+  function askDev() {
+    const o = document.createElement('div'); o.className = 'overlay open dev'; o.id = 'sxAsk'; o.setAttribute('role', 'alertdialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'sxAskT'); o.setAttribute('aria-describedby', 'sxAskD');
+    o.innerHTML = `<div class="modal" tabindex="-1">${tile('lab')}<b id="sxAskT">開発中の機能</b><p id="sxAskD">リリース前の開発中の機能が含まれます。機能が限られるほか、正常に動作しない場合があります。</p>
+      <label class="sx-chk"><input type="checkbox" id="sxAskOk"><span>確認しました</span></label>
+      <div class="sx-btns"><button type="button" class="set-save ghost" data-no>やめる</button><button type="button" class="set-save sx-do" data-yes disabled>オンにする</button></div></div>`;
+    document.body.appendChild(o);
+    const yes = o.querySelector('[data-yes]'), key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }, close = () => { o.remove(); document.removeEventListener('keydown', key, true); $('sxAb').focus({ preventScroll: true }); };
+    document.addEventListener('keydown', key, true); o.querySelector('[data-no]').onclick = close; o.addEventListener('click', e => { if (e.target === o) close(); }); o.firstElementChild.focus({ preventScroll: true });
+    o.querySelector('#sxAskOk').onchange = e => { yes.disabled = !e.target.checked; }; yes.onclick = () => { if (yes.disabled) return; close(); abSet(true); refresh(); };
+  }
+  $('sxAb').onclick = () => { if (!abFlag) return askDev(); abSet(false); refresh(); };
   $('sxRw').onclick = () => { const op = $('sxRwBox').hidden; if (op && !window.railWatch) return; rwShow(op); if (op) { railWatch.mount($('sxRwBox')); setTimeout(() => $('sxRw').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 0); } };
   // アプリとして追加：ブラウザが対応していればその場で追加の画面を出し、そうでなければ手順を出す。追加したアプリで開いているときは出さない
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -264,7 +274,7 @@
 
   // 今月の費用（管理者だけ）：Google が請求する品目（SKU）ごとの全員の回数に、品目ごとの無料枠と単価を当てはめた概算。回数は中継サーバーにまとまっている（iso-worker の bill.ts）
   // 単価と無料枠は、公式の料金表（developers.google.com/maps/billing-and-pricing/pricing・2026-12-26 確認）。1,000回あたりのドルで、月10万回までの単価。無料枠は品目ごとに別々
-  const BL = [   // [名前, 無料枠, 1,000回のドル, 請求書での名前, 数え方, 回数, 品目の番号（SKU ID）]
+  const BL = [   // [名前, 無料枠, 1,000回のドル, 請求書での名前, 数え方, 回数, 品目の番号（SKU ID）, 場所の検索の新しい方式]
     ['ルートの計算', 1000, 15, 'Routes: Compute Routes Enterprise', '「ルートを計算する」1回につき1回です。経由地が25か所を超えるときや、区間ごとに高速・下道を変えたときは、分けた数だけ増えます。高速料金と渋滞の色を取り寄せるため、いちばん上の区分です。', g => g.rt, '6EBD-08E5-319A'],
     ['検索に付く情報（評価）', 1000, 5, 'Atmosphere Data', '言葉での検索・周辺の検索・くわしい情報の1回ごとに、必ず1回付きます。', g => (g.ts || 0) + (g.ns || 0) + (g.pdA || 0), 'D63D-5CC5-302A'],
     ['検索に付く情報（電話・営業時間）', 1000, 3, 'Contact Data', '言葉での検索・周辺の検索・くわしい情報の1回ごとに、必ず1回付きます。', g => (g.ts || 0) + (g.ns || 0) + (g.pdA || 0), 'F095-CD01-81B2'],
@@ -272,6 +282,11 @@
     ['周辺・休憩地の検索', 5000, 32, 'Places - Nearby Search', '「このエリアを検索」や、休憩地・宿泊地をさがすときの、種類や地点ごとに1回です。', g => g.ns, '6B23-8A17-D29D'],
     ['施設のくわしい情報', 5000, 17, 'Places Details', '「詳細を取得」や「高度な検索」で、施設1つにつき1回です。', g => (g.pd || 0) + (g.pdA || 0), 'FC5C-DF28-543F'],
     ['施設の写真', 1000, 7, 'Places Photo', '写真1枚を表示するたびに1回です。AIの提案のカードと、くわしい情報で使います。', g => g.ph, '81E7-85D0-58A7'],
+    ['言葉での検索', 5000, 32, 'Places API Text Search Pro', '検索バーや地点の入力、温泉や道の駅など言葉でさがす周辺の検索で、1回ずつです。', g => g.tp, '4FDA-34B1-A910', 1],
+    ['周辺・休憩地の検索', 5000, 32, 'Places API Nearby Search Pro', 'コンビニや駐車場など、種類で選ぶ検索の1回ずつです。', g => g.np, '99F9-A108-83A6', 1],
+    ['AIが使う検索（評価つき）', 1000, 35, 'Places API Text Search Enterprise', 'AI旅行プランナーが施設をさがすたびに1回です。', g => g.te, 'E967-44BC-B44D', 1],
+    ['施設のくわしい情報', 1000, 20, 'Places API Place Details Enterprise', '「詳細を取得」や「高度な検索」で、施設1つにつき1回です。評価・営業時間・電話が付きます。', g => g.de, '2D9A-3DE0-3766', 1],
+    ['施設の写真', 1000, 7, 'Places API Place Details Photos', '写真1枚を表示するたびに1回です。AIの提案のカードと、くわしい情報で使います。', g => g.pn, 'DCD1-FE97-8C71', 1],
     ['地図の読み込み', 10000, 7, 'Dynamic Maps', 'アプリを開くか、読み込み直すたびに1回です。画像出力でも1回使います。地図の種類の切り替えや移動・拡大では増えません。', g => g.map, 'FAF4-3B2D-51B2'],
     ['住所の検索', 10000, 5, 'Geocoding', '住所や地名をさがすとき、地図をダブルタップして置いたときに1回です。', g => g.geo, 'BAC8-4E68-E261'],
     ['所要時間の比較', 5000, 10, 'Routes: Compute Route Matrix Pro', 'AI旅行プランナーが所要時間を調べるとき、行き先1つにつき1回です。', g => g.mx, '2E25-887A-DAD4'],
@@ -313,7 +328,7 @@
     const m = ms[blM] || bl.months[0], pre = !ms.length, now = Date.now(), day = Math.min(m.end - m.start, Math.max(0, now - m.start)) / 864e5, mo = +m.mon.slice(5), cur = m === bl.months[0], only = !pre && m.mon < bl.from, X = blMix(m), has = bqRows(m.mon).length > 0;
     const cnt = o => bq.rows && bq.rows.length && !pre ? `<dt>Google の集計</dt><dd>${o.r ? `${n1(o.r.n)}回・${yenB(o.r.yen * TAX)}` : '0回'}</dd>` + (only ? '' : `<dt>端末で数えた分</dt><dd>${n1(o.a)}回</dd>`) : '';
     const unit = o => { const x = o.x; return `<dl>${x[6] ? cnt(o) : ''}<dt>請求書での名前</dt><dd>${x[3]}</dd><dt>無料枠</dt><dd>月 ${n1(x[1])}回</dd><dt>超えたあと</dt><dd>${x[2] ? `1回 ${yen1(x[2] / 1000, m)}（1,000回で${x[2]}ドル）` : '0円（試用期間のあいだ）'}</dd></dl><p>${x[4]}</p>`; };
-    const rows = X.it.sort((a, b) => b.n / b.x[1] - a.n / a.x[1] || a.i - b.i), use = rows.filter(r => r.n), no = rows.filter(r => !r.n);
+    const rows = X.it.filter(o => o.n || !(o.x[7] ? !PL_NEW : PL_NEW && /^(Places|Atmosphere|Contact)/.test(o.x[3]))).sort((a, b) => b.n / b.x[1] - a.n / a.x[1] || a.i - b.i), use = rows.filter(r => r.n), no = rows.filter(r => !r.n);
     const gRow = o => billRow('g' + o.i, o.x[0], o.n, o.x[1], o.y, unit(o), pre ? `無料 月${n1(o.x[1])}回` : '', pre ? (o.x[2] ? '超えると1回 ' + yen1(o.x[2] / 1000, m) : '0円') : null);
     let h = ms.length > 1 ? `<div class="seg sx-cseg">${ms.map((t, i) => `<button type="button" data-m="${i}"${blM === i ? ' class="on"' : ''}>${t === bl.months[0] ? '今月' : '先月'}</button>`).join('')}</div>` : '';
     if (pre) h += `<div class="sx-bt"><div><small>数え始め</small><b>${jdt(bl.start0)}</b></div></div><div class="sx-note">Google の無料枠が戻る時刻に合わせて、1月分から数えます。いまは、品目ごとの無料枠と単価だけを出しています。</div>`;
@@ -342,7 +357,7 @@
   $('sxBill').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxBlRe') billGet(true); else if (b.dataset.m) { blM = +b.dataset.m; billDraw(); } else if (b.dataset.z != null) { blZero = !blZero; billDraw(); } else if (b.dataset.b) { blOpen = blOpen === b.dataset.b ? '' : b.dataset.b; billDraw(); } });
 
   // 利用者ごとの利用状況（管理者だけ）：中継サーバーに届いた、名前・日ごとの回数。設定を開いたときに読み込む
-  const YEN = { route: 2.67, place: 7.13, geo: .89, map: 1.25, ai: .16 };   // 1回の費用の目安（円・税込み・1ドル162円。無料枠を考えない。場所の検索は、付いてくる情報の分も足した1,000回で40ドル。AIは2026年12月の実績の平均）
+  const YEN = { route: 2.67, place: PL_NEW ? 5.7 : 7.13, geo: .89, map: 1.25, ai: .16 };   // 1回の費用の目安（円・税込み・1ドル162円。無料枠を考えない。場所の検索は、付いてくる情報の分も足した1,000回で40ドル。AIは2026年12月の実績の平均）
   let us = null, usAt = 0, usN = 1, usOpen = '', usBusy = false;
   const cost = o => Object.keys(YEN).reduce((a, k) => a + (o[k] || 0) * YEN[k], 0), yenT = v => v <= 0 ? '0円' : v < 1 ? '1円未満' : '約' + n1(Math.round(v)) + '円', md = d => +d.slice(5, 7) + '/' + +d.slice(8), devN = { sp: 'スマホ', pc: 'PC' }, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   function usersDraw(msg) {
@@ -395,14 +410,14 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=12'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=13'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
   function refresh() {
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
-    { const ok = abOn(), b = $('sxAb'), rw = $('sxRw'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); rw.disabled = !ok; rw.title = ok ? '' : '「α/β機能の表示」をONにすると使えます'; $('sxRwCard').classList.toggle('off', !ok); if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
+    { const ok = abOn(), b = $('sxAb'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); $('sxRwCard').style.display = ok ? '' : 'none'; if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
     capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { billDraw(); usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
@@ -433,7 +448,7 @@ html[data-theme="dark"] #overlay.sx .modal{background:#1c1c1f;}
 .sx-ic.red,.sx-red .sx-ic{color:#a8483f;background:rgba(168,72,63,.09);} html[data-theme="dark"] :is(.sx-ic.red,.sx-red .sx-ic){color:#e59a92;background:rgba(229,154,146,.12);}
 .sx-tx{flex:1;min-width:0;} .sx-tx b{display:block;font-size:13.5px;font-weight:600;line-height:1.3;} .sx-tx small{display:block;font-size:11px;line-height:1.4;color:var(--muted);}
 .sx-go{flex:none;display:flex;color:var(--muted);opacity:.6;transition:transform .18s;} .sx-go .svgi{width:16px;height:16px;}
-.sx-al{display:inline!important;margin-left:2px;font-size:11px!important;font-weight:600;} .sx-card.off .sx-row{cursor:not-allowed;} .sx-card.off :is(.sx-tx,.sx-go){opacity:.45;} .sx-card.off .sx-ic{opacity:.45;}
+.sx-al{display:inline!important;margin-left:2px;font-size:11px!important;font-weight:600;}
 .sx-n{flex:none;font-size:13px;color:var(--muted);}
 .sx-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
 .sx-app{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px 8px;border-radius:12px;background:#fff;color:var(--fg);text-decoration:none;box-shadow:0 1px 2px rgba(20,30,60,.05);} html[data-theme="dark"] .sx-app{background:#2b2b2f;}
@@ -476,6 +491,7 @@ html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin
 #sxAsk p{margin:8px 0 10px;font-size:13px;line-height:1.6;color:var(--fg);} #sxAsk p strong{color:#a8483f;} html[data-theme="dark"] #sxAsk p strong{color:#e59a92;} #sxAsk .sx-tip{margin:10px 2px 0;font-size:11.5px;color:var(--muted);}
 #sxAsk ul{list-style:none;margin:0;padding:4px 14px;border-radius:13px;background:var(--fill);} #sxAsk li{display:flex;justify-content:space-between;gap:10px;padding:6.5px 0;font-size:13px;} #sxAsk li+li{border-top:.5px solid var(--sep,var(--line));} #sxAsk em{flex:none;font-style:normal;font-weight:600;}
 #sxAsk .sx-chk{display:flex;gap:9px;align-items:flex-start;margin:11px 2px 0;font-size:13px;cursor:pointer;} #sxAsk .sx-chk input{width:18px;height:18px;margin:1px 0 0;accent-color:#a8483f;} #sxAsk .sx-chk small{display:block;font-size:11.5px;color:var(--muted);}
+#sxAsk.dev .modal>.sx-ic{color:var(--accent);background:var(--accent-weak);} #sxAsk.dev .sx-chk{align-items:center;padding:11px 14px;margin:0;border-radius:13px;background:var(--fill);font-size:14px;font-weight:600;} #sxAsk.dev .sx-chk input{margin:0;accent-color:#3f5878;} html:not(.fest) body #sxAsk.dev .set-save.sx-do{background:#3f5878 !important;} #sxAsk.dev .set-save.sx-do:disabled{opacity:.4;cursor:default;}
 #sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#b04a40 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
 #overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
   document.head.appendChild(css);

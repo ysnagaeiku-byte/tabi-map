@@ -10,8 +10,8 @@ import { json, type Env } from "./app";
 import { gate } from "./caps";
 import { bqOf } from "./gcp";
 
-/** 端末から受け取る品目：地図・実写3D・ルート・所要時間・経路（ふつう／渋滞つき）・場所の検索・周辺の検索・詳細（基本だけ／電話や評価つき）・写真・住所 */
-export const SKUS = ["map", "im", "rt", "mx", "dir", "dirA", "ts", "ns", "pd", "pdA", "ph", "geo"] as const;
+/** 端末から受け取る品目：地図・実写3D・ルート・所要時間・経路（ふつう／渋滞つき）・場所の検索・周辺の検索・詳細（基本だけ／電話や評価つき）・写真・住所。tp・te・np・de・pn は、場所の検索の新しい方式（言葉・言葉（評価つき）・周辺・詳細・写真） */
+export const SKUS = ["map", "im", "rt", "mx", "dir", "dirA", "ts", "ns", "pd", "pdA", "ph", "geo", "tp", "te", "np", "de", "pn"] as const;
 /** 数え始める月。月の途中から数えると無料枠の残りが合わないので、これより前は記録しない */
 export const FROM = "2027-01";
 const SRV = "srv"; // 中継サーバーが数えた分の置き場所（端末の番号は32文字なので、重ならない）
