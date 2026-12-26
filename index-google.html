@@ -8,7 +8,10 @@
 <meta name="description" content="旅行の計画をまとめて。ルート・費用・休憩・行程表に、航空券の検索も。地図で作る旅行計画ツール。" />
 <meta property="og:title" content="たびマップ(旅行計画サポート)" />
 <meta property="og:description" content="旅行の計画をまとめて。ルート・費用・休憩・行程表に、航空券の検索も。地図で作る旅行計画ツール。" />
-<link rel="manifest" href="manifest.json" />
+<script>/* アプリ情報（ホーム画面に追加したときに開くページ）を選ぶ。Safari は最初に見つけた1つだけを読み、あとからの差し替えを見ないので、ここで決める。管理者＝?owner=1 付きで開く版 */
+document.write('<link rel="manifest" href="'+(function(){try{var s=location.search,h=location.hash,L=localStorage,f;
+  if(/[?&]m=senshu(?:&|$)/.test(s))return 'manifest-senshu.json';if(/[?&]m=rail(?:&|$)/.test(s))return 'manifest.json';
+  f=h==='#owner'?'1':h==='#guest'?'0':/[?&]owner=1(?:&|$)/.test(s)?'1':L.getItem('tabimap_owner');return f==='1'||(f!=='0'&&L.getItem('tabi_gmap_key'))?'manifest-owner.json':'manifest.json';}catch(e){return 'manifest.json';}})()+'" />');</script>
 <meta name="theme-color" content="#3b6fff" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2" />
 <link rel="icon" type="image/png" href="favicon.png?v=2" />
@@ -30,7 +33,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   location.replace(location.pathname+'?m=senshu#key='+m[1]);})();</script>
 <script>/* 本祭支援ツール（?m=senshu）はドライブ版と別のアプリとして追加できるよう、アプリ情報・アイコン・名前を差し替える */
 (function(){if(!/[?&]m=senshu(?:&|$)/.test(location.search))return;document.documentElement.classList.add('fest');var q=function(s){return document.querySelector(s);};
-  q('link[rel="manifest"]').href='manifest-senshu.json';q('link[rel="apple-touch-icon"]').href='apple-touch-icon-senshu.png';q('link[rel="icon"]').href='icon-senshu-192.png';
+  q('link[rel="apple-touch-icon"]').href='apple-touch-icon-senshu.png';q('link[rel="icon"]').href='icon-senshu-192.png';
   q('meta[name="apple-mobile-web-app-title"]').content='本祭支援';q('meta[name="theme-color"]').content='#000000';})();</script>
 <script>/* スマホ版（幅600px以下、または横向きで高さ500px以下の指で操作する端末）：画面が小さいので使える機能を絞る。本祭支援ツール・鉄道マップは対象外 */
 (function(){var d=document.documentElement,mq=matchMedia('(max-width:600px),(pointer:coarse) and (max-height:500px)'),x=/[?&]m=(senshu|rail)(?:&|$)/.test(location.search);
@@ -511,7 +514,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   .wx-hr:last-child{border-bottom:none;}
   .wx-hr-t{flex:0 0 42px;font-weight:800;color:var(--fg);} .wx-hr-w{flex:1;font-weight:700;} .wx-hr-tm{flex:0 0 40px;text-align:right;font-weight:800;color:var(--fg);} .wx-hr-p{flex:0 0 46px;text-align:right;color:#1c7ed6;font-weight:700;}
   .wx-src{font-size:10.5px;color:var(--muted);margin-top:8px;text-align:right;}
-  #rsHold{display:none;width:100%;min-height:46px;margin:10px 0 2px;position:sticky;bottom:0;z-index:2;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;cursor:pointer;} #rsHold.show{display:block;} #rsHold:disabled,#calcFab:disabled{opacity:.6;cursor:default;} #calcFab{display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:1002;white-space:nowrap;} #calcFab.show{display:flex;} html:not(.fest):not(.rail) #calcFab{background:var(--accent) !important;color:#fff !important;} #rsHold.show{box-shadow:0 -6px 10px 4px var(--surface),0 14px 0 0 var(--surface);} #rsDetails.pre>*:not(.rs-opts):not(.dep-row):not(#timeModeHint){display:none !important;}
+  #rsHold{display:none;width:100%;min-height:40px;margin:10px 0 2px;position:sticky;bottom:0;z-index:2;border:none;border-radius:12px;background:var(--btn-c,var(--accent));color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;} #rsHold.show{display:block;} #rsHold:disabled,#calcFab:disabled{opacity:.6;cursor:default;} #calcFab{display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:1002;white-space:nowrap;} #calcFab.show{display:flex;} html:not(.fest):not(.rail) #calcFab{background:var(--btn-c) !important;color:#fff !important;min-height:42px;padding:9px 18px;font-size:13.5px;box-shadow:0 4px 14px var(--shadow) !important;} #rsHold.show{box-shadow:0 -6px 10px 4px var(--surface),0 14px 0 0 var(--surface);} #rsDetails.pre>*:not(.rs-opts):not(.dep-row):not(#timeModeHint){display:none !important;}
   #capNote{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 116px);transform:translateX(-50%);z-index:3500;display:none;align-items:center;gap:10px;box-sizing:border-box;width:max-content;max-width:min(580px,calc(100vw - 24px));padding:11px 8px 11px 15px;border-radius:14px;background:var(--bg);color:var(--fg);box-shadow:0 6px 24px rgba(0,0,0,.24);font-size:13px;line-height:1.45;}
   #capNote.show{display:flex;} #capNote b{display:block;font-weight:700;} #capNote small{color:var(--muted);font-size:11.5px;} #capNote button{flex:none;border:none;border-radius:9px;background:var(--fill,rgba(120,120,128,.14));color:var(--fg);font:inherit;font-size:12px;font-weight:600;min-height:32px;padding:0 11px;cursor:pointer;} #capNote [data-x]{background:none;padding:0 8px;color:var(--muted);}
   #nokey{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:var(--bg);padding:24px;text-align:center;}
@@ -1422,6 +1425,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   html:not(.fest) .iso-chip, html:not(.fest) .wx-chip, html:not(.fest) .tg-cat{border:none;background:var(--fill);}
   html:not(.fest) .iso-chip.on, html:not(.fest) .wx-chip.on{background:var(--accent);color:#fff;}
   html:not(.fest) .alt-chip{border:none;background:var(--fill);border-radius:12px;}
+  .alt-chip i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:5px;vertical-align:3px;box-shadow:0 0 0 1px rgba(0,0,0,.25);}
   html:not(.fest) .alt-chip.on{background:var(--accent);color:#fff;}
   html:not(.fest) .opt{border:none;background:var(--fill);border-radius:12px;}
   html:not(.fest) .iso-lab{letter-spacing:0;font-size:12px;}
@@ -1858,8 +1862,8 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   html:not(.fest):not(.rail) #gmapsBtn,html:not(.fest):not(.rail) #segBtn{background:var(--bt-gm-bg) !important;color:var(--bt-gm-fg) !important;}
 
   /* ドライブ版：青い塗りのボタンも他と同じ淡い色に（検索・ルート候補・アイソクロンマップ・設定の保存など） */
-  html:not(.fest):not(.rail){--bt-blue-bg:#e1e9f8;--bt-blue-fg:#34589c;}
-  :root[data-theme="dark"]:not(.fest):not(.rail){--bt-blue-bg:rgba(130,165,235,.22);--bt-blue-fg:#bccff4;}
+  html:not(.fest):not(.rail){--bt-blue-bg:#e1e9f8;--bt-blue-fg:#34589c;--btn-c:#4d6f94;}
+  :root[data-theme="dark"]:not(.fest):not(.rail){--bt-blue-bg:rgba(130,165,235,.22);--bt-blue-fg:#bccff4;--btn-c:#55789e;}
   html:not(.fest):not(.rail) .rs-search button,html:not(.fest):not(.rail) .alt-chip.on,html:not(.fest):not(.rail) .iso-chip.on,html:not(.fest):not(.rail) .wx-chip.on,
   html:not(.fest):not(.rail) .adv-toggle.on,html:not(.fest):not(.rail) .set-save,html:not(.fest):not(.rail) #isoLoc,html:not(.fest):not(.rail) .tg-acts .tg-go,
   html:not(.fest):not(.rail) .evac-modes button.on,html:not(.fest):not(.rail) .ls-load,html:not(.fest):not(.rail) .fab.primary,html:not(.fest):not(.rail) .ff-tabs button.on{background:var(--bt-blue-bg) !important;color:var(--bt-blue-fg) !important;border-color:transparent !important;box-shadow:none !important;}
@@ -2141,7 +2145,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <div id="tourPanel" aria-label="観光特集"></div>
 </div>
 <div id="festBaseBar"></div>
-<div id="baseBar"><div id="lblSeg" role="group" aria-label="地図に出す文字"><button type="button" data-l="road" aria-pressed="true" title="道路ラベル（国道・県道などの番号）を出す／隠す"><i></i>道路ラベル</button><button type="button" data-l="place" aria-pressed="true" title="地名を出す／隠す"><i></i>地名</button></div><div class="seg" id="baseSeg" role="group" aria-label="地図の種類"><button type="button" data-b="map" class="on">標準</button><button type="button" data-b="white">白地図</button><button type="button" data-b="sat">航空</button></div></div>
+<div id="baseBar"><div id="lblSeg" role="group" aria-label="地図に出す文字"><button type="button" data-l="road" aria-pressed="true" title="道路ラベル（国道・県道などの番号）を出す／隠す"><i></i>道路ラベル</button><button type="button" data-l="place" aria-pressed="true" title="地名を出す／隠す"><i></i>地名</button></div><div class="seg" id="baseSeg" role="group" aria-label="地図の種類"><button type="button" data-b="map" class="on">標準</button><button type="button" data-b="white">白地図</button><button type="button" data-b="sat">航空地図</button></div></div>
 <div id="liveClock" title="現在時刻（NTP同期・JST）／タップで緊急避難"><div id="lcMain"><span id="lcTime">--:--:--</span><span id="lcDate"></span><div id="speedChip"><b id="spdVal">--</b><span class="spd-u">km/h</span></div></div><div id="lcEv"></div><span id="evacLabel">緊急避難</span></div>
 <div id="festHq" aria-hidden="true">本部統括用</div><div id="festPv" role="status">配布版を確認中（このタブだけ）<button type="button" onclick="festStore.back()">本部版に戻る</button></div>
 <div id="qkBand" role="alert" aria-live="assertive"><div class="qk-row qk-r1"><span class="qk-in"></span></div><div class="qk-row qk-r2"><span class="qk-in"></span></div><div class="qk-row qk-r3"><span class="qk-in"></span></div><div class="qk-row qk-r4"><span class="qk-in"></span></div></div>
@@ -2469,14 +2473,13 @@ if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴�
 // 管理者＝この端末で Google のキーを自分で入力した端末、または URL に #owner を付けて開いた端末（#guest で友人と同じ表示に）。
 // リンクを送った友人などの端末では隠す（見た目の制限。キーそのものは配信時に埋め込んだ共有キーで動く）。本祭支援ツールは対象外（従来どおり）。
 // iPhone のホーム画面のアプリは Safari と保存場所が別で、#owner も引き継がない。そのため ①管理者の URL には ?owner=1 を残す
-// ②管理者の画面ではアプリ情報を manifest-owner.json（開始ページが ?owner=1 付き）に差し替える ③設定の見出しを5回タップでも切り替えられる。
+// ②管理者の画面ではアプリ情報を manifest-owner.json（開始ページが ?owner=1 付き）にする（選ぶのはこのページの先頭。Safari は後からの差し替えを見ない） ③設定の見出しを5回タップでも切り替えられる。
 function ownerUrl(on){const u=new URL(location.href);u.hash='';if(on)u.searchParams.set('owner','1');else u.searchParams.delete('owner');return u.pathname+u.search;}
 const OWNER=(function(){try{const h=location.hash,ls=window.localStorage;
   if(h==='#owner'||h==='#guest'){ls.setItem('tabimap_owner',h==='#owner'?'1':'0');history.replaceState(null,'',ownerUrl(h==='#owner'));}
   else if(/[?&]owner=1(?:&|$)/.test(location.search))ls.setItem('tabimap_owner','1');
   const f=ls.getItem('tabimap_owner');return FEST||f==='1'||(f!=='0'&&!!ls.getItem('tabi_gmap_key'));}catch(e){return FEST;}})();
 if(!OWNER)document.documentElement.classList.add('guest');
-else if(!FEST&&!RAIL){try{const l=document.querySelector('link[rel="manifest"]');if(l)l.href='manifest-owner.json';}catch(e){}}
 // 開発中の機能（名前に α ver.・β ver. が付くもの）：管理者の表示ではいつでも使える。ふつうの表示では、設定の「α/β機能の表示」をONにするまで灰色で押せない
 let abFlag=false;try{abFlag=localStorage.getItem('tabi_ab')==='1';}catch(e){}
 function abOn(){return OWNER||FEST||RAIL||abFlag;}
@@ -2514,7 +2517,7 @@ const TAB_ORDER=FEST?['custom','iso','route']   // 試験用（学園祭）で�
   :['custom','route','edit']; // 航空券と列車・バスは、それぞれのファイルが「マップの編集」の前に入れる。 観光特集は「機能」の中。温泉郷・温泉/銭湯・駐車場・SA/PA・アイソクロンマップはカスタムタブの中で切り替える
 const editInCustom=()=>!FEST&&!RAIL&&isSp();   // スマホ：マップの編集はカスタムのいちばん上から使う（タブは出さない）
 const ISO_IN_CUSTOM=!FEST&&!RAIL;   // ドライブ版：アイソクロンマップはカスタムタブの中から開く（タブは出さない）
-const TAB_META={onsengo:{label:'温泉街',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'アイソクロンマップ',emoji:'',cv:'--accent'},edit:{label:'マップの編集',emoji:'',cv:'--c-edit'},route:{label:'ルート・費用',emoji:'',cv:'--route'}};
+const TAB_META={onsengo:{label:'温泉街',emoji:'♨',cv:'--c-onsengo'},tour:{label:'観光特集',emoji:'',cv:'--c-tour'},onsen:CATS.onsen,parking:CATS.parking,hotel:CATS.hotel,sapa:CATS.sapa,custom:{label:'カスタム',emoji:'',cv:'--muted'},iso:{label:'アイソクロンマップ',emoji:'',cv:'--accent'},edit:{label:'マップの編集',emoji:'',cv:'--c-edit'},route:{label:'ルート・費用',emoji:'',cv:FEST||RAIL?'--route':'--btn-c'}};
 // 均一料金区間（普通車ベース・ETC概算／車種はVEH係数で按分）— 距離別ではなく定額の有料区間
 const FLAT_ROADS=[
   {re:/アクアライン|海ほたる|木更津金田/,yen:800,name:'東京湾アクアライン'},
@@ -3005,7 +3008,7 @@ const LINE_DEFS={
   ferry:{label:'航路（船）', swatch:'#1c7ed6', data:'ferry-lines.json?v=1', color:'#1c7ed6'},
 };
 // ===== 地図の種類（ドライブ版）：標準・白地図・航空写真。右上の細いバーで切り替える（本祭支援ツールのバーと同じ形） =====
-const BASE_KEY='tabi_base', BASE_NAMES={map:'標準の地図',white:'白地図',sat:'航空写真'};
+const BASE_KEY='tabi_base', BASE_NAMES={map:'標準の地図',white:'白地図',sat:FEST?'航空写真':'航空地図'};
 let baseType='map';
 try{const b=localStorage.getItem(BASE_KEY);if(!FEST&&(b==='white'||b==='sat'))baseType=b;}catch(e){}
 // 白地図：色を使わず、陸は白・水域は薄い灰・道路は白ぬきの線。地名と県境だけを残す（施設・駅・国道番号の印は出さない）
@@ -3406,7 +3409,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.14.0';
+const APP_VERSION='1.14.1';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3589,7 +3592,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=49';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=50';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -4717,10 +4720,11 @@ function applyRoute(d){
   updateCost();suggestRests();setTimeout(maybeCollapse,450);
   try{if(navOn)navRebuild();}catch(e){}        // 案内中の再探索・ルート変更に追従
 }
-// ===== 選ばれていないルート候補（ドライブ版）：同じ配色（青・緑・橙・赤）を淡くした細い線で描く。選ばれたルートと重なる区間は描かない =====
+// ===== 選ばれていないルート候補（ドライブ版）：候補ごとに決まった色の細い線で描く（混み具合の色は選んだルートだけ）。選ばれたルートと重なる区間は描かない =====
+// 選んだルートの青・緑・橙・赤のどれとも離れた色：A＝水色、B＝黄緑（明るいので濃い縁どり）、C＝紫。[明るい地図, 暗い地図, 縁の色, 縁の濃さ]
+const ALT_C=[['#00a9cf','#4fd3ee','#ffffff',.9],['#c3d600','#d8ea3c','#46500a',.75],['#6b21c8','#b78cff','#ffffff',.9]];
 function pickAlt(i){if(!routeAlts[i]||i===altIndex)return;altIndex=i;applyRoute(routeAlts[i]);renderAltSelector();}
-function altTint(col,k){const m=/^#([0-9a-f]{6})$/i.exec(String(col).trim());if(!m)return col;const n=parseInt(m[1],16),dk=mapIsDark(),w=dk?[29,35,48]:[255,255,255],t=dk?[.22,.4][k]:[.18,.4][k];
-  return '#'+[n>>16,n>>8&255,n&255].map((v,i)=>Math.round(v+(w[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+function altCol(i){const c=ALT_C[i%ALT_C.length];return {c:mapIsDark()?c[1]:c[0],k:mapIsDark()?'#000':c[2],o:c[3]};}
 function altXY(p,k){return [(typeof p.lng==='function'?p.lng():p.lng)*k,(typeof p.lat==='function'?p.lat():p.lat)*110574];}
 /** 線を 250m のます目に登録する（各辺は 200m 以下に区切る） */
 function altGridAdd(G,path,k){let a=null;path.forEach(p=>{const b=altXY(p,k);if(a){const n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/200));
@@ -4746,24 +4750,24 @@ function altPieces(r,G,k){
     cur.path.push(V[x.b+1].p);let d=0,m=x.a;while(m<x.b&&d<x.len/2){d+=E[m].len;m++;}out.push({segs:run,len:x.len,mid:V[m].p,full:V.slice(x.a,x.b+2).filter((v,i,A)=>!v.add||!i||i===A.length-1).map(v=>v.p)});});
   return out;
 }
-function altBadge(ch,col){const bg=mapIsDark()?'#1d2330':'#ffffff';
-  return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="9.5" fill="${bg}" stroke="${col}" stroke-width="2"/><text x="12" y="16.2" text-anchor="middle" font-family="-apple-system,Hiragino Sans,sans-serif" font-size="11.5" font-weight="700" fill="${mapIsDark()?'#e8eaf0':'#33373d'}">${ch}</text></svg>`),scaledSize:new google.maps.Size(24,24),anchor:new google.maps.Point(12,12)};}
+function altBadge(ch,col){const n=parseInt(col.slice(1),16),tx=(n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>120?'#14181f':'#ffffff';
+  return {url:'data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10" fill="${col}" stroke="${mapIsDark()?'#1d2330':'#ffffff'}" stroke-width="2"/><text x="12" y="16.2" text-anchor="middle" font-family="-apple-system,Hiragino Sans,sans-serif" font-size="11.5" font-weight="700" fill="${tx}">${ch}</text></svg>`),scaledSize:new google.maps.Size(24,24),anchor:new google.maps.Point(12,12)};}
 function drawAltLines(){
   clearArr(altShapes);if(FEST||RAIL||!map||routeAlts.length<2||!routeAlts[altIndex]||!(routeLine||routeCasing))return;
   const k=111320*Math.cos(altXY(routeAlts[altIndex].fullPath[0],1)[1]/110574*Math.PI/180),G=new Map();altGridAdd(G,routeAlts[altIndex].fullPath,k);
-  let n=0;routeAlts.forEach((r,i)=>{if(i===altIndex||!r.segs||!r.segs.length)return;const t=Math.min(1,n++),ps=altPieces(r,G,k);altGridAdd(G,r.fullPath,k);if(!ps.length)return;
-    const go=()=>pickAlt(i),add=o=>{o.addListener('click',go);altShapes.push(o);};
-    ps.forEach(q=>{add(new google.maps.Polyline({path:q.full,strokeColor:mapIsDark()?'#000':'#ffffff',strokeOpacity:.8,strokeWeight:5.6,map,zIndex:0}));
-      q.segs.forEach(g=>add(new google.maps.Polyline({path:g.path,strokeColor:altTint(g.color,t),strokeOpacity:1,strokeWeight:3,map,zIndex:0.5})));});
+  routeAlts.forEach((r,i)=>{if(i===altIndex||!r.segs||!r.segs.length)return;const ps=altPieces(r,G,k);altGridAdd(G,r.fullPath,k);if(!ps.length)return;
+    const col=altCol(i),go=()=>pickAlt(i),add=o=>{o.addListener('click',go);altShapes.push(o);};
+    ps.forEach(q=>{add(new google.maps.Polyline({path:q.full,strokeColor:col.k,strokeOpacity:col.o,strokeWeight:7,map,zIndex:0}));
+      add(new google.maps.Polyline({path:q.full,strokeColor:col.c,strokeOpacity:1,strokeWeight:4,map,zIndex:0.5}));});
     const L=ps.reduce((a,b)=>b.len>a.len?b:a);
-    add(new google.maps.Marker({position:L.mid,map,icon:altBadge(String.fromCharCode(65+i),altTint(cssvar('--route'),t)),title:'ルート候補'+String.fromCharCode(65+i)+'に切り替え',zIndex:35}));});
+    add(new google.maps.Marker({position:L.mid,map,icon:altBadge(String.fromCharCode(65+i),col.c),title:'ルート候補'+String.fromCharCode(65+i)+'に切り替え',zIndex:35}));});
 }
 function renderAltSelector(){
   const el=document.getElementById('altSel');if(!el)return;
   if(!routeAlts||routeAlts.length<2){el.style.display='none';el.innerHTML='';return;}
   el.style.display='block';
   let h='<div class="rs-label">ルート候補（タップで切替）</div><div class="alt-row">';
-  routeAlts.forEach((r,i)=>{h+=`<button class="alt-chip${i===altIndex?' on':''}" data-i="${i}">${String.fromCharCode(65+i)}・${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}</button>`;});
+  routeAlts.forEach((r,i)=>{h+=`<button class="alt-chip${i===altIndex?' on':''}" data-i="${i}">${FEST||RAIL||i===altIndex?'':`<i style="background:${ALT_C[i%3][0]}"></i>`}${String.fromCharCode(65+i)}・${r.distKm.toFixed(0)}km・${fmtDuration(r.trafSec)}</button>`;});
   el.innerHTML=h+'</div>';
   el.querySelectorAll('.alt-chip').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i!==altIndex)pickAlt(i);else{applyRoute(routeAlts[i]);renderAltSelector();}});
 }
@@ -9577,7 +9581,7 @@ const TAXI_RIDE=!FEST&&!RAIL&&'DeviceMotionEvent' in window&&matchMedia('(pointe
 function taxiRide(){
   if(window.rideSense){rideSense.sync();return;}
   if(!TAXI_RIDE||taxiCfg.ride===false||document.getElementById('rideJs'))return;
-  const s=document.createElement('script');s.id='rideJs';s.src='ride-sense.js?v=2';s.onerror=()=>s.remove();document.head.appendChild(s);
+  const s=document.createElement('script');s.id='rideJs';s.src='ride-sense.js?v=3';s.onerror=()=>s.remove();document.head.appendChild(s);
 }
 // iPhone は、ボタンを押した瞬間にしかセンサーの許可をたずねられない。前に許可した人は、「タクシー」を押したときに続けてたずねる
 if(TAXI_RIDE&&typeof DeviceMotionEvent.requestPermission==='function')document.addEventListener('click',e=>{
@@ -9735,9 +9739,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=27"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=11"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=11"><\/script><script src="road-search.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=27"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=12"><\/script><script src="transit-search.js?v=6"><\/script><script src="road-wx.js?v=11"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=16','img-export.js?v=32'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
-<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>
+if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=16','img-export.js?v=33'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+<script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=6"><\/script>');</script>
 </body>
 </html>

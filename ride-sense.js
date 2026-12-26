@@ -48,12 +48,12 @@
   const set = (e, v) => { if (e.textContent !== v) e.textContent = v; };
   const size = () => { if (typeof taxiOffset === 'function') requestAnimationFrame(taxiOffset); };
   const moving = () => typeof taxiState !== 'undefined' && taxiState === 'run' && !taxiPaused && taxiSpeedNow() >= 5;
-  // 言葉の段階（0＝快適 〜 1＝とても不快）。特急電車くらいの動き（0.1G前後）は「なめらか」に入るようにしている
-  const VB = [.42, 2.4], GB = [.11, .52], bad = () => Math.max(lim(Math.sqrt(vib), ...VB), lim(lvG, ...GB));
+  // 言葉の段階（0＝快適 〜 1＝とても不快）。ふつうの道の揺れと、ふだんのブレーキ・カーブ（0.18Gくらいまで）は「なめらか」に入るようにしている
+  const VB = [.8, 3.8], GB = [.18, .7], bad = () => Math.max(lim(Math.sqrt(vib), ...VB), lim(lvG, ...GB));
   // ---- 棒人間 ---- 立った人（足もとが中心、高さ1）を倒して、うしろ上から見た形にする。x＝右、y＝前（奥）、z＝上
   const CS = Math.cos(.68), SN = Math.sin(.68), PX = 50, still = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
   let mx = 0, my = 0, ux = 0, uy = 0, tx = 0, ty = 0, raf = 0, rt = 0;   // いまの傾き（ラジアン）・速さ・目標
-  const tilt = g => Math.min(1.3, .92 * (1 - Math.exp(-g / .17)) + Math.max(0, g - .3) * 1.7);   // 0.05G＝約13度、0.1G＝約23度、0.3G＝約44度。それより強いと、ほとんど倒れる
+  const tilt = g => Math.min(1.3, .78 * (1 - Math.exp(-g / .26)) + Math.max(0, g - .5) * 1.7);   // 0.1G＝約14度、0.2G＝約24度、0.3G＝約31度、0.5G＝約38度。それより強いと、ほとんど倒れる
   const scr = p => [p[0] * PX * (1 - p[1] * .16), -(p[2] * CS + p[1] * SN) * PX];   // 奥は少し細く
   function pose() {
     const a = Math.hypot(mx, my), dx = a ? mx / a : 0, dy = a ? my / a : 0, go = (b, len, k) => { const t = Math.min(1.5, a * k), h = Math.sin(t) * len; return [b[0] + dx * h, b[1] + dy * h, b[2] + Math.cos(t) * len]; };
@@ -72,7 +72,7 @@
     pose(); if (on && (Math.hypot(tx - mx, ty - my) > .004 || Math.hypot(ux, uy) > .01)) raf = requestAnimationFrame(swing); else rt = 0;
   }
   // うしろ（手前）へは、画面の下にはみ出さないよう少し控えめに倒す
-  function lean(x, y) { const g = Math.hypot(x, y) / G, t = g < .012 ? 0 : tilt(g), m = Math.hypot(x, y) || 1, k = y < 0 ? 1 - .32 * -y / m : 1; tx = x / m * t * k; ty = y / m * t * k; if (!raf && box.offsetParent) raf = requestAnimationFrame(swing); }
+  function lean(x, y) { const g = Math.hypot(x, y) / G, t = g < .02 ? 0 : tilt(g), m = Math.hypot(x, y) || 1, k = y < 0 ? 1 - .32 * -y / m : 1; tx = x / m * t * k; ty = y / m * t * k; if (!raf && box.offsetParent) raf = requestAnimationFrame(swing); }
 
   function motion(e) {
     const A = e.accelerationIncludingGravity, L = e.acceleration; if (!A || A.x == null || A.y == null || A.z == null) return;
@@ -89,15 +89,17 @@
     const f = [u[1] * r[2] - u[2] * r[1], u[2] * r[0] - u[0] * r[2], u[0] * r[1] - u[1] * r[0]], dot = (p, s) => p[0] * s[0] + p[1] * s[1] + p[2] * s[2];
     const s = 1 - Math.exp(-dt / .25); hx += (dot(l, r) - hx) * s; hy += (dot(l, f) - hy) * s;
     const w = 1 - Math.exp(-dt / .5); lx += (l[0] - lx) * w; ly += (l[1] - ly) * w; lz += (l[2] - lz) * w;
-    vib += ((l[0] - lx) ** 2 + (l[1] - ly) ** 2 + (l[2] - lz) ** 2 - vib) * (1 - Math.exp(-dt / 3));
-    const gv = Math.hypot(hx, hy) / G; if (gv > pkH) pkH = gv; lvG = Math.max(gv, lvG - dt * .12);   // 強い加速度の表示は、少しの間残す
-    if (moving()) { if (gv > max) max = gv; if (gv >= .3 && now - hardT > 3000) { hard++; hardT = now; } else if (gv >= .3) hardT = now; }
+    const pw = (l[0] - lx) ** 2 + (l[1] - ly) ** 2 + (l[2] - lz) ** 2; vib += (pw - vib) * (1 - Math.exp(-dt / (pw > vib ? 1.2 : .45)));   // 揺れがおさまったら、すぐに下げる
+    const gv = Math.hypot(hx, hy) / G; if (gv > pkH) pkH = gv; lvG = Math.max(gv, lvG - dt * .6);   // 強い加速度の表示は、読める長さ（1秒足らず）だけ残す
+    if (moving()) { if (gv > max) max = gv; if (gv >= .4 && now - hardT > 3000) { hard++; hardT = now; } else if (gv >= .4) hardT = now; }
     if (now - half >= 500) { half = now; hist.push(pkH); if (hist.length > N) hist.shift(); pkH = 0; }
     if (now - sec >= 1000) { sec = now; if (moving()) sec5++; }
     if (now - draw >= 90) { draw = now; paint(gv); }
   }
+  let lv = 0, lvT = 0;
   function paint(gv) {
-    const b = bad(), i = b < .03 ? 0 : b < .2 ? 1 : b < .45 ? 2 : b < .7 ? 3 : 4, c = LV[i][1];
+    const b = bad(), n = b < .03 ? 0 : b < .2 ? 1 : b < .45 ? 2 : b < .7 ? 3 : 4; if (n !== lv && last - lvT > 400) { lv = n; lvT = last; }   // 境目でちらつかないように、0.4秒は変えない
+    const i = lv, c = LV[i][1];
     const t = i > 2 && lim(lvG, ...GB) > lim(Math.sqrt(vib), ...VB) ? ['強めの動き', '急な動き'][i - 3] : LV[i][0];   // ゆれではなく、加減速・カーブが強いとき
     lean(-hx, -hy); D.bd.setAttribute('stroke', c); D.hd.setAttribute('fill', c);
     set(D.g, gv.toFixed(2)); set(D.l, t); D.l.style.color = c; D.sp.setAttribute('stroke', c);

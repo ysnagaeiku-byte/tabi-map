@@ -135,7 +135,7 @@ function render(){
     h+=outUi();
   }else{
     const seg=(k,arr)=>'<div class="ix-chips">'+arr.map(([v,l])=>`<button type="button" data-${k}="${v}" class="${st[k]===v?'on':''}">${l}</button>`).join('')+'</div>';
-    h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['white','白地図'],['sat','航空写真']]);
+    h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['white','白地図'],['sat','航空地図']]);
     h+='<div class="ix-sh">範囲（地方は複数選べます）</div><div class="ix-chips"><button type="button" class="ix-all'+(st.regs.includes('all')?' on':'')+'" data-reg="all">全国</button>'+REG.map(([k,l])=>`<button type="button" data-reg="${k}" class="${st.regs.includes(k)?'on':''}">${l}</button>`).join('')+'</div>';
     h+='<div class="ix-sh">用紙</div>'+seg('paper',[['B5','B5'],['A4','A4'],['A3','A3']]);
     h+='<div class="ix-sh">向き</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
