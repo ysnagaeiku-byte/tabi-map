@@ -2,7 +2,7 @@
    ボタンを押すと、何を写すかを選ぶ画面を開く。
    ・表示中の地図：マップの編集・ピン（AIの提案を含む）・ルート（行程・保存ルート・移動の軌跡）・アイソクロンマップ・距離円を、
      まとめて／1つずつ、写す・写さないを選べる。選ばなかったものは写す間だけ隠して、終わったら元に戻す。
-   ・地図だけ：標準／白地図／航空写真と、全国・地方（複数可）を選ぶ。B5／A4／A3（72〜450dpi・初期300dpi。スマホは約1550万画素まで）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
+   ・地図だけ：標準／道路／白地図／航空と、全国・地方（複数可）を選ぶ。B5／A4／A3（72〜450dpi・初期300dpi。スマホは約1550万画素まで）いっぱいに、カラーか白黒で、地名を描き入れて出力する。
      全国＝政令指定都市・東京と地方の大都市（人口順の大きさ）＋都道府県名（極小）。南西諸島は右下の枠に入れる。地方＝都道府県名と市区町村名（人口の多い順に、重ならない範囲で）。
    ・スマホは作った画像を共有シートに渡す（「画像を保存」で写真に入る）。パソコンはそのまま保存する。 */
 (function(){
@@ -136,7 +136,7 @@ function render(){
     h+=outUi();
   }else{
     const seg=(k,arr)=>'<div class="ix-chips">'+arr.map(([v,l])=>`<button type="button" data-${k}="${v}" class="${st[k]===v?'on':''}">${l}</button>`).join('')+'</div>';
-    h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['white','白地図'],['sat','航空地図']]);
+    h+='<div class="ix-sh">地図の種類</div>'+seg('base',[['map','標準'],['road','道路'],['white','白地図'],['sat','航空']]);
     h+='<div class="ix-sh">範囲（地方は複数選べます）</div><div class="ix-chips"><button type="button" class="ix-all'+(st.regs.includes('all')?' on':'')+'" data-reg="all">全国</button>'+REG.map(([k,l])=>`<button type="button" data-reg="${k}" class="${st.regs.includes(k)?'on':''}">${l}</button>`).join('')+'</div>';
     h+='<div class="ix-sh">用紙</div>'+seg('paper',[['B5','B5'],['A4','A4'],['A3','A3']]);
     h+='<div class="ix-sh">向き</div>'+seg('orient',[['auto','自動'],['land','横'],['port','縦']]);
@@ -486,6 +486,7 @@ function styleFor(base){
   const off=[{elementType:'labels',stylers:[{visibility:'off'}]},{featureType:'poi',stylers:[{visibility:'off'}]},{featureType:'transit.station',stylers:[{visibility:'off'}]}];
   const pref=[{featureType:'administrative.province',elementType:'geometry.stroke',stylers:[{visibility:'on'},{color:base==='white'?'#4b5563':'#6b7280'},{weight:1.3}]},{featureType:'administrative.country',elementType:'geometry.stroke',stylers:[{visibility:'on'},{color:'#6b7280'},{weight:1.2}]},{featureType:'administrative.locality',elementType:'geometry.stroke',stylers:[{visibility:'off'}]}];
   if(base==='white')return WHITE_STYLE.concat(off,pref);
+  if(base==='road')return ROAD_STYLE.concat(off,pref);
   if(seaOn())return off.concat(pref.filter(s=>s.featureType!=='administrative.country'),[{featureType:'water',elementType:'geometry',stylers:[{color:SEA_KEY}]}]);   // 外海を消す：水面を決まった色に（国境線は海上に引かれるので消す）
   return off.concat(pref);
 }
@@ -507,7 +508,7 @@ async function shootMap(b,outW,outH,base,reuse){
     if(P){m=P.m;const wasMask=!!m.__masked;m.__masked=false;
       const idle=new Promise(r=>{let d=false;const fin=()=>{if(!d){d=true;r();}};google.maps.event.addListenerOnce(m,wasMask?'tilesloaded':'idle',fin);setTimeout(fin,wasMask?5000:2500);});
       m.setOptions(opt);await idle;await sleep(250);if(wasMask)await settleTiles(div,4000);}   // 前回が見本（マスク）の色なら、区画が描き直されるまで待つ   // プレビュー：同じ地図を動かして使う（毎回地図を作らない）
-    else{if(typeof capAdd==='function')capAdd('map');m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':seaOn()?SEA_KEY:'#aadaff'}));
+    else{if(typeof capAdd==='function')capAdd('map');m=new google.maps.Map(div,Object.assign(opt,{disableDefaultUI:true,keyboardShortcuts:false,clickableIcons:false,gestureHandling:'none',backgroundColor:base==='sat'?'#0b1d2a':base==='white'?'#dfe5ec':base==='road'?'#cfe2f0':seaOn()?SEA_KEY:'#aadaff'}));
       if(reuse)pvMaps[reuse]={div,m};
       await new Promise(r=>{let done=false;const fin=()=>{if(!done){done=true;r();}};google.maps.event.addListenerOnce(m,'tilesloaded',fin);setTimeout(fin,reuse?4000:20000);});
       await sleep(reuse?150:400);}

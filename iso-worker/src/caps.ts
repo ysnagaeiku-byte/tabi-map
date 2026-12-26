@@ -1,12 +1,13 @@
 // アプリの「Google の1日の上限」のうち、全員の値：管理者が設定画面から変える
 //
 //   GET /api/v1/caps   {caps:{route,place,geo,map}|null, free:{…}|null, ready}   だれでも読める（数字だけ）。free は「試供・無料版」の1か月の上限
-//   PUT /api/v1/caps   Authorization: Bearer <管理用の合言葉>  {caps:{…}} または {free:{…}}
+//   PUT /api/v1/caps   Authorization: Bearer <管理用の合言葉か、端末の印（pass.ts）>  {caps:{…}} または {free:{…}}
 //
 // 合言葉（ADMIN_KEY・12文字以上）は Worker Secret にだけ置く。間違いは接続元ごとに1日10回まで（全体で100回まで）。
 // この上限は、端末の中で数える目安。確実に止めるのは Google Cloud の「割り当て」。
 
 import { add, BadInput, json, logResult, readBody, type Env } from "./app";
+import { byToken } from "./pass";
 
 const KEYS = ["route", "place", "geo", "map"] as const;
 const MAX = 999,
@@ -15,7 +16,7 @@ const MAX = 999,
 
 const digest = async (t: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
 /** 長さも時間も、合言葉の中身の手がかりにならないように、ハッシュどうしを最後まで比べる */
-async function same(a: string, b: string): Promise<boolean> {
+export async function same(a: string, b: string): Promise<boolean> {
   const [x, y] = await Promise.all([digest(a), digest(b)]);
   let d = 0;
   for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
@@ -43,9 +44,11 @@ async function read(env: Env): Promise<{ caps: Record<string, number> | null; fr
   return { caps: g("caps"), free: g("free") };
 }
 
-/** 管理用の合言葉を確かめる。合っていれば null、だめなら返事を返す。間違いは接続元ごとに1日10回まで（全体で100回まで） */
+/** 管理者かを確かめる（管理用の合言葉か、合言葉を入れた端末の印）。合っていれば null、だめなら返事を返す。合言葉の間違いは接続元ごとに1日10回まで（全体で100回まで） */
 export async function gate(req: Request, env: Env, day: string, subject: () => Promise<string>, ch: Record<string, string>): Promise<Response | null> {
   if (!adminReady(env)) return json(503, { error: "not_configured" }, ch);
+  const t = await byToken(req, env);
+  if (t !== null) return t ? null : json(401, { error: "denied" }, ch); // 印は推測できない長さなので、間違いの回数には入れない
   const sub = "a:" + (await subject()),
     miss = async (s: string) => (await env.DB.prepare("SELECT n FROM usage WHERE day = ?1 AND subject = ?2").bind(day, s).first<{ n: number }>())?.n ?? 0;
   if ((await miss(sub)) >= MISS_IP || (await miss("a:all")) >= MISS_ALL) return json(429, { error: "too_many" }, ch);

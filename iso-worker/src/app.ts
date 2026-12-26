@@ -5,6 +5,7 @@
 //   POST    /api/v1/weather            その先の天気（Google Weather API。処理は weather.ts）
 //   GET     /api/v1/weather/limits     同上の上限
 //   GET・PUT /api/v1/caps              アプリの「Google の1日の上限」の全員の値（処理は caps.ts）
+//   POST    /api/v1/pass               版の鍵：管理者の合言葉・通常版の招待リンク（処理は pass.ts）
 //   OPTIONS /api/v1/*                  許可した Origin のプリフライトだけ 204
 //   GET     /health                    稼働の真偽と、キーが登録済みかだけ
 //
@@ -13,13 +14,14 @@
 // 上限：接続元ごとの1日・全体の1日・全体の1か月。1つの時間につき1回と数える（Google への問い合わせの数と同じ）。
 
 import { caps } from "./caps";
+import { pass } from "./pass";
 import { people } from "./people";
 import { weather } from "./weather";
 
 export interface Env {
   DB: D1Database;
   GOOGLE_ISO_KEY?: string;
-  ADMIN_KEY?: string; // 全員の上限を変えるときの合言葉（12文字以上）
+  ADMIN_KEY?: string; // 管理用の合言葉（12文字以上）：管理者の表示・全員の上限・利用回数の一覧・招待リンク
   ALLOWED_ORIGINS?: string;
   DAILY_PER_IP?: string;
   DAILY_TOTAL?: string;
@@ -244,8 +246,9 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
   if (url.pathname === "/health" && req.method === "GET") return json(200, { ok: true, ready: !!env.GOOGLE_ISO_KEY });
   const cp = url.pathname === "/api/v1/caps",
     up = url.pathname === "/api/v1/usage",
+    ps = url.pathname === "/api/v1/pass",
     m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
-  if (!cp && !up && !m) return json(404, { error: "not_found" });
+  if (!cp && !up && !ps && !m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin);
@@ -253,6 +256,7 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
   const day = jstDay(now),
     cap = isoCap(env);
   if (cp) return caps(req, env, now, day, () => subjectOf(req, env, day), ch);
+  if (ps) return pass(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (up) return people(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (!m) return json(404, { error: "not_found" });
   if (url.pathname.startsWith("/api/v1/weather")) {

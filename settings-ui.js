@@ -79,15 +79,17 @@
   box.innerHTML = `
   <div class="sx-sec adm-only"><div class="sx-h">表示する版<span>管理者の端末だけに出ます</span></div><div class="seg sx-pseg" id="sxPlan" role="group" aria-label="表示する版">${[['owner', '管理者'], ['std', '通常版'], ['free', '無料版']].map(([p, n]) => `<button type="button" data-p="${p}" aria-pressed="${PLAN === p}"${PLAN === p ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div>
   <div class="sx-sec free-only"><div class="sx-h">試供・無料版<span>毎月1日に戻ります</span></div><div class="sx-card" id="sxFree"></div></div>
+  <div class="sx-sec free-only" id="sxInvSec"><div class="sx-h">試供・通常版<span>招待リンクを持つ方だけ</span></div><div class="sx-card" id="sxInv"></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">アプリの切り替え</div><div class="sx-apps" id="sxApps"></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">アプリのURL<span>押すとコピーします</span></div><div class="sx-card" id="sxUrl"></div></div>
+  <div class="sx-sec owner-only"><div class="sx-h">通常版の招待リンク<span>1人に1つ</span></div><div class="sx-card" id="sxLinks"></div></div>
   <div class="sx-sec" id="sxAcct"></div>
   <div class="sx-sec"><div class="sx-h">地図のデータ</div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxLs">${tile('layer')}<span class="sx-tx"><b>保存したレイヤー</b><small>まとめて保存した地図を開く</small></span><span class="sx-n" id="sxLsN"></span><i class="sx-go">${svg(IC.go)}</i></button></div>
     <div class="sx-card sx-share"><div class="sx-row sx-flat">${tile('send')}<span class="sx-tx"><b>ほかの端末に引き継ぐ</b><small>ピン・レイヤー・いまの地図をまとめて</small></span></div>
       <div class="sx-duo"><div class="sx-half"><div class="sx-hh">${svg(IC.up)}渡す</div><p>コードを相手に伝えます</p><div id="sxPub"></div></div>
       <div class="sx-half"><div class="sx-hh">${svg(IC.down)}受け取る</div><div id="sxIn"></div></div></div>
-      <div id="sxCode"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
+      <div id="sxCode"></div><div id="sxMine"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
   <div class="sx-sec owner-only" id="sxCapSec"><div class="sx-h">Google の利用の上限<span>端末ごと</span></div><div class="sx-card" id="sxCap"></div></div>
@@ -110,6 +112,15 @@
     $('sxFree').innerHTML = Object.keys(CAP_FREE).filter(k => capOf(k) > 0).map(k => `<div class="sx-lr"><span>${CAP_NAME[k]}</span><b>あと${n1(capLeft(k))}回<small>（1か月 ${n1(capOf(k))}回）</small></b></div>`).join('')
       + '<div class="sx-note">地図は、アプリを開くたびに1回と数えます。検索は、OpenStreetMap のデータを使う簡易版です。AI旅行プランナー・航空券・列車とバス・アイソクロンマップは、無料版では使えません。</div>';
   }
+  // 無料版：招待リンクの番号を入れて、通常版に切り替える（ホーム画面のアプリなど、リンクを開いた所と保存場所が別のとき）
+  function invDraw() {
+    $('sxInvSec').style.display = ADM ? 'none' : '';
+    $('sxInv').innerHTML = PLN.inv ? `<button type="button" class="sx-row" id="sxInvGo"><span class="sx-tx"><b>試供・通常版に切り替える</b><small>この端末は、招待リンクを使ったことがあります</small></span><i class="sx-go">${svg(IC.go)}</i></button>`
+      : `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" id="sxInvIn" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="招待リンクの番号" placeholder="招待リンクの番号（12文字）"></span><button type="button" class="set-save" id="sxInvGo">開く</button></div><div class="sx-note" id="sxInvMsg">開発者から届いた招待リンクを開くと、すべての機能が使えます。リンクの「i=」のあとの12文字を、ここに入れても切り替わります。</div>`;
+  }
+  const invGo = () => { if (PLN.inv) { planSet('std'); return; } const m = /(?:^|[?&]i=)([0-9A-Za-z-]{12,20})(?:$|&)/.exec($('sxInvIn').value.trim()), c = m ? m[1].toUpperCase().replace(/[^0-9A-Z]/g, '') : ''; if (c.length !== 12) { $('sxInvMsg').textContent = '番号は12文字です。もう一度、確かめてください。'; return; } location.href = tabiPass.linkOf(c); };
+  $('sxInv').addEventListener('click', e => { if (e.target.closest('#sxInvGo')) invGo(); });
+  $('sxInv').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sxInvIn') { e.preventDefault(); invGo(); } });
   // 通常版：利用状況の提供（名前の変更・今日の回数・記録の消去）
   const chips = o => Object.keys(USE_NAME).filter(k => o[k]).map(k => `<i>${USE_NAME[k]} ${n1(o[k])}</i>`).join('');
   function useDraw(msg) {
@@ -128,18 +139,45 @@
 
   // アプリの切り替え
   [['verGoogle', 'car', 'ドライブ'], ['verTest', 'fest', '本祭支援'], ['verRail', 'rail', '鉄道マップ']].forEach(([id, ic, n]) => { const a = $(id); if (!a) return; a.innerHTML = tile(ic) + '<b>' + n + '</b>' + (a.classList.contains('on') ? '<small>表示中</small>' : ''); a.classList.add('sx-app'); $('sxApps').appendChild(a); });
-  // アプリのURL（管理者だけ）：管理者用（?owner=1）・試供・通常版（?plan=std）・試供・無料版（?plan=free）。押すだけでコピーし、スマホは共有もできる
-  [['key', '管理者用のURL', 'APIキーや版の切り替えの設定が出ます', 'owner'], ['user', '試供・通常版のURL', '友人に送るとき。すべての機能が使え、利用回数が届きます', 'std'], ['user', '試供・無料版のURL', '機能と回数をしぼった版です', 'free']].forEach(([ic, n, use, p]) => {
+  const copyText = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* 次の方法へ */ }
+    const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; modal.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); return ok; };
+  const canShare = !!navigator.share && matchMedia('(pointer:coarse)').matches;
+  // アプリのURL（管理者だけ）：管理者用（?owner=1）・試供・無料版（?plan=free）。押すだけでコピーし、スマホは共有もできる。試供・通常版は、下の招待リンク
+  [['key', '管理者用のURL', '開くときに、管理用の合言葉がいります', 'owner'], ['user', '試供・無料版のURL', '機能と回数をしぼった版です', 'free']].forEach(([ic, n, use, p]) => {
     const url = location.origin + planUrl(p), d = document.createElement('div'); d.className = 'sx-url';
-    d.innerHTML = `<button type="button" class="sx-row">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-cp">${svg(IC.copy)}<em>コピー</em></span></button>${navigator.share && matchMedia('(pointer:coarse)').matches ? `<button type="button" class="sx-shr" aria-label="${n}を共有" title="共有">${svg(IC.share)}</button>` : ''}`;
+    d.innerHTML = `<button type="button" class="sx-row">${tile(ic)}<span class="sx-tx"><b>${n}</b><small>${use}</small></span><span class="sx-cp">${svg(IC.copy)}<em>コピー</em></span></button>${canShare ? `<button type="button" class="sx-shr" aria-label="${n}を共有" title="共有">${svg(IC.share)}</button>` : ''}`;
     const b = d.querySelector('.sx-row'), em = d.querySelector('em'); b.title = url;
-    b.onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(url); } catch (e) { ok = false; }
-      if (!ok) { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;'; modal.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } t.remove(); }
-      if (!ok) { prompt(n + '（コピーしてお使いください）', url); return; }
+    b.onclick = async () => { if (!await copyText(url)) { prompt(n + '（コピーしてお使いください）', url); return; }
       em.textContent = 'コピーしました'; d.classList.add('done'); clearTimeout(d.__t); d.__t = setTimeout(() => { em.textContent = 'コピー'; d.classList.remove('done'); }, 1800); };
     const sh = d.querySelector('.sx-shr'); if (sh) sh.onclick = () => navigator.share({ title: 'たびマップ', url }).catch(() => {});
     $('sxUrl').appendChild(d);
   });
+  // 通常版の招待リンク（管理者だけ）：渡す相手ごとに作る。使っている台数が見え、止める・戻す・消すができる
+  let lk = null, lkAt = 0, lkBusy = false;
+  const lkErr = r => r.s === 401 ? tabiPass.denied() : r.s === 0 ? '通信できませんでした。' : r.s === 503 ? '管理用の合言葉を中継サーバーに登録すると使えます。' : r.s === 409 ? '作れるのは40本までです。使わないものを消してください。' : r.s === 404 ? 'もう消えています。' : 'できませんでした。時間をおいて、もう一度押してください。';
+  function linksDraw(msg) {
+    const nm = $('sxLkName') ? $('sxLkName').value : '', mx = $('sxLkMax') ? $('sxLkMax').value : 6;
+    $('sxLinks').innerHTML = `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" id="sxLkName" maxlength="20" autocomplete="off" aria-label="渡す相手の名前" placeholder="渡す相手の名前"></span><span class="sx-mx"><input type="number" id="sxLkMax" inputmode="numeric" min="1" max="20" aria-label="使える台数">台</span><button type="button" class="set-save" id="sxLkMake"${lkBusy ? ' disabled' : ''}>作る</button></div>
+      <div class="sx-note" id="sxLkMsg">${msg || '名前は、相手が最初に開いたときの「お名前」に入ります。スマホのブラウザとホーム画面のアプリは、別の1台と数えます。'}</div>`
+      + (lk || []).map(x => `<div class="sx-lk${x.off ? ' off' : ''}" data-c="${x.code}"><div class="sx-tx"><b>${esc(x.name)}${x.off ? '<em>止めています</em>' : ''}</b><small>${x.n}／${x.max}台${x.seen ? '・最後に確かめた日 ' + md(jst(1, x.seen)) : '・まだ開かれていません'}</small></div><div class="sx-lb">${x.off ? '<button type="button" data-a="on">戻す</button><button type="button" data-a="del" class="rd">消す</button>' : `<button type="button" data-a="copy">コピー</button>${canShare ? '<button type="button" data-a="share">送る</button>' : ''}<button type="button" data-a="off" class="rd">止める</button>`}</div></div>`).join('');
+    $('sxLkName').value = nm; $('sxLkMax').value = mx;
+  }
+  async function linksGet(force) {
+    if (!window.tabiPass || lkBusy || !force && Date.now() - lkAt < 3e5) return; lkBusy = true; const r = await tabiPass.invites(); lkBusy = false; if (r.s === 200) { lk = r.j.invites; lkAt = Date.now(); linksDraw(); } else linksDraw(lkErr(r));
+  }
+  async function linksSet(b, done) { if (lkBusy) return; lkBusy = true; linksDraw('送っています…'); const r = await tabiPass.change(b); lkBusy = false; if (r.s === 200) { lk = r.j.invites; lkAt = Date.now(); linksDraw(await done(r.j)); } else linksDraw(lkErr(r)); }
+  const lkMake = () => { const n = $('sxLkName').value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim(), m = Math.round(Number($('sxLkMax').value)); if (!n) { $('sxLkMsg').textContent = '渡す相手の名前を入れてください。'; return; } if (!(m >= 1 && m <= 20)) { $('sxLkMsg').textContent = '台数は、1〜20で入れてください。'; return; }
+    linksSet({ make: { name: n, max: m } }, async j => { $('sxLkName').value = ''; return `「${esc(n)}」の招待リンクを作${await copyText(tabiPass.linkOf(j.code)) ? 'り、コピーしました。相手に送ってください。' : 'りました。「コピー」を押して、相手に送ってください。'}`; }); };
+  $('sxLinks').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxLkMake') return lkMake();
+    const w = b.closest('.sx-lk'), x = w && (lk || []).find(y => y.code === w.dataset.c); if (!x) return; const a = b.dataset.a, url = tabiPass.linkOf(x.code);
+    if (a === 'copy') { if (await copyText(url)) { b.textContent = 'コピーしました'; setTimeout(() => { b.textContent = 'コピー'; }, 1800); } else prompt('招待リンク（コピーしてお使いください）', url); }
+    else if (a === 'share') navigator.share({ title: 'たびマップ', url }).catch(() => {});
+    else if (a === 'off') { if (confirm(`「${x.name}」の招待リンクを止めますか？\nこのリンクを使っている端末は、1日以内に、次に開いたときから無料版になります。`)) linksSet({ code: x.code, off: true }, () => `「${esc(x.name)}」の招待リンクを止めました。`); }
+    else if (a === 'on') linksSet({ code: x.code, off: false }, () => `「${esc(x.name)}」の招待リンクを戻しました。無料版になっていた端末は、リンクをもう一度開くと通常版に戻ります。`);
+    else if (a === 'del' && confirm(`「${x.name}」の招待リンクを消しますか？ 元には戻せません。`)) linksSet({ code: x.code, del: true }, () => `「${esc(x.name)}」の招待リンクを消しました。`);
+  });
+  $('sxLinks').addEventListener('keydown', e => { if (e.key === 'Enter' && /^sxLk(Name|Max)$/.test(e.target.id)) { e.preventDefault(); lkMake(); } });
   // 開発中の機能：ふつうの表示では、「α/β機能の表示」をONにするまで灰色で押せない（管理者の表示ではいつでも使える）
   const rwShow = op => { $('sxRwBox').hidden = !op; $('sxRw').setAttribute('aria-expanded', op); $('sxRwCard').classList.toggle('open', op); };
   $('sxAb').onclick = () => { abSet(!abFlag); refresh(); };
@@ -162,6 +200,18 @@
   const pub = mv('sharePublish', 'sxPub'); if (pub) pub.textContent = 'コードを発行';
   const ci = mv('shareCodeInput', 'sxIn'); if (ci) ci.placeholder = 'コードを入力'; mv('shareImport', 'sxIn');
   mv('shareCodeBox', 'sxCode'); mv('shareMsg', 'sxCode'); mv('acctSec', 'sxAcct');
+  // 発行したコード：期限の前でも、預けた内容を消せる（この端末で発行した分だけ）
+  let mineAll = false;
+  function mineDraw(msg) {
+    const L = shareMine().filter(x => x && x.c && x.e > Date.now()).sort((a, b) => b.e - a.e), S = mineAll ? L : L.slice(0, 3), made = e => { const d = new Date(e); d.setFullYear(d.getFullYear() - 1); return shareDate(d); };
+    $('sxMine').innerHTML = (L.length ? `<div class="sx-mh">この端末で発行したコード</div>${S.map(x => `<div class="sx-mr"><b>${esc(x.c)}</b><small>${made(x.e)} に発行・1年間</small><button type="button" data-c="${esc(x.c)}">消す</button></div>`).join('')}${L.length > S.length ? `<button type="button" class="sx-more" data-all>ほか${L.length - S.length}件を見る</button>` : ''}` : '') + (msg ? `<div class="sx-note" role="status">${msg}</div>` : '');
+  }
+  $('sxMine').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b) return; if ('all' in b.dataset) { mineAll = true; return mineDraw(); }
+    const c = b.dataset.c; if (!confirm(`コード ${c} で預けた内容を消しますか？\n消すと、このコードはもう読み込めません。元には戻せません。\n（すでに受け取った端末の中の内容は、そのまま残ります）`)) return;
+    b.disabled = true; b.textContent = '消しています'; const r = await shareDrop(c), bx = $('shareCodeBox'); if (r && bx && bx.textContent.includes(c)) { bx.innerHTML = ''; const m = $('shareMsg'); if (m) m.textContent = ''; }
+    mineDraw(r === 'ok' ? `コード ${esc(c)} の内容を消しました。` : r ? `コード ${esc(c)} の内容は、もうありませんでした。一覧から外しました。` : '消せませんでした。通信を確かめて、もう一度押してください。');
+  });
   $('sxLs').onclick = () => $('lsOpenBtn').click();
   $('sxAdv').onclick = () => { $('advSearchBtn').click(); refresh(); };
   // サービスの接続：1行ずつ。押すと入力欄が開く
@@ -177,48 +227,47 @@
     b.addEventListener('click', () => setTimeout(refresh, 0)); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); b.click(); } });
   });
 
-  // Google の1日の上限（管理者だけ）：「この端末」はすぐ効く。「全員」は中継サーバーに置き、管理用の合言葉がいる（各端末には6時間以内に届く）
-  let capAll = 0, capMsg = '', capEd = null, admPw = '';   // capAll：0＝この端末、1＝通常版の全員、2＝無料版（1か月の回数）。admPw＝合言葉（この画面を開いている間だけ覚える）
+  // Google の1日の上限（管理者だけ）：「この端末」はすぐ効く。「全員」は中継サーバーに置く（各端末には6時間以内に届く）。管理者かどうかは、合言葉を入れたときにもらった端末の印で確かめる
+  let capAll = 0, capMsg = '', capEd = null;   // capAll：0＝この端末、1＝通常版の全員、2＝無料版（1か月の回数）
   const capKeys = Object.keys(CAP_DEF), capAllV = () => capAll === 2 ? Object.assign({}, CAP_FREE, capGet('tabi_cap_all').free || {}) : Object.assign({}, CAP_DEF, capGet('tabi_cap_all').v || {});
   function capDraw() {
     const me = capGet('tabi_cap_me'), all = capAllV(), u = capUse(), ready = !!capGet('tabi_cap_all').ready, own = capKeys.some(k => capOk(me[k]) && me[k] !== all[k]);
     const stp = capAll === 2 ? 1 : 10; if (!capEd) capEd = Object.assign({}, all);
     $('sxCap').innerHTML = `<div class="seg sx-cseg">${['この端末', '通常版', '無料版'].map((t, i) => `<button type="button" data-all="${i}"${capAll === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div>`
       + capKeys.map(k => `<div class="sx-cr"><span><b>${CAP_NAME[k]}</b><small>${capAll ? 'いまは ' + n1(all[k]) + '回' : '今日 ' + n1(u[k] || 0) + '回'}</small></span><button type="button" data-k="${k}" data-d="-${stp}" aria-label="${CAP_NAME[k]}の上限を${stp}回減らす">−</button><input type="number" inputmode="numeric" min="0" max="${CAP_MAX}" data-k="${k}" value="${capAll ? capEd[k] : capOf(k)}" aria-label="${CAP_NAME[k]}の${capAll === 2 ? '1か月' : '1日'}の上限"><button type="button" data-k="${k}" data-d="${stp}" aria-label="${CAP_NAME[k]}の上限を${stp}回増やす">＋</button></div>`).join('')
-      + (capAll ? (ready ? `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" class="sx-mask" id="sxCapKey" placeholder="管理用の合言葉" autocomplete="off" spellcheck="false" value=""></span><button type="button" class="set-save" id="sxCapSend">反映</button></div>` : `<div class="sx-note">管理用の合言葉を中継サーバーに登録すると使えます。</div>`)
+      + (capAll ? (ready ? `<div class="sx-line sx-cl"><button type="button" class="set-save" id="sxCapSend">全員に反映する</button></div>` : `<div class="sx-note">管理用の合言葉を中継サーバーに登録すると使えます。</div>`)
         : own ? `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxCapBack">全員の上限に合わせる</button></div>` : '')
       + `<div class="sx-note" id="sxCapMsg">${capMsg || ['1日の回数です。0時に戻ります。変えると、すぐに効きます。', '1日の回数です。通常版の全員に、6時間以内に届きます。', '1か月の回数です。毎月1日に戻ります。0にした機能は出しません。無料版の全員に、6時間以内に届きます。'][capAll]}</div>`;
-    capMsg = ''; if (capAll && $('sxCapKey')) $('sxCapKey').value = admPw;
+    capMsg = '';
   }
   function capSetV(k, n) {
     n = Math.round(Number(n)); if (!Number.isFinite(n)) return capDraw(); n = Math.min(CAP_MAX, Math.max(0, n));
     if (capAll) capEd[k] = n; else { const me = capGet('tabi_cap_me'); me[k] = n; capPut('tabi_cap_me', me); if (k === 'map' && !(window.google && google.maps)) bootGoogle(); }   // 地図が上限で止まっていたときは、その場で読み込む
-    if ($('sxCapKey')) admPw = $('sxCapKey').value; capDraw();
+    capDraw();
   }
   $('sxCap').addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.all) { const was = capAll; if ($('sxCapKey')) admPw = $('sxCapKey').value; capAll = +b.dataset.all; capEd = null; capDraw(); if (capAll && !was) { await capSync(true); if (capAll) { capEd = null; capDraw(); } } return; }
+    if (b.dataset.all) { const was = capAll; capAll = +b.dataset.all; capEd = null; capDraw(); if (capAll && !was) { await capSync(true); if (capAll) { capEd = null; capDraw(); } } return; }
     if (b.dataset.d) return capSetV(b.dataset.k, +$('sxCap').querySelector(`input[data-k="${b.dataset.k}"]`).value + +b.dataset.d);
     if (b.id === 'sxCapBack') { try { localStorage.removeItem('tabi_cap_me'); } catch (x) { /* 消せないときはそのまま */ } return capDraw(); }
     if (b.id === 'sxCapSend') {
-      const pw = $('sxCapKey').value.trim(); if (!pw) { $('sxCapMsg').textContent = '管理用の合言葉を入れてください。'; return; }
       b.disabled = true; let t = ''; try {
-        const r = await fetch(CAP_API, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + encodeURIComponent(pw) }, body: JSON.stringify(capAll === 2 ? { free: capEd } : { caps: capEd }) });
-        t = r.ok ? (capAll === 2 ? '無料版' : '通常版') + 'の上限を変えました。各端末には、6時間以内に届きます。' : r.status === 401 ? '合言葉が違います。' : r.status === 429 ? '間違いが続いたため、今日は変えられません。' : '変えられませんでした。時間をおいて、もう一度押してください。';
+        const r = await fetch(CAP_API, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: tabiPass.auth() }, body: JSON.stringify(capAll === 2 ? { free: capEd } : { caps: capEd }) });
+        t = r.ok ? (capAll === 2 ? '無料版' : '通常版') + 'の上限を変えました。各端末には、6時間以内に届きます。' : r.status === 401 ? tabiPass.denied() : '変えられませんでした。時間をおいて、もう一度押してください。';
         if (r.ok) { await capSync(true); capEd = null; }
       } catch (x) { t = '通信できませんでした。'; }
-      admPw = pw; capMsg = t; capDraw();
+      capMsg = t; capDraw();
     }
   });
   $('sxCap').addEventListener('change', e => { if (e.target.dataset.k) capSetV(e.target.dataset.k, e.target.value); });
 
-  // 利用者ごとの利用状況（管理者だけ）：中継サーバーに届いた、名前・日ごとの回数。見るには管理用の合言葉がいる
+  // 利用者ごとの利用状況（管理者だけ）：中継サーバーに届いた、名前・日ごとの回数。設定を開いたときに読み込む
   const YEN = { route: 2.67, place: 7.13, geo: .9, map: 1.25, ai: .7 };   // 1回の費用の目安（円・税込み。Googleの無料枠を使い切ったあと）。ほかは、無料枠の中で止めているので0円
-  let us = null, usN = 1, usOpen = '', usBusy = false;
+  let us = null, usAt = 0, usN = 1, usOpen = '', usBusy = false;
   const cost = o => Object.keys(YEN).reduce((a, k) => a + (o[k] || 0) * YEN[k], 0), yenT = v => v <= 0 ? '0円' : v < 1 ? '1円未満' : '約' + n1(Math.round(v)) + '円', md = d => +d.slice(5, 7) + '/' + +d.slice(8), devN = { sp: 'スマホ', pc: 'PC' }, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   function usersDraw(msg) {
     const bx = $('sxUsers');
-    if (!us) { bx.innerHTML = `<div class="sx-line sx-cl"><span class="sx-inp"><input type="text" class="sx-mask" id="sxUsKey" placeholder="管理用の合言葉" autocomplete="off" spellcheck="false" aria-label="管理用の合言葉"></span><button type="button" class="set-save" id="sxUsGet"${usBusy ? ' disabled' : ''}>見る</button></div><div class="sx-note">${msg || 'だれが、どの機能を、1日に何回使ったかを一覧で見られます。'}</div>`; $('sxUsKey').value = admPw; return; }
+    if (!us) { bx.innerHTML = `<div class="sx-note">${msg || '読み込んでいます…'}</div>` + (msg ? `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe">読み直す</button></div>` : ''); return; }
     const from = jst(usN), G = new Map();   // 同じ名前の端末は、1人にまとめる
     us.people.forEach(p => { const id = p.kind + '|' + p.name, g = G.get(id) || { id, name: p.name, kind: p.kind, dev: [], seen: 0, ks: new Set(), sum: {}, days: {} }; g.dev.push(devN[p.dev] || ''); g.seen = Math.max(g.seen, p.seen); g.ks.add(p.k); G.set(id, g); });
     us.rows.forEach(([d, k, c, n]) => { if (d < from) return; for (const g of G.values()) if (g.ks.has(k)) { g.sum[c] = (g.sum[c] || 0) + n; const o = g.days[d] || (g.days[d] = {}); o[c] = (o[c] || 0) + n; } });
@@ -231,15 +280,14 @@
       + `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe"${usBusy ? ' disabled' : ''}>読み直す</button></div><div class="sx-note">${msg || '人を押すと、日ごとの回数が出ます。費用は、Google の毎月の無料枠を使い切ったあとの目安（税込み）です。記録は90日で消えます。'}</div>`;
   }
   const jst = (n, t = Date.now()) => new Date(t + 324e5 - (n - 1) * 864e5).toISOString().slice(0, 10);
-  async function usersGet() {
-    if (!admPw) { usersDraw('管理用の合言葉を入れてください。'); return; }
-    usBusy = true; let t = ''; const b = $('sxUsGet') || $('sxUsRe'); if (b) b.disabled = true;
-    try { const r = await fetch(useApi() + '?days=30', { headers: { Authorization: 'Bearer ' + encodeURIComponent(admPw) }, credentials: 'omit' });
-      if (r.ok) us = await r.json(); else { t = r.status === 401 ? '合言葉が違います。' : r.status === 429 ? '間違いが続いたため、今日は見られません。' : r.status === 503 ? '管理用の合言葉を中継サーバーに登録すると使えます。' : '読み込めませんでした。時間をおいて、もう一度押してください。'; if (r.status === 401) us = null; } } catch (e) { t = '通信できませんでした。'; }
+  async function usersGet(force) {
+    if (!window.tabiPass || usBusy || !force && Date.now() - usAt < 3e5) return;
+    usBusy = true; let t = ''; const b = $('sxUsRe'); if (b) b.disabled = true;
+    try { const r = await fetch(useApi() + '?days=30', { headers: { Authorization: tabiPass.auth() }, credentials: 'omit' });
+      if (r.ok) { us = await r.json(); usAt = Date.now(); } else { t = r.status === 401 ? tabiPass.denied() : r.status === 503 ? '管理用の合言葉を中継サーバーに登録すると使えます。' : '読み込めませんでした。時間をおいて、もう一度押してください。'; if (r.status === 401) us = null; } } catch (e) { t = '通信できませんでした。'; }
     usBusy = false; usersDraw(t);
   }
-  $('sxUsers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxUsGet') { admPw = $('sxUsKey').value.trim(); usersGet(); } else if (b.id === 'sxUsRe') usersGet(); else if (b.dataset.n) { usN = +b.dataset.n; usersDraw(); } else if (b.dataset.u != null) { usOpen = usOpen === b.dataset.u ? '' : b.dataset.u; usersDraw(); } });
-  $('sxUsers').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'sxUsKey') { e.preventDefault(); $('sxUsGet').click(); } });
+  $('sxUsers').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxUsRe') usersGet(true); else if (b.dataset.n) { usN = +b.dataset.n; usersDraw(); } else if (b.dataset.u != null) { usOpen = usOpen === b.dataset.u ? '' : b.dataset.u; usersDraw(); } });
 
   // アプリの初期化：確認の画面を出し、「初期化する」を押したときだけ、印を付けて開き直す（消すのは開き直した直後。index-google.html の先頭）
   const KEYS = ['tabi_gmap_key', 'tabi_ai_key', 'tabi_ai_api', 'tabi_rakuten_id', 'tabi_ors_id', 'tabi_share_db'];
@@ -267,7 +315,7 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=10'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=11'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
@@ -275,12 +323,12 @@
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
     { const ok = abOn(), b = $('sxAb'), rw = $('sxRw'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); rw.disabled = !ok; rw.title = ok ? '' : '「α/β機能の表示」をONにすると使えます'; $('sxRwCard').classList.toggle('off', !ok); if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
-    capEd = null; capDraw(); if (PLAN === 'owner') usersDraw(); if (PLAN === 'std') useDraw(); if (FREE) freeDraw(); trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
+    capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
   }
-  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; });
+  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; if (PLAN === 'owner') { usersGet(); linksGet(); } });
   refresh();
 
   const css = document.createElement('style');
@@ -328,6 +376,11 @@ html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:33px;pad
 #sxUse .sx-line,#sxUsers .sx-line{padding-top:12px;} #sxFree .sx-lr{padding:10px 14px;} .sx-mini{min-height:44px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ut{padding:8px 14px;} .sx-ut b{font-size:15px;} .sx-ur{align-items:flex-start;padding-top:9px;padding-bottom:9px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ur:disabled{opacity:1;cursor:default;} .sx-ur em{margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--fill);color:var(--muted);font-size:10px;font-style:normal;font-weight:600;} .sx-ur .sx-n{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums;}
 .sx-ug{overflow-x:auto;padding:0 14px 10px;} .sx-ug table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;} .sx-ug :is(th,td){padding:5px 6px;border-bottom:.5px solid var(--sep,var(--line));text-align:right;white-space:nowrap;font-weight:500;} .sx-ug thead th{color:var(--muted);font-size:10.5px;} .sx-ug tr>:first-child{text-align:left;} .sx-cr{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 12px;} .sx-cr+.sx-cr{box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-cr span{flex:1;min-width:0;} .sx-cr b{display:block;font-size:13.5px;font-weight:600;line-height:1.3;} .sx-cr small{font-size:11px;color:var(--muted);}
 .sx-cr button{flex:none;width:32px;height:32px;border:none;border-radius:9px;background:var(--fill);color:var(--accent);font-size:17px;font-weight:600;line-height:1;cursor:pointer;} .sx-cr button:active{background:var(--fill-2,rgba(120,120,128,.24));} html:not(.fest) #overlay.sx .sx-cr input{flex:none;width:52px;height:32px;padding:0 2px;border:none;border-radius:9px;background:var(--fill);color:var(--fg);font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-cr input{font-size:16px;} .sx-cr input::-webkit-inner-spin-button{display:none;}
+.sx-lk{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-lk .sx-tx{flex:1;min-width:0;} .sx-lk b{display:block;font-size:14px;overflow-wrap:anywhere;} .sx-lk small{display:block;color:var(--muted);font-size:11.5px;line-height:1.4;} .sx-lk em{margin-left:6px;padding:1px 5px;border-radius:5px;background:var(--fill);color:var(--muted);font-size:10px;font-style:normal;font-weight:600;white-space:nowrap;} .sx-lk.off b{color:var(--muted);}
+.sx-lb{flex:none;display:flex;gap:5px;} :is(.sx-lb,.sx-mr) button{min-height:32px;padding:0 10px;border:none;border-radius:9px;background:var(--fill);color:var(--accent);font:inherit;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;} :is(.sx-lb .rd,.sx-mr button){color:#a8483f;} html[data-theme="dark"] :is(.sx-lb .rd,.sx-mr button){color:#e59a92;}
+.sx-mx{flex:none;display:flex;align-items:center;gap:3px;color:var(--muted);font-size:12px;} html:not(.fest) #overlay.sx .sx-mx input{width:44px;min-width:0;height:38px;padding:0 2px;border:none;border-radius:10px;background:var(--fill);color:var(--fg);font-size:14px;text-align:center;-moz-appearance:textfield;} .sx-mx input::-webkit-inner-spin-button{display:none;}
+#sxLinks .sx-line,#sxInv .sx-line{padding-top:12px;}
+.sx-mh{margin:10px 14px 2px;padding-top:10px;border-top:.5px solid var(--sep,var(--line));font-size:12px;font-weight:600;color:var(--muted);} .sx-mr{display:flex;align-items:center;gap:9px;padding:4px 14px;} .sx-mr b{font-size:14px;letter-spacing:.06em;font-variant-numeric:tabular-nums;} .sx-mr small{flex:1;min-width:0;color:var(--muted);font-size:11.5px;} .sx-mr button:disabled{opacity:.5;} .sx-more{display:block;margin:2px 14px 4px;padding:6px 0;border:none;background:none;color:var(--accent);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;}
 .sx-cl{margin-top:8px;} .sx-cl>.set-save:first-child{flex:1;} html:not(.fest) #overlay.sx .sx-cl .sx-inp input{padding-right:11px;}
 .sx-ed{display:none;} .sx-sv.open .sx-ed{display:block;} .sx-sv.open .sx-go{transform:rotate(90deg);}
 .sx-line{display:flex;gap:8px;padding:0 12px;} .sx-inp{position:relative;flex:1;min-width:0;}
@@ -343,5 +396,5 @@ html:not(.fest) #overlay.sx .sx-line .set-save{width:auto;min-height:38px;margin
 #sxAsk .sx-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px;} html:not(.fest) #sxAsk .sx-btns .set-save{margin:0;min-height:44px;font-size:14.5px;} html:not(.fest) body #sxAsk .set-save.sx-do{background:#b04a40 !important;color:#fff !important;} #sxAsk .modal:focus{outline:none;} #sxAsk .set-save:disabled{opacity:.6;}
 #overlay.sx .sx-ed .set-msg{margin:7px 14px 0;font-size:12px;} #overlay.sx .sx-ed .set-msg:empty{display:none;}`;
   document.head.appendChild(css);
-  window.settingsUi = { refresh, caps: () => $('sxCapSec').scrollIntoView({ block: 'center' }) };
+  window.settingsUi = { refresh, mine: () => mineDraw(), caps: () => $('sxCapSec').scrollIntoView({ block: 'center' }) };
 })();
