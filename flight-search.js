@@ -452,7 +452,7 @@
     if (d.fresh) take(f.id); else if (d.sk) f.sk = d.sk; if (d.old) { flights.push(d.old.f); if (d.old.cost) savedRoutes.push(d.old.cost); paint(d.old.f); }
     (d.rep || []).forEach(o => { delete o.sk; const q = costRow(o); if (q) q.split = true; });
     if (same) { points = d.snap.p; depTimeManual = d.snap.m; if (d.snap.m && $('depTime')) $('depTime').value = d.snap.d; }
-    saveF(); renderPoints(); if (points.length > 1) routeEdit(); else { clearRouteLine(); lastDistanceKm = null; } renderSettlePanel(); renderLayerPanel(); persistState();
+    saveF(); renderPoints(); routeEdit(); renderSettlePanel(); renderLayerPanel(); persistState();
   }
   // レイヤーの「便を選び直す」：同じ区間・日付でさがし直した一覧を出す
   function edit(id) {
