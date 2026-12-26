@@ -2088,7 +2088,7 @@ if(__PLAN.m)document.write('<link rel="manifest" href="'+__PLAN.m+'" />');</scri
   html:not(.fest):not(.rail) #trackFab.cab small{font-size:7.8px;}
   /* ===== 世界地図（?m=world・世界地図の画面は world-map.js）：海外では使えない・関係のない機能を出さない ===== */
   html:not(.world) #baseSeg button[data-b="illust"],html.world #baseSeg button[data-b="white"],
-  html.world :is(#tmRain,#tmSnow,#tmHighway,#tmSapa,#tmWeather,#tmTourSec,#awakeSec,.wm-no),html.world .tm-sec:has(+ #tmWeather),
+  html.world :is(#tmClean,#tmRain,#tmSnow,#tmHighway,#tmSapa,#tmWeather,#tmTourSec,#awakeSec,.wm-no),html.world .tm-sec:has(+ #tmWeather),
   html.world #rsResult .rs-card:has(#rToll),html.world #rsResult .rs-card:has(#rTotal),html.world #costDetails .rs-section:not(#fuelSec),html.world #restSec,html.world #rwxSec,html.world #researchBtn,html.world #ixSeg{display:none !important;}
   html.world #costDetails #fuelSec{border-top:none;padding-top:0;margin-top:0;}
   html.world #routeSheet.side .rs-result:not(:has(#splitRow[style*="flex"])) .rs-card:has(#rGrand){grid-column:1/-1;} html.world #routeSheet.side .rs-result:has(#splitRow[style*="flex"]) .rs-card:has(#rGrand){grid-column:span 2;}
@@ -3562,7 +3562,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(WORLD)document.getElementById('topSearch').placeholder='国・都市・観光地を検索';else if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.20.0';
+const APP_VERSION='1.20.1';
 if(!FEST&&!RAIL){const own='<i class="p-'+PLAN+'">'+PLAN_NAME[PLAN]+'</i>';   // バージョンの直前に、版の札（管理者・試供・通常版・試供・無料版）を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3745,7 +3745,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=56';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=57';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL||GATE)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -9964,7 +9964,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="pass.js?v=2"><\/script>');if(!FEST&&!RAIL&&!GATE)document.write('<script src="ai-advisor.js?v=30"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=24"><\/script><script src="flight-search.js?v=14"><\/script>'+(WORLD?'<script src="world-map.js?v=1"><\/script>':'<script src="transit-search.js?v=7"><\/script><script src="road-wx.js?v=12"><\/script><script src="road-search.js?v=4"><\/script>'));</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="pass.js?v=2"><\/script>');if(!FEST&&!RAIL&&!GATE)document.write('<script src="ai-advisor.js?v=30"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=25"><\/script><script src="flight-search.js?v=14"><\/script>'+(WORLD?'<script src="world-map.js?v=1"><\/script>':'<script src="transit-search.js?v=7"><\/script><script src="road-wx.js?v=12"><\/script><script src="road-search.js?v=4"><\/script>'));</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
 if(!FEST&&!RAIL&&!GATE)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=22','img-export.js?v=37'].forEach(function(u){if(WORLD&&/^rail-watch/.test(u))return;var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=7"><\/script>');</script>
