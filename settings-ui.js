@@ -56,7 +56,7 @@
     'AI旅行プランナー': async () => { const j = await aiAdvisor.limits(), l = j.limits, key = j.auth === 'key';
       return { rows: [['1人あたり', `1日 ${n1(l.perIp)}回`, key ? '' : usedT(j.used)], ['専用キーの端末', `1日 ${n1(l.perKey)}回`, key ? usedT(j.used) : ''], ['全体', `1日 ${n1(l.budgetUsd)}ドル分`]], note: 'AIとのやりとりごとに1回と数えます（1つの質問で数回使います）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
     '航空券（飛行機の運賃）': async () => { const j = await flightSearch.limits();
-      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '便の検索・日ごとの運賃・予約先の一覧で、それぞれ1回と数えます（同じ内容の開き直しは数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。' }; },
+      return { rows: [['1人あたり', `1日 ${n1(j.perIp)}回`, usedT(j.used)], ['全体', `1日 ${n1(j.total)}回`], ['全体', `1か月 ${n1(j.month)}回`]], note: '便の検索・日ごとの運賃・予約先の一覧で、それぞれ1回と数えます（同じ内容の開き直しは数えません）。1人あたりは、接続している回線ごとの回数です。日本時間の0時に戻ります。提供元の無料分は、はじめの1,000回だけです。' }; },
     '列車の検索': () => trLim('train', '「さがす」のたびに1回と数えます（出発・到着や条件を変えて、さがし直した分も）。'),
     'バスの検索': () => trLim('bus', '「さがす」と、前後の便を見たときに1回と数えます（同じ内容の開き直しは数えません）。'),
   };
@@ -92,6 +92,7 @@
       <div id="sxCode"></div><div id="sxMine"></div><div class="sx-note">受け取ると、いまの地図に追加されます（コードの期限は1年）</div></div></div>
   <div class="sx-sec owner-only"><div class="sx-h">サービスの接続<span>キーはこの端末にだけ保存</span></div><div class="sx-card" id="sxSv"></div>
     <div class="sx-card"><button type="button" class="sx-row" id="sxAdv" role="switch">${tile('info')}<span class="sx-tx"><b>高度な検索</b><small>営業時間・電話・写真も表示（利用料が増えます）</small></span><span class="sx-sw"></span></button></div></div>
+  <div class="sx-sec owner-only" id="sxBillSec"><div class="sx-h">今月の費用<span>全員の合計・概算</span></div><div class="sx-card" id="sxBill"></div></div>
   <div class="sx-sec owner-only" id="sxCapSec"><div class="sx-h">Google の利用の上限<span>端末ごと</span></div><div class="sx-card" id="sxCap"></div></div>
   <div class="sx-sec owner-only" id="sxUsersSec"><div class="sx-h">利用者ごとの利用状況<span>通常版と、管理者の端末</span></div><div class="sx-card" id="sxUsers"></div></div>
   <div class="sx-sec no-free"><div class="sx-h">開発中の機能</div>
@@ -261,8 +262,70 @@
   });
   $('sxCap').addEventListener('change', e => { if (e.target.dataset.k) capSetV(e.target.dataset.k, e.target.value); });
 
+  // 今月の費用（管理者だけ）：Google が請求する品目（SKU）ごとの全員の回数に、品目ごとの無料枠と単価を当てはめた概算。回数は中継サーバーにまとまっている（iso-worker の bill.ts）
+  // 単価と無料枠は、公式の料金表（developers.google.com/maps/billing-and-pricing/pricing・2026-12-26 確認）。1,000回あたりのドルで、月10万回までの単価。無料枠は品目ごとに別々
+  const BL = [   // [名前, 無料枠, 1,000回のドル, 請求書での名前, 数え方, 回数]
+    ['ルートの計算', 1000, 15, 'Routes: Compute Routes Enterprise', '「ルートを計算する」1回につき1回です。経由地が25か所を超えるときや、区間ごとに高速・下道を変えたときは、分けた数だけ増えます。高速料金と渋滞の色を取り寄せるため、いちばん上の区分です。', g => g.rt],
+    ['検索に付く情報（評価）', 1000, 5, 'Atmosphere Data', '言葉での検索・周辺の検索・くわしい情報の1回ごとに、必ず1回付きます。', g => (g.ts || 0) + (g.ns || 0) + (g.pdA || 0)],
+    ['検索に付く情報（電話・営業時間）', 1000, 3, 'Contact Data', '言葉での検索・周辺の検索・くわしい情報の1回ごとに、必ず1回付きます。', g => (g.ts || 0) + (g.ns || 0) + (g.pdA || 0)],
+    ['言葉での検索', 5000, 32, 'Places - Text Search', '検索バーや地点の入力で、施設をさがすたびに1回です。AI旅行プランナーがさがした分も入ります。', g => g.ts],
+    ['周辺・休憩地の検索', 5000, 32, 'Places - Nearby Search', '「このエリアを検索」や、休憩地・宿泊地をさがすときの、種類や地点ごとに1回です。', g => g.ns],
+    ['施設のくわしい情報', 5000, 17, 'Places Details', '「詳細を取得」や「高度な検索」で、施設1つにつき1回です。', g => (g.pd || 0) + (g.pdA || 0)],
+    ['施設の写真', 1000, 7, 'Places Photo', '写真1枚を表示するたびに1回です。AIの提案のカードと、くわしい情報で使います。', g => g.ph],
+    ['地図の読み込み', 10000, 7, 'Dynamic Maps', 'アプリを開くか、読み込み直すたびに1回です。画像出力でも1回使います。地図の種類の切り替えや移動・拡大では増えません。', g => g.map],
+    ['住所の検索', 10000, 5, 'Geocoding', '住所や地名をさがすとき、地図をダブルタップして置いたときに1回です。', g => g.geo],
+    ['所要時間の比較', 5000, 10, 'Routes: Compute Route Matrix Pro', 'AI旅行プランナーが所要時間を調べるとき、行き先1つにつき1回です。', g => g.mx],
+    ['ルートの計算（予備）', 5000, 10, 'Directions Advanced', 'いつもの方法で計算できなかったときだけ使います。', g => g.dirA],
+    ['避難の経路', 10000, 5, 'Directions', '緊急避難の経路1本につき1回です。', g => g.dir],
+    ['先の日の天気', 10000, .15, 'Weather Usage Essentials', '「雪と気温」の1地点につき1回です。使い回した分は入りません。', g => g.wx],
+    ['到達圏', 10000, 0, 'Isochrones API', '選んだ時間1つにつき1回です。いまは公開前の試用期間なので無料です。正式に公開されると、月1万回を超えた分が1,000回につき3ドルになる予定です。', g => g.iso],
+    ['実写3D', 5000, 7, 'Immersive Maps', '本祭支援ツールの実写3Dを開くたびに1回です。', g => g.im],
+  ];
+  const TAX = 1.1, FX0 = 162, blN = (g, x) => x[5](g || {}) || 0, blUsd = (n, x) => Math.max(0, n - x[1]) * x[2] / 1000;
+  let bl = null, blAt = 0, blM = 0, blOpen = '', blZero = false, blBusy = false;
+  const blFx = m => (m && m.fx && m.fx.jpy) || (bl && (bl.months.find(x => x.fx) || {}).fx || {}).jpy || FX0;
+  // 1か月分の計算。k＝いまの回数を何倍して見るか（月末の見込みは、過ぎた割合の逆数）
+  const blSum = (m, k) => BL.reduce((a, x) => a + blUsd(blN(m.g, x) * k, x), 0) + (m.ai ? m.ai.usd * k : 0);
+  const yenB = usd => { const v = usd * TAX * blFx(bl && bl.months[blM]); return v <= 0 ? '0円' : v < 1 ? '1円未満' : '約' + n1(Math.round(v)) + '円'; };
+  const yen1 = (usd, m) => { const v = usd * TAX * blFx(m); return v < .1 ? '約' + v.toFixed(2) + '円' : '約' + (Math.round(v * 10) / 10) + '円'; };
+  const jdt = t => { const d = new Date(t + 324e5); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${d.getUTCHours()}時`; };
+  function billRow(id, name, n, free, usd, more, sub, side) {
+    const op = blOpen === id, r = free ? Math.min(100, n / free * 100) : 0;
+    return `<button type="button" class="sx-row sx-br${op ? ' open' : ''}${side != null ? ' pre' : ''}" data-b="${id}" aria-expanded="${op}"><span class="sx-tx"><b>${name}</b><small>${sub || `${n1(n)}回<i> ／ 無料 ${n1(free)}回</i>`}</small>${free && side == null ? `<span class="sx-bar${n > free ? ' over' : ''}"><i style="width:${n ? Math.max(1.5, r) : 0}%"></i></span>` : ''}</span><span class="sx-n">${side != null ? side : usd == null ? '' : yenB(usd)}</span></button>` + (op ? `<div class="sx-bd">${more}</div>` : '');
+  }
+  function billDraw(msg) {
+    const bx = $('sxBill'), re = `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxBlRe"${blBusy ? ' disabled' : ''}>読み直す</button></div>`;
+    if (!bl) { bx.innerHTML = `<div class="sx-note">${msg || '読み込んでいます…'}</div>` + (msg ? re : ''); return; }
+    const ms = bl.months.filter(m => m.mon >= bl.from); if (blM >= Math.max(1, ms.length)) blM = 0;
+    const m = bl.months[blM], pre = m.mon < bl.from, now = Date.now(), len = m.end - m.start, past = Math.min(len, Math.max(0, now - m.start)), day = past / 864e5, mo = +m.mon.slice(5), cur = blM === 0;
+    const unit = x => `<dl><dt>請求書での名前</dt><dd>${x[3]}</dd><dt>無料枠</dt><dd>月 ${n1(x[1])}回</dd><dt>超えたあと</dt><dd>${x[2] ? `1回 ${yen1(x[2] / 1000, m)}（1,000回で${x[2]}ドル）` : '0円（試用期間のあいだ）'}</dd></dl><p>${x[4]}</p>`;
+    const rows = BL.map((x, i) => ({ x, i, n: pre ? 0 : blN(m.g, x) })).sort((a, b) => b.n / b.x[1] - a.n / a.x[1] || a.i - b.i), use = rows.filter(r => r.n), no = rows.filter(r => !r.n);
+    const gRow = r => billRow('g' + r.i, r.x[0], r.n, r.x[1], pre ? null : blUsd(r.n, r.x), unit(r.x), pre ? `無料 月${n1(r.x[1])}回` : '', pre ? (r.x[2] ? '超えると1回 ' + yen1(r.x[2] / 1000, m) : '0円') : null);
+    let h = ms.length > 1 ? `<div class="seg sx-cseg">${['今月', '先月'].map((t, i) => `<button type="button" data-m="${i}"${blM === i ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : '';
+    if (pre) h += `<div class="sx-bt"><div><small>数え始め</small><b>${jdt(bl.start0)}</b></div></div><div class="sx-note">Google の無料枠が戻る時刻に合わせて、1月分から数えます。いまは、品目ごとの無料枠と単価だけを出しています。</div>`;
+    else h += `<div class="sx-bt"><div><small>${cur ? 'ここまで' : mo + '月の合計'}</small><b>${yenB(blSum(m, 1))}</b></div>${cur ? `<div><small>月末の見込み</small><b>${day < 3 ? '<em>3日たつと出ます</em>' : yenB(blSum(m, len / past))}</b></div>` : ''}</div><div class="sx-bp">${mo}月分　${jdt(m.start)}〜${jdt(m.end)}${cur ? `　${Math.floor(day) + 1}日目` : ''}</div>`;
+    h += `<div class="sx-bh">Google の地図・検索・ルート</div>` + (pre ? rows.map(gRow).join('') : use.map(gRow).join('') + (no.length ? `<button type="button" class="sx-row sx-mini sx-bz" data-z aria-expanded="${blZero}"><span class="sx-tx"><b>まだ使っていない品目</b></span><span class="sx-n">${no.length}</span><i class="sx-go">${svg(IC.go)}</i></button>` + (blZero ? no.map(gRow).join('') : '') : ''));
+    const nz = v => v == null ? '—' : n1(v) + '回';
+    h += `<div class="sx-bh">そのほか</div>`
+      + billRow('ai', 'AI旅行プランナー', 0, 0, m.ai ? m.ai.usd : null, '<p>Claude Haiku 5.5。中継サーバーが、やりとりごとに実際の文字の量から計算した金額です。無料枠はありません。1つの質問で数回使います。</p>', nz(m.ai && m.ai.n))
+      + billRow('fl', '航空券', bl.flightAll || 0, 1000, 0, '<p>Ignav の無料分は、最初の1,000回だけです（毎月は戻りません）。使い切ると、支払い方法を登録するまで検索が止まります。登録すると、1,000回につき2ドルです。</p>', `はじめてからの合計 ${nz(bl.flightAll)}<i> ／ 無料 1,000回</i>`)
+      + billRow('tr', '列車', m.train || 0, 500, 0, '<p>NAVITIME（RapidAPI）の無料枠は、月500回です。超えないように、480回で止めています。</p>', `${nz(m.train)}<i> ／ 無料 500回</i>`)
+      + billRow('bs', 'バス', 0, 0, 0, '<p>無料で公開されている時刻表のデータを使っています。</p>', nz(m.bus));
+    h += `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxBlRe"${blBusy ? ' disabled' : ''}>読み直す</button><a class="set-save ghost sx-ba" href="https://console.cloud.google.com/billing/" target="_blank" rel="noopener noreferrer">Google の請求を見る</a></div><div class="sx-note">${msg ? msg + '<br>' : ''}管理者と通常版の端末${pre ? '' : `（${n1(m.dev)}台）`}から届いた回数で計算します。無料版の端末、招待リンクを開いていない端末での本祭支援ツールと鉄道マップ、このアプリ以外で使った分は入りません。1ドル＝${Math.round(blFx(m) * 10) / 10}円${m.fx ? '（' + mo + '月の初めのレート）' : '（仮のレート）'}、消費税10%込みです。</div>`;
+    bx.innerHTML = h;
+  }
+  async function billGet(force) {
+    if (!window.tabiPass || blBusy || !force && Date.now() - blAt < 3e5) return;
+    blBusy = true; let t = ''; const b = $('sxBlRe'); if (b) b.disabled = true;
+    if (typeof useSend === 'function') await useSend();   // この端末の分を先に届ける
+    try { const r = await fetch(ISO_API.replace('isochrones', 'bill'), { headers: { Authorization: tabiPass.auth() }, credentials: 'omit' });
+      if (r.ok) { bl = await r.json(); blAt = Date.now(); } else { t = r.status === 401 ? tabiPass.denied() : r.status === 503 ? '管理用の合言葉を中継サーバーに登録すると使えます。' : '読み込めませんでした。時間をおいて、もう一度押してください。'; if (r.status === 401) bl = null; } } catch (e) { t = '通信できませんでした。'; }
+    blBusy = false; billDraw(t);
+  }
+  $('sxBill').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'sxBlRe') billGet(true); else if (b.dataset.m) { blM = +b.dataset.m; billDraw(); } else if (b.dataset.z != null) { blZero = !blZero; billDraw(); } else if (b.dataset.b) { blOpen = blOpen === b.dataset.b ? '' : b.dataset.b; billDraw(); } });
+
   // 利用者ごとの利用状況（管理者だけ）：中継サーバーに届いた、名前・日ごとの回数。設定を開いたときに読み込む
-  const YEN = { route: 2.67, place: 7.13, geo: .9, map: 1.25, ai: .7 };   // 1回の費用の目安（円・税込み。Googleの無料枠を使い切ったあと）。ほかは、無料枠の中で止めているので0円
+  const YEN = { route: 2.67, place: 7.13, geo: .89, map: 1.25, ai: .16 };   // 1回の費用の目安（円・税込み・1ドル162円。無料枠を考えない。場所の検索は、付いてくる情報の分も足した1,000回で40ドル。AIは2026年12月の実績の平均）
   let us = null, usAt = 0, usN = 1, usOpen = '', usBusy = false;
   const cost = o => Object.keys(YEN).reduce((a, k) => a + (o[k] || 0) * YEN[k], 0), yenT = v => v <= 0 ? '0円' : v < 1 ? '1円未満' : '約' + n1(Math.round(v)) + '円', md = d => +d.slice(5, 7) + '/' + +d.slice(8), devN = { sp: 'スマホ', pc: 'PC' }, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   function usersDraw(msg) {
@@ -277,7 +340,7 @@
       + (L.length ? L.map(g => { const ds = Object.keys(g.days).sort().reverse(), ks = Object.keys(USE_NAME).filter(k => g.sum[k]), op = usOpen === g.id && ds.length;
         return `<button type="button" class="sx-row sx-ur${op ? ' open' : ''}" data-u="${esc(g.id)}" aria-expanded="${!!op}"${ds.length ? '' : ' disabled'}><span class="sx-tx"><b>${esc(g.name)}${g.kind === 'owner' ? '<em>管理者の端末</em>' : ''}</b><small>${[...new Set(g.dev)].join('・')}${g.dev.length > 1 ? '（' + g.dev.length + '台）' : ''}・最後に使った日 ${md(jst(1, g.seen))}</small><span class="sx-chips">${chips(g.sum) || '<span>この期間は使っていません</span>'}</span></span><span class="sx-n">${yenT(cost(g.sum))}</span></button>`
           + (op ? `<div class="sx-ug"><table><thead><tr><th>日</th>${ks.map(k => `<th>${USE_NAME[k]}</th>`).join('')}<th>費用</th></tr></thead><tbody>${ds.map(d => `<tr><th>${md(d)}</th>${ks.map(k => `<td>${g.days[d][k] ? n1(g.days[d][k]) : '–'}</td>`).join('')}<td>${yenT(cost(g.days[d]))}</td></tr>`).join('')}</tbody></table></div>` : ''); }).join('') : '<div class="sx-note">まだ届いていません。</div>')
-      + `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe"${usBusy ? ' disabled' : ''}>読み直す</button></div><div class="sx-note">${msg || '人を押すと、日ごとの回数が出ます。費用は、Google の毎月の無料枠を使い切ったあとの目安（税込み）です。記録は90日で消えます。'}</div>`;
+      + `<div class="sx-line sx-cl"><button type="button" class="set-save ghost" id="sxUsRe"${usBusy ? ' disabled' : ''}>読み直す</button></div><div class="sx-note">${msg || '人を押すと、日ごとの回数が出ます。費用は、無料枠を考えない目安（税込み）で、人どうしを比べるためのものです。実際の請求の見込みは、上の「今月の費用」に出ます。記録は90日で消えます。'}</div>`;
   }
   const jst = (n, t = Date.now()) => new Date(t + 324e5 - (n - 1) * 864e5).toISOString().slice(0, 10);
   async function usersGet(force) {
@@ -315,7 +378,7 @@
   // 利用規約（ふつうの表示だけ）：本文は terms.js。はじめて押したときに読み込む
   $('sxTerms').onclick = () => {
     if (window.tabiTerms) { tabiTerms.open(); return; }
-    const s = document.createElement('script'); s.src = 'terms.js?v=11'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = 'terms.js?v=12'; s.onload = () => window.tabiTerms && tabiTerms.open(); s.onerror = () => { s.remove(); showStatus('利用規約を読み込めませんでした。通信を確かめてください', false); hideStatusLater(); }; document.head.appendChild(s);
   };
   if (window.__tabiReset) setTimeout(() => { showStatus('アプリを初期化しました', false); hideStatusLater(); }, 1200);
 
@@ -323,12 +386,12 @@
     document.querySelectorAll('#sxSv .sx-sv').forEach(w => { const own = !!w.dataset.k && !!ls(w.dataset.k), com = !own && (w.dataset.c === '*' || (w.dataset.c && inj(w.dataset.c))),   // *：キーがなくても使えるもの
        s = w.querySelector('.sx-st'); s.textContent = own ? '設定済み' : com ? (w.dataset.c === '*' ? '利用可' : '共通キー') : '未設定'; s.className = 'sx-st' + (own ? ' ok' : com ? ' com' : ''); const i = w.querySelector('input'); if (i) i.placeholder = w.dataset.c === '*' ? '専用キー（なくてもよい）' : com ? '共通キーを使用中' : 'キーを貼り付け'; });
     { const ok = abOn(), b = $('sxAb'), rw = $('sxRw'); b.classList.toggle('on', abFlag); b.setAttribute('aria-checked', abFlag); rw.disabled = !ok; rw.title = ok ? '' : '「α/β機能の表示」をONにすると使えます'; $('sxRwCard').classList.toggle('off', !ok); if (!ok) rwShow(false); if (window.railWatch) railWatch.chip(t => { $('sxRwN').textContent = t; }); }
-    capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
+    capEd = null; capDraw(); mineDraw(); if (PLAN === 'owner') { billDraw(); usersDraw(); linksDraw(); } if (PLAN === 'std') useDraw(); if (FREE) { freeDraw(); invDraw(); } trReady(); $('sxAppCard').style.display = standalone() ? 'none' : '';
     const a = $('sxAdv'), on = typeof advSearch !== 'undefined' && !!advSearch; a.classList.toggle('on', on); a.setAttribute('aria-checked', on);
     if (typeof getLayerSets === 'function') getLayerSets().then(l => { $('sxLsN').textContent = l && l.length ? l.length + '件' : ''; }).catch(() => {});
     $('sxAcct').style.display = $('acctSec') && $('acctSec').style.display !== 'none' ? '' : 'none';
   }
-  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; if (PLAN === 'owner') { usersGet(); linksGet(); } });
+  $('setBtn').addEventListener('click', () => { document.querySelectorAll('#sxSv .sx-sv.open').forEach(x => x.classList.remove('open')); refresh(); trReady(true); modal.scrollTop = 0; if (PLAN === 'owner') { billGet(); usersGet(); linksGet(); } });
   refresh();
 
   const css = document.createElement('style');
@@ -374,6 +437,9 @@ html:not(.fest) #overlay.sx #shareCodeInput{flex:none;width:100%;height:33px;pad
 .sx-lim{margin:0 12px 13px;padding:10px 12px 11px;border-radius:12px;background:var(--fill);} .sx-lh{margin-bottom:3px;font-size:11.5px;font-weight:600;color:var(--muted);} .sx-lr{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px;} .sx-lr+.sx-lr{border-top:1px solid var(--line);} .sx-lr b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums;} .sx-lr small{margin-left:8px;font-size:11.5px;font-weight:500;color:var(--muted);} .sx-lim p{margin:6px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-lw{padding:5px 0;font-size:12.5px;color:var(--muted);}
 .sx-cseg{margin:10px 12px 4px;} .sx-pseg{margin:0;} .sx-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11.5px;color:var(--muted);} .sx-chips i{padding:2px 7px;border-radius:6px;background:var(--fill);color:var(--fg);font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;} .sx-card>.sx-chips{padding:4px 14px 0;} .sx-chips b{font-size:12px;} .sx-tx .sx-chips{margin-top:5px;}
 #sxUse .sx-line,#sxUsers .sx-line{padding-top:12px;} #sxFree .sx-lr{padding:10px 14px;} .sx-mini{min-height:44px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ut{padding:8px 14px;} .sx-ut b{font-size:15px;} .sx-ur{align-items:flex-start;padding-top:9px;padding-bottom:9px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-ur:disabled{opacity:1;cursor:default;} .sx-ur em{margin-left:6px;padding:1px 5px;border-radius:4px;background:var(--fill);color:var(--muted);font-size:10px;font-style:normal;font-weight:600;} .sx-ur .sx-n{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums;}
+.sx-bt{display:flex;gap:8px;padding:13px 14px 4px;} .sx-bt>div{flex:1;min-width:0;} .sx-bt small{display:block;font-size:11.5px;color:var(--muted);} .sx-bt b{display:block;font-size:21px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums;} .sx-bt em{font-size:12.5px;font-style:normal;font-weight:500;color:var(--muted);} .sx-bp{padding:0 14px 8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;} .sx-bh{padding:9px 14px 5px;font-size:11.5px;font-weight:600;color:var(--muted);box-shadow:inset 0 .5px 0 var(--sep,var(--line));}
+.sx-br{align-items:flex-start;padding:8px 14px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-br small{font-variant-numeric:tabular-nums;} .sx-br small i{font-style:normal;} .sx-br .sx-n{min-width:58px;text-align:right;color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums;} .sx-bar{display:block;height:4px;margin-top:5px;border-radius:2px;background:var(--fill);overflow:hidden;} .sx-bar i{display:block;height:100%;border-radius:2px;background:var(--accent);opacity:.62;} .sx-bar.over i{opacity:1;}
+.sx-br.pre .sx-n{font-weight:500;font-size:11.5px;color:var(--muted);padding-top:2px;} .sx-bd{padding:0 14px 11px;font-size:11.5px;line-height:1.55;color:var(--muted);} .sx-bd p{margin:5px 0 0;} .sx-bd dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0;} .sx-bd dd{margin:0;color:var(--fg);overflow-wrap:anywhere;} #sxBill .sx-bz{padding-left:14px;} .sx-bz[aria-expanded=true] .sx-go{transform:rotate(90deg);} #sxBill .sx-line{padding-top:12px;} .sx-ba{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;}
 .sx-ug{overflow-x:auto;padding:0 14px 10px;} .sx-ug table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums;} .sx-ug :is(th,td){padding:5px 6px;border-bottom:.5px solid var(--sep,var(--line));text-align:right;white-space:nowrap;font-weight:500;} .sx-ug thead th{color:var(--muted);font-size:10.5px;} .sx-ug tr>:first-child{text-align:left;} .sx-cr{display:flex;align-items:center;gap:6px;min-height:44px;padding:2px 12px;} .sx-cr+.sx-cr{box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-cr span{flex:1;min-width:0;} .sx-cr b{display:block;font-size:13.5px;font-weight:600;line-height:1.3;} .sx-cr small{font-size:11px;color:var(--muted);}
 .sx-cr button{flex:none;width:32px;height:32px;border:none;border-radius:9px;background:var(--fill);color:var(--accent);font-size:17px;font-weight:600;line-height:1;cursor:pointer;} .sx-cr button:active{background:var(--fill-2,rgba(120,120,128,.24));} html:not(.fest) #overlay.sx .sx-cr input{flex:none;width:52px;height:32px;padding:0 2px;border:none;border-radius:9px;background:var(--fill);color:var(--fg);font-size:14px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;box-sizing:border-box;} html.sp:not(.fest) #overlay.sx .sx-cr input{font-size:16px;} .sx-cr input::-webkit-inner-spin-button{display:none;}
 .sx-lk{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;box-shadow:inset 0 .5px 0 var(--sep,var(--line));} .sx-lk .sx-tx{flex:1;min-width:0;} .sx-lk b{display:block;font-size:14px;overflow-wrap:anywhere;} .sx-lk small{display:block;color:var(--muted);font-size:11.5px;line-height:1.4;} .sx-lk em{margin-left:6px;padding:1px 5px;border-radius:5px;background:var(--fill);color:var(--muted);font-size:10px;font-style:normal;font-weight:600;white-space:nowrap;} .sx-lk.off b{color:var(--muted);}

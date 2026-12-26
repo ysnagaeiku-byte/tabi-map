@@ -11,6 +11,7 @@
 //   ・1日ごとは1回で10日分をまとめて取り、6時間使い回す（規約では24時間まで）
 //   ・1時間ごとは30分使い回す（規約では1時間まで）。期限の切れた分は、15分ごとの定期の処理（purge）で消す
 //   ・使い回せた分は、回数に数えない
+import { addServer } from "./bill";
 import { BadInput, giveBack, jstDay, json, lim, logResult, readBody, take, tidy, usedOf, type Cap, type Env } from "./app";
 
 const API = "https://weather.googleapis.com/v1/forecast/";
@@ -192,6 +193,7 @@ export async function weather(req: Request, env: Env, now: number, limits: boole
       (await Promise.allSettled(need.map(one))).forEach((r) => {
         if (r.status === "rejected") err ??= r.reason;
       });
+      await addServer(env, now, "wx", asked);
       if (asked < k) await giveBack(env, cap, day, sub, k - asked); // 失敗した分・要らなかった分は数えない
       if (err instanceof WxError && err.code === "auth") await keep(env, "off", 1, now + OFF_MS).run();
     }

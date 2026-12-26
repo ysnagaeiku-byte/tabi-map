@@ -5,6 +5,7 @@
 //   POST    /api/v1/weather            その先の天気（Google Weather API。処理は weather.ts）
 //   GET     /api/v1/weather/limits     同上の上限
 //   GET・PUT /api/v1/caps              アプリの「Google の1日の上限」の全員の値（処理は caps.ts）
+//   GET     /api/v1/bill               今月の費用のもとになる、品目ごとの回数（処理は bill.ts）
 //   POST    /api/v1/pass               版の鍵：管理者の合言葉・通常版の招待リンク（処理は pass.ts）
 //   OPTIONS /api/v1/*                  許可した Origin のプリフライトだけ 204
 //   GET     /health                    稼働の真偽と、キーが登録済みかだけ
@@ -13,6 +14,7 @@
 // アイソクロンの結果は Google の規約に合わせて、ここには残さない（使い回さない）。天気は規約で許された時間より短く残し、同じ地点の問い合わせを減らす。
 // 上限：接続元ごとの1日・全体の1日・全体の1か月。1つの時間につき1回と数える（Google への問い合わせの数と同じ）。
 
+import { addServer, bill } from "./bill";
 import { caps } from "./caps";
 import { pass } from "./pass";
 import { people } from "./people";
@@ -20,6 +22,9 @@ import { weather } from "./weather";
 
 export interface Env {
   DB: D1Database;
+  AI_DB?: D1Database; // ほかの中継サーバーの記録（読むだけ。bill.ts）
+  FLY_DB?: D1Database;
+  TRA_DB?: D1Database;
   GOOGLE_ISO_KEY?: string;
   ADMIN_KEY?: string; // 管理用の合言葉（12文字以上）：管理者の表示・全員の上限・利用回数の一覧・招待リンク
   ALLOWED_ORIGINS?: string;
@@ -247,8 +252,9 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
   const cp = url.pathname === "/api/v1/caps",
     up = url.pathname === "/api/v1/usage",
     ps = url.pathname === "/api/v1/pass",
+    bl = url.pathname === "/api/v1/bill",
     m = /^\/api\/v1\/(?:isochrones|weather)(\/limits)?$/.exec(url.pathname);
-  if (!cp && !up && !ps && !m) return json(404, { error: "not_found" });
+  if (!cp && !up && !ps && !bl && !m) return json(404, { error: "not_found" });
   const origin = allowedOrigin(req, env);
   if (!origin) return json(403, { error: "origin" });
   const ch = cors(origin);
@@ -257,6 +263,7 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
     cap = isoCap(env);
   if (cp) return caps(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (ps) return pass(req, env, now, day, () => subjectOf(req, env, day), ch);
+  if (bl) return bill(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (up) return people(req, env, now, day, () => subjectOf(req, env, day), ch);
   if (!m) return json(404, { error: "not_found" });
   if (url.pathname.startsWith("/api/v1/weather")) {
@@ -298,6 +305,7 @@ export async function handle(req: Request, env: Env, now: number): Promise<Respo
     }
   });
   if (miss.length) await giveBack(env, cap, day, sub, miss.length); // 失敗した問い合わせは回数に入れない
+  await addServer(env, now, "iso", items.length);
   await tidy(env, day, now);
   if (!items.length) {
     if (!(err instanceof UpstreamError)) throw err;

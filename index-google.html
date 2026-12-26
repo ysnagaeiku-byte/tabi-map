@@ -9,7 +9,7 @@
 <meta property="og:title" content="たびマップ(旅行計画サポート)" />
 <meta property="og:description" content="旅行の計画をまとめて。ルート・費用・休憩・行程表に、航空券の検索も。地図で作る旅行計画ツール。" />
 <script>/* アプリの初期化（設定画面から）：開き直した直後、ほかの処理が保存データを読む前に消す。本祭支援ツール（fest_）と鉄道マップ（rail_）の分、発行した共有コードの期限の控え、版の種類と招待リンク、利用回数とその記録の番号は残す */
-(function(){try{var L=localStorage,f=L.getItem('tabimap_reset'),K=['tabi_share_codes','tabi_use','tabi_use_m','tabi_cap_all','tabi_uid','tabi_ulog','tabimap_plan','tabimap_inv'],a=[],i,k;if(!f)return;
+(function(){try{var L=localStorage,f=L.getItem('tabimap_reset'),K=['tabi_share_codes','tabi_use','tabi_use_m','tabi_cap_all','tabi_uid','tabi_ulog','tabi_gm','tabimap_plan','tabimap_inv'],a=[],i,k;if(!f)return;
   if(f==='keep')K.push('tabi_gmap_key','tabi_ai_key','tabi_ai_api','tabi_rakuten_id','tabi_ors_id','tabi_share_db','tabimap_owner','tabimap_pass');
   for(i=0;i<L.length;i++){k=L.key(i);if(/^(tabi_(?!fest_)|tabimap_)/.test(k)&&K.indexOf(k)<0)a.push(k);}
   a.forEach(function(x){L.removeItem(x);});sessionStorage.removeItem('trk_sid');['tabi_layers','tabi_edit','tabi_sync'].forEach(function(n){indexedDB.deleteDatabase(n);});window.__tabiReset=1;}catch(e){}})();
@@ -2446,7 +2446,7 @@ if(__PLAN.m)document.write('<link rel="manifest" href="'+__PLAN.m+'" />');</scri
 <div id="nokey"><div class="box"><h2>たびマップ(旅行計画サポート)</h2><p class="owner-only">この版は <b>Google Maps APIキー</b> が必要です。<br>右上のメニューから「設定」を開きキーを入力してください。</p><p class="guest-only">地図を読み込めませんでした。時間をおいて開き直してください。続く場合は、このリンクを送った人にお知らせください。</p><button class="set-save owner-only" style="max-width:200px;margin:14px auto 0;" onclick="document.getElementById('overlay').classList.add('open')">キーを入力</button></div></div>
 
 <script>/* 本祭支援ツール専用の描画（fest-map.js・約210KB）は、支援ツールのときだけ読み込む。ほかの画面では、本体が名前を見る分だけ空で用意する */
-if(/[?&]m=senshu(?:&|$)/.test(location.search))document.write('<script src="fest-map.js?v=1"><\/script>');
+if(/[?&]m=senshu(?:&|$)/.test(location.search))document.write('<script src="fest-map.js?v=2"><\/script>');
 else (function(W){var f=function(){};
   ['festBase:map','festMapId:','festCampusOn','festWayOn','festFacOn','festOsmOn','festTerrainOn','festIwOpen','festB3dDirty','fest3d:null','festB3d:null','festB3dM:null','festB3dWH:null','festTerrCache:null'].forEach(function(k){var p=k.split(':');W[p[0]]=p.length<2?false:p[1]==='null'?null:p[1];});
   ['FEST_BLD','FEST_PARK','FEST_WAYL','FEST_EVAC','FEST_CAMPUS','FEST_VEH','FEST_VENT','FEST_EMPH_LIGHT','FEST_EMPH_DARK'].forEach(function(k){W[k]=[];});W.festPins={};W.festWayL={};W.FEST_P3D_CAM={};
@@ -2461,7 +2461,7 @@ const FEST_CENTER={lat:35.6100,lng:139.5537}, FEST_ZOOM=17;   // 専修大学 �
 
 if(FEST){   // 同じオリジンでも保存キーを分ける（APIキーとテーマだけ共用）
   try{
-    const raw=window.localStorage, SHARE=['tabi_gmap_key','tabi_theme'];
+    const raw=window.localStorage, SHARE=['tabi_gmap_key','tabi_theme','tabi_gm'];
     const mk=k=>(typeof k==='string'&&k.indexOf('tabi_')===0&&SHARE.indexOf(k)<0)?('fest_'+k):k;
     const shim={getItem:k=>raw.getItem(mk(k)),setItem:(k,v)=>raw.setItem(mk(k),v),removeItem:k=>raw.removeItem(mk(k)),
       clear:()=>raw.clear(),key:i=>raw.key(i),get length(){return raw.length;}};
@@ -2475,7 +2475,7 @@ if(FEST){   // 同じオリジンでも保存キーを分ける（APIキーと�
 const RAIL=!FEST&&/[?&]m=rail(?:&|$)/.test(location.search);   // 鉄道マップ（JR線の経路・運賃計算。Google版を土台に車の機能を外す）
 if(RAIL){   // 保存キーを分ける（APIキーとテーマ・検索履歴・お気に入りは共用）
   try{
-    const raw=window.localStorage, SHARE=['tabi_gmap_key','tabi_theme','tabi_search_hist','tabi_favs','tabi_advsearch'];
+    const raw=window.localStorage, SHARE=['tabi_gmap_key','tabi_theme','tabi_gm','tabi_search_hist','tabi_favs','tabi_advsearch'];
     const mk=k=>(typeof k==='string'&&k.indexOf('tabi_')===0&&SHARE.indexOf(k)<0)?('rail_'+k):k;
     const shim={getItem:k=>raw.getItem(mk(k)),setItem:(k,v)=>raw.setItem(mk(k),v),removeItem:k=>raw.removeItem(mk(k)),
       clear:()=>raw.clear(),key:i=>raw.key(i),get length(){return raw.length;}};
@@ -2511,7 +2511,7 @@ function planSet(p){try{localStorage.setItem('tabimap_owner',p==='owner'?'1':'0'
 let abFlag=false;try{abFlag=localStorage.getItem('tabi_ab')==='1';}catch(e){}
 function abOn(){return OWNER||FEST||RAIL||(abFlag&&!FREE);}
 // 利用規約（terms.js）：ふつうの表示では、同意するまで使えない。本文を変えたら TERMS_VER を新しい日付（同じ日の2回目からは b・c… を付ける）にする（→ もう一度同意をお願いする）
-const TERMS_VER='2026-12-26e';
+const TERMS_VER='2026-12-26f';
 let termsOk=OWNER||FEST||RAIL,termsWait=[];if(!termsOk)try{termsOk=JSON.parse(localStorage.getItem('tabi_terms')||'{}').v===TERMS_VER;}catch(e){}
 function afterTerms(f){if(termsOk)f();else termsWait.push(f);}   // 現在地など、同意のあとに動かすもの
 function termsAgree(){termsOk=true;const d=new Date(),z=n=>String(n).padStart(2,'0');try{localStorage.setItem('tabi_terms',JSON.stringify({v:TERMS_VER,t:d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())}));}catch(e){}
@@ -3290,20 +3290,29 @@ function capUse(){const d=FREE?capDay().slice(0,7):capDay(),u=capGet(FREE?'tabi_
 function capOf(k){return (FREE?[(capGet('tabi_cap_all').free||{})[k],CAP_FREE[k]]:[capGet('tabi_cap_me')[k],(capGet('tabi_cap_all').v||{})[k],CAP_DEF[k]]).find(capOk);}
 const capLeft=k=>Math.max(0,capOf(k)-(capUse()[k]||0)),freeNo=k=>FREE&&capLeft(k)<1;   // freeNo＝無料版で、その機能を呼べない（別のやり方に替える）
 function capAdd(k,n){if(FEST)return;const u=capUse();u[k]=Math.max(0,(u[k]||0)+(n||1));capPut(FREE?'tabi_use_m':'tabi_use',u);useAdd(k,n);}
+// Google が請求する品目（SKU）ごとの、1か月の回数：設定の「今月の費用」のもと。課金される応答だけを数える（0件・見つからないは課金される。断られた・上限・サーバーの不調は課金されない）
+// 月の区切りは Google と同じ、太平洋時間の1日0時（日本時間の17時。夏は16時）。月の途中からでは無料枠の残りが合わないので、2027年1月分から数える。無料版の端末では数えない（回数を送らない約束）
+// 品目：map 地図／im 実写3D／rt ルート／mx 所要時間／dir・dirA 経路（ふつう・渋滞つき）／ts 言葉での検索／ns 周辺の検索／pd・pdA 詳細（基本だけ・電話や評価つき）／ph 写真／geo 住所
+const GM_FROM='2027-01',gmMon=()=>{const p={};new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit'}).formatToParts(Date.now()).forEach(x=>p[x.type]=x.value);return p.year+'-'+p.month;},gmPh=new Set();
+const GM_ON=!!capGet('tabimap_pass').t||(PLAN?!FREE:(v=>!!v.c&&!v.off)(capGet('tabimap_inv'))&&lsGet('tabimap_plan')!=='free');   // 本祭支援ツールと鉄道マップで使った分も同じ請求に入るので、管理者と通常版の端末なら数えておく（送るのは、次にドライブ版を開いたとき）
+function gmAdd(k,n){try{const m=gmMon();if(!GM_ON||m<GM_FROM)return;const G=capGet('tabi_gm'),o=G[m]||(G[m]={});o[k]=(o[k]||0)+(n==null?1:n);Object.keys(G).sort().slice(0,-2).forEach(x=>delete G[x]);capPut('tabi_gm',G);if(USE_ON){clearTimeout(useT);useT=setTimeout(useSend,20000);}}catch(e){}}
+const gmHit=(k,s)=>{if(!/^(REQUEST_DENIED|OVER_(QUERY|DAILY)_LIMIT|UNKNOWN_ERROR|ERROR)$/.test(s))gmAdd(k);},gmHttp=(k,st,n)=>{if(st!==401&&st!==403&&st!==429&&st<500)gmAdd(k,n);};
+function gmPhoto(u){if(!gmPh.has(u)){gmPh.add(u);gmAdd('ph');}}   // 同じ写真の描き直しは、ブラウザーの控えで出るので数えない
+const gmDetail=q=>!q.fields||/rating|phone|website|opening_hours|price_level|review/.test(q.fields.join())?'pdA':'pd';
 // 利用状況の提供（試供・通常版と管理者の端末だけ。規約の「利用状況の提供」）：機能ごとの1日の回数を、名前と端末の番号（でたらめな数字）と一緒に送る。どこへ行ったか・何を検索したかは送らない。
 // 送るのは、その日の合計（足し算ではないので、二重に送っても増えない）。使ってから20秒後と、画面を閉じるとき。受け取る側は iso-worker の people.ts
 const USE_ON=PLAN==='std'||PLAN==='owner',USE_NAME={route:'ルート',place:'場所',geo:'住所',map:'地図',ai:'AI',flight:'航空券',train:'列車',bus:'バス',iso:'到達圏',wx:'天気'};
 let useT=0,useBusy=false;
 const useApi=()=>ISO_API.replace('isochrones','usage'),useWho=()=>lsGet('tabi_name')||(ADM?'管理者':'');
 function useId(){let i=lsGet('tabi_uid');if(!/^[0-9a-f]{32}$/.test(i||''))try{i=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('tabi_uid',i);}catch(e){return '';}return i;}
-function useLog(){const L=capGet('tabi_ulog');return {d:L.d||{},s:L.s||{},hi:L.hi||''};}   // d＝日ごとの回数、s＝送り終えた内容、hi＝送り終えた名前
+function useLog(){const L=capGet('tabi_ulog');return {d:L.d||{},s:L.s||{},hi:L.hi||'',g:L.g||''};}   // d＝日ごとの回数、s＝送り終えた内容、hi＝送り終えた名前、g＝送り終えた、品目ごとの1か月の合計
 function useAdd(k,n){if(!USE_ON)return;const L=useLog(),d=capDay(),o=L.d[d]||(L.d[d]={});o[k]=(o[k]||0)+(n||1);Object.keys(L.d).sort().slice(0,-7).forEach(x=>{delete L.d[x];delete L.s[x];});capPut('tabi_ulog',L);clearTimeout(useT);useT=setTimeout(useSend,20000);}
 async function useSend(end){if(!USE_ON||!termsOk||useBusy)return;const name=useWho(),id=useId();if(!name||!id)return;
-  const L=useLog(),kind=ADM?'owner':'std',hi=name+'|'+kind,ds=Object.keys(L.d).filter(x=>JSON.stringify(L.d[x])!==L.s[x]).slice(-6),days={};if(!ds.length&&L.hi===hi)return;ds.forEach(x=>{days[x]=L.d[x];});useBusy=true;
-  try{const r=await fetch(useApi(),{method:'POST',keepalive:end===true,body:JSON.stringify({id,name,kind,dev:isSp()?'sp':'pc',days}),credentials:'omit',referrerPolicy:'no-referrer'});
-    if(r.ok&&lsGet('tabi_uid')===id){const M=useLog();ds.forEach(x=>{M.s[x]=JSON.stringify(days[x]);});M.hi=hi;capPut('tabi_ulog',M);}}catch(e){}   // 送れなかった分は、次に開いたときに送る
+  const L=useLog(),kind=ADM?'owner':'std',hi=name+'|'+kind,ds=Object.keys(L.d).filter(x=>JSON.stringify(L.d[x])!==L.s[x]).slice(-6),days={},gm=capGet('tabi_gm'),gs=JSON.stringify(gm);if(!ds.length&&L.hi===hi&&(gs===L.g||gs==='{}'))return;ds.forEach(x=>{days[x]=L.d[x];});useBusy=true;
+  try{const r=await fetch(useApi(),{method:'POST',keepalive:end===true,body:JSON.stringify({id,name,kind,dev:isSp()?'sp':'pc',days,gm}),credentials:'omit',referrerPolicy:'no-referrer'});
+    if(r.ok&&lsGet('tabi_uid')===id){const M=useLog();ds.forEach(x=>{M.s[x]=JSON.stringify(days[x]);});M.hi=hi;M.g=gs;capPut('tabi_ulog',M);}}catch(e){}   // 送れなかった分は、次に開いたときに送る
   useBusy=false;}
-async function useForget(){try{const r=await fetch(useApi(),{method:'POST',body:JSON.stringify({id:useId(),forget:true}),credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)return false;['tabi_uid','tabi_ulog'].forEach(k=>localStorage.removeItem(k));return true;}catch(e){return false;}}
+async function useForget(){try{const r=await fetch(useApi(),{method:'POST',body:JSON.stringify({id:useId(),forget:true}),credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)return false;['tabi_uid','tabi_ulog','tabi_gm'].forEach(k=>localStorage.removeItem(k));return true;}catch(e){return false;}}
 if(USE_ON){setTimeout(useSend,8000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')useSend(true);});}
 function capTake(k,n){if(FEST)return true;if((capUse()[k]||0)+(n||1)>capOf(k)){capNote(k);return false;}capAdd(k,n);return true;}
 function capNote(k){if(FREE&&capOf(k)<1)return;let e=document.getElementById('capNote');if(!e){e=document.createElement('div');e.id='capNote';e.setAttribute('role','status');document.body.appendChild(e);}
@@ -3315,11 +3324,11 @@ async function capSync(now){if(FEST)return;const c=capGet('tabi_cap_all');if(!no
   try{const r=await fetch(CAP_API);if(!r.ok)return;const j=await r.json();capPut('tabi_cap_all',{at:Date.now(),v:j.caps||null,free:j.free||null,ready:!!j.ready});}catch(e){}}
 let _geocoder=null;
 // 住所の検索（同じ問い合わせはまとめ、上限を数える）
-function geoAsk(q,cb){memoCall('G'+JSON.stringify(q),f=>{if(!capTake('geo'))return f([],'OVER_QUERY_LIMIT');if(!_geocoder)_geocoder=new google.maps.Geocoder();_geocoder.geocode(q,f);},cb);}
+function geoAsk(q,cb){memoCall('G'+JSON.stringify(q),f=>{if(!capTake('geo'))return f([],'OVER_QUERY_LIMIT');if(!_geocoder)_geocoder=new google.maps.Geocoder();_geocoder.geocode(q,(r,s)=>{gmHit('geo',s);f(r,s);});},cb);}
 function memoPlaces(svc){
   const L=(o,n)=>o?new google.maps.LatLng(o).toUrlValue(n):'',B=b=>b&&b.toUrlValue?b.toUrlValue(4):b?JSON.stringify(b):'';
   const K={textSearch:q=>'T'+[q.query,L(q.location,1),q.radius||'',B(q.bounds),q.type||''].join('|'),nearbySearch:q=>'N'+[q.keyword||'',q.type||'',L(q.location,3),q.radius||'',B(q.bounds)].join('|'),getDetails:q=>'D'+q.placeId+'|'+(q.fields||[]).join()};
-  const o={};Object.keys(K).forEach(m=>o[m]=(q,cb)=>memoCall(K[m](q),f=>capTake('place')?svc[m](q,f):f(m==='getDetails'?null:[],'OVER_QUERY_LIMIT'),cb));return o;}
+  const o={},g=(m,q)=>m==='textSearch'?'ts':m==='nearbySearch'?'ns':gmDetail(q);Object.keys(K).forEach(m=>o[m]=(q,cb)=>memoCall(K[m](q),f=>capTake('place')?svc[m](q,(r,s)=>{gmHit(g(m,q),s);f(r,s);}):f(m==='getDetails'?null:[],'OVER_QUERY_LIMIT'),cb));return o;}
 
 function clearArr(a){a.forEach(m=>m.setMap(null));a.length=0;}
 function llBounds(arr){const b=new google.maps.LatLngBounds();arr.forEach(p=>b.extend({lat:p.lat,lng:p.lng}));return b;}
@@ -3341,7 +3350,7 @@ window.initGMap=function(){
   }
   else mapOpt.styles=LIGHT_STYLE;
   if(!FEST&&baseType==='sat')mapOpt.mapTypeId='hybrid';   // ドライブ版：前回が航空写真なら最初から航空写真で開く
-  map=new google.maps.Map(document.getElementById('map'),mapOpt);
+  map=new google.maps.Map(document.getElementById('map'),mapOpt);gmAdd('map');
   infoWindow=new google.maps.InfoWindow();
   if(FEST){infoWindow.setOptions({disableAutoPan:true});
     ['domready','closeclick','close'].forEach(ev=>infoWindow.addListener(ev,()=>{festIwOpen=(ev==='domready');if(festB3d)setTimeout(()=>festB3d&&festB3d.requestRedraw(),30);}));}   // 試験用：建物などを押しても吹き出しに合わせて地図を動かさない
@@ -3470,7 +3479,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.16.1';
+const APP_VERSION='1.17.0';
 if(!FEST&&!RAIL){const own='<i class="p-'+PLAN+'">'+PLAN_NAME[PLAN]+'</i>';   // バージョンの直前に、版の札（管理者・試供・通常版・試供・無料版）を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3653,7 +3662,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=53';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=54';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL||GATE)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -3676,7 +3685,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
     const fold=op=>{bd.hidden=!op;o.classList.toggle('full',op);row.setAttribute('aria-expanded',op);lbl(op);if(op)bd.scrollTop=0;};
     // 本文を読み込めてから、同意できるようにする
     let ready=false;const load=()=>{sm.textContent='読み込んでいます…';const f=()=>{if(!window.tabiTerms)return bad();ready=true;bd.innerHTML=tabiTerms.html();ck.disabled=false;lbl(false);},bad=()=>{ready=false;sm.textContent='読み込めませんでした。通信を確かめて、もう一度押してください';};
-      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=11';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
+      if(window.tabiTerms)return f();const sc=document.createElement('script');sc.src='terms.js?v=12';sc.onload=f;sc.onerror=()=>{sc.remove();bad();};document.head.appendChild(sc);};
     load();row.onclick=()=>{if(!ready){load();return;}fold(bd.hidden);};
     ck.onchange=chk;if(nm){nm.value=lsGet('tabi_name')||'';nm.oninput=chk;}
     ok.onclick=()=>{if(!ck.checked||!ready||nm&&!who())return;if(nm)try{localStorage.setItem('tabi_name',who());}catch(e){}window.removeEventListener('keydown',key,true);back.forEach(x=>{x.inert=false;});termsAgree();done();};
@@ -4174,7 +4183,7 @@ function placePopupFull(d,place,cat){
   const c=CATS[cat]||{emoji:''};
   const lat=place.geometry.location.lat(),lng=place.geometry.location.lng(),q=encodeURIComponent(d.name||place.name);
   let html='<div class="popup">';
-  if(d.photos&&d.photos[0]){try{html+=`<img src="${d.photos[0].getUrl({maxWidth:280,maxHeight:150})}" style="width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px;">`;}catch(e){}}
+  if(d.photos&&d.photos[0]){try{html+=`<img src="${d.photos[0].getUrl({maxWidth:280,maxHeight:150})}" onload="gmPhoto(this.src)" style="width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px;">`;}catch(e){}}
   html+=`<h3>${escapeHtml(d.name||place.name)}</h3>`;
   if(d.rating)html+=`<div class="meta">★ ${d.rating} （${d.user_ratings_total||0}件）</div>`;
   if(d.opening_hours){const on=d.opening_hours.open_now;const wt=(d.opening_hours.weekday_text||[])[(new Date().getDay()+6)%7];html+=`<div class="meta">${on?'<span class="oh open">● 営業中</span>':'<span class="oh closed">● 営業時間外</span>'}${wt?(' ・ '+escapeHtml(wt.replace(/^[^:：]+[:：]\s*/,''))):''}</div>`;}
@@ -5318,7 +5327,7 @@ async function routesApiFetch(body,key){
   if(!e||Date.now()-e.at>MEMO_RT){
     if(!capTake('route'))throw Object.assign(new Error('ルートの計算は、上限に達しました'),{cap:true});
     e={at:Date.now(),p:(async()=>{
-      const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':ROUTES_API_FIELDS},body:b});
+      const res=await fetch('https://routes.googleapis.com/directions/v2:computeRoutes',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':ROUTES_API_FIELDS},body:b});gmHttp('rt',res.status);
       const t=await res.text();let j={};try{j=JSON.parse(t);}catch(x){}
       if(!res.ok||!j.routes||!j.routes.length)throw new Error((j.error&&j.error.message)||('Routes API HTTP '+res.status));
       return t;})()};
@@ -5460,7 +5469,7 @@ async function festGateDur(P,gates,toCampus,key){   // 構外の地点と各出�
       headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'originIndex,destinationIndex,duration,distanceMeters,condition'},
       body:JSON.stringify({origins:(toCampus?[P]:gates).map(wp),destinations:(toCampus?gates:[P]).map(wp),travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE'})});
     const j=await res.json();
-    if(res.ok&&Array.isArray(j)){const out=gates.map(()=>Infinity);
+    if(res.ok&&Array.isArray(j)){gmAdd('mx',j.length);const out=gates.map(()=>Infinity);
       j.forEach(x=>{if(x.condition&&x.condition!=='ROUTE_EXISTS')return;const k=toCampus?(x.destinationIndex||0):(x.originIndex||0);out[k]=parseDur(x.duration);});
       if(out.some(isFinite))return out;}
   }catch(e){console.warn('route matrix',e);}
@@ -5646,7 +5655,7 @@ function computeRouteLegacy(fellback){
   const sq=routeSeq;updatePrefHint();showStatus('Googleでルート計算中…',true);
   const svc=new google.maps.DirectionsService();
   const LL=p=>{const q=rtLL(p);return {lat:q.lat,lng:q.lng};},wp=points.slice(1,-1).map(p=>({location:LL(p),stopover:true}));
-  svc.route({origin:LL(points[0]),destination:LL(points[points.length-1]),waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{
+  svc.route({origin:LL(points[0]),destination:LL(points[points.length-1]),waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{gmHit('dirA',status);
     if(sq!==routeSeq)return;routeBusy=false;
     if(status!=='OK'||!res.routes||!res.routes[0]){if(!FEST&&!RAIL&&lastDistanceKm==null)routeHold();showStatus('ルート取得失敗: '+status,false);hideStatusLater();return;}
     const r=res.routes[0],legs=r.legs;
@@ -8958,7 +8967,7 @@ function showEvacResult(){ // 選択中の移動手段で「約10分圏内の最
 }
 function evacRouteTo(dest,mode,color,weight,metaId,setPl){ // DirectionsServiceで経路描画＋所要をmetaへ。失敗時は直線点線
   const modeL=mode==='WALKING'?'徒歩':'車';capAdd('route');
-  new google.maps.DirectionsService().route({origin:evacOrigin,destination:{lat:dest.lat,lng:dest.lng},travelMode:google.maps.TravelMode[mode]},(res,status)=>{
+  new google.maps.DirectionsService().route({origin:evacOrigin,destination:{lat:dest.lat,lng:dest.lng},travelMode:google.maps.TravelMode[mode]},(res,status)=>{gmHit('dir',status);
     const meta=document.getElementById(metaId);
     if(status==='OK'&&res&&res.routes[0]){const leg=res.routes[0].legs[0];setPl(new google.maps.Polyline({path:res.routes[0].overview_path,strokeColor:color,strokeWeight:weight,strokeOpacity:.9,map,zIndex:9}));if(meta)meta.innerHTML='<b>'+modeL+'</b>：約'+leg.duration.text+'・'+leg.distance.text;}
     else{setPl(new google.maps.Polyline({path:[evacOrigin,{lat:dest.lat,lng:dest.lng}],strokeOpacity:0,map,zIndex:8,icons:[{icon:{path:'M 0,-1 0,1',strokeColor:color,strokeOpacity:1,scale:3},offset:'0',repeat:'12px'}]}));if(meta)meta.textContent='（'+modeL+'経路を取得できませんでした。直線方向を表示）';}
@@ -9164,7 +9173,7 @@ document.getElementById('depTime').value=nowLocal();detShow(false);
 if(!GATE)bootGoogle();   // 合言葉・招待リンクを確かめている間は読み込まない（確かめたあとに開き直すので、地図の読み込みは1回で済む）
 // PWA: Service Worker 登録（HTTPS/localhost のみ有効。失敗は無視）
 if(!FEST&&!RAIL){window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.tabiInstallEv=e;});window.addEventListener('appinstalled',()=>{window.tabiInstallEv=null;showStatus('たびマップをアプリとして追加しました',false);hideStatusLater();});}   // アプリとして追加：設定画面のボタンで使う
-if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});if(FEST&&window.caches)navigator.serviceWorker.ready.then(()=>caches.match('fest-map.js?v=1')).then(h=>h||fetch('fest-map.js?v=1')).catch(()=>{});});}   // 本祭支援ツール：別ファイルにした描画も、オフラインで開けるように保存しておく
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});if(FEST&&window.caches)navigator.serviceWorker.ready.then(()=>caches.match('fest-map.js?v=2')).then(h=>h||fetch('fest-map.js?v=2')).catch(()=>{});});}   // 本祭支援ツール：別ファイルにした描画も、オフラインで開けるように保存しておく
 
 const WX_POINTS={
 "東京都":[["千代田区",35.685,139.7514],["世田谷区",35.6465,139.6532],["練馬区",35.7551,139.6585],["大田区",35.5613,139.716],["足立区",35.7749,139.8044],["板橋区",35.7512,139.7092],["杉並区",35.6995,139.6364],["八王子市",35.6664,139.316]],
@@ -9823,9 +9832,9 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="pass.js?v=1"><\/script>');if(!FEST&&!RAIL&&!GATE)document.write('<script src="ai-advisor.js?v=28"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=14"><\/script><script src="transit-search.js?v=7"><\/script><script src="road-wx.js?v=12"><\/script><script src="road-search.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="pass.js?v=1"><\/script>');if(!FEST&&!RAIL&&!GATE)document.write('<script src="ai-advisor.js?v=29"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=14"><\/script><script src="transit-search.js?v=7"><\/script><script src="road-wx.js?v=12"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL&&!GATE)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=18','img-export.js?v=35'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL&&!GATE)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=19','img-export.js?v=36'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=7"><\/script>');</script>
 </body>
 </html>

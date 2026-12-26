@@ -1,12 +1,14 @@
 // 利用者ごとの、1日の利用回数：試供・通常版（友人）と管理者の端末から受け取り、管理者だけが見る
 //
 //   POST /api/v1/usage   {id, name, kind:"std"|"owner", dev:"sp"|"pc", days:{"2026-12-26":{route:3,…}}}   その日の合計を送る（足し算ではなく、大きいほうを残す＝二重に送っても増えない）
+//                        gm:{"2027-01":{rt:3,…}} を付けると、Google の品目ごとの1か月の合計も残す（bill.ts）
 //   POST /api/v1/usage   {id, forget:true}                                                             その端末の記録をすべて消す
 //   GET  /api/v1/usage?days=30   Authorization: Bearer <管理用の合言葉>                                 一覧（端末の番号そのものは返さない）
 //
 // 持つのは、名前・種類・端末の種類・日ごとの回数だけ。場所・検索した言葉・位置・IPアドレスは受け取らないし、残さない。90日で消す。
 
 import { add, BadInput, jstDay, json, logResult, readBody, sha, type Env } from "./app";
+import { FROM, keepDevice, ptMonth, shift, SKUS } from "./bill";
 import { gate } from "./caps";
 
 export const KINDS = ["route", "place", "geo", "map", "ai", "flight", "train", "bus", "iso", "wx"] as const;
@@ -22,6 +24,29 @@ interface Report {
   kind: string;
   dev: string;
   days: [string, [string, number][]][];
+  gm: [string, [string, number][]][];
+}
+/** 品目ごとの1か月の合計。今月と先月の分だけ。数え始める前の月は捨てる */
+function parseGm(v: unknown, now: number): Report["gm"] {
+  if (v === undefined) return [];
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new BadInput("gm");
+  const es = Object.entries(v as Record<string, unknown>),
+    cur = ptMonth(now + 3600_000), // 端末の時計が少し進んでいてもよいように
+    old = shift(ptMonth(now), -1);
+  if (es.length > 3) throw new BadInput("gm");
+  return es
+    .map(([mon, u]) => {
+      if (!/^\d{4}-\d\d$/.test(mon) || mon > cur || !u || typeof u !== "object" || Array.isArray(u)) throw new BadInput("mon");
+      return [
+        mon,
+        Object.entries(u as Record<string, unknown>).map(([k, n]) => {
+          if (!(SKUS as readonly string[]).includes(k)) throw new BadInput("k");
+          if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > MAX_N) throw new BadInput("n");
+          return [k, n] as [string, number];
+        }),
+      ] as [string, [string, number][]];
+    })
+    .filter(([mon]) => mon >= old && mon >= FROM);
 }
 export function parseReport(b: Record<string, unknown>, now: number): Report {
   const id = idOf(b),
@@ -40,6 +65,7 @@ export function parseReport(b: Record<string, unknown>, now: number): Report {
     name,
     kind: b.kind,
     dev: b.dev,
+    gm: parseGm(b.gm, now),
     days: es.map(([day, u]) => {
       if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < lo || day > hi || !u || typeof u !== "object" || Array.isArray(u)) throw new BadInput("day");
       return [
@@ -93,7 +119,7 @@ export async function people(req: Request, env: Env, now: number, day: string, s
     if (used >= POST_IP) return json(429, { error: "daily_limit" }, ch);
     if (b.forget === true) {
       const id = idOf(b);
-      await env.DB.batch([add(env, day, sub, 1), env.DB.prepare("DELETE FROM uselog WHERE id = ?1").bind(id), env.DB.prepare("DELETE FROM people WHERE id = ?1").bind(id)]);
+      await env.DB.batch([add(env, day, sub, 1), env.DB.prepare("DELETE FROM uselog WHERE id = ?1").bind(id), env.DB.prepare("DELETE FROM gmlog WHERE id = ?1").bind(id), env.DB.prepare("DELETE FROM people WHERE id = ?1").bind(id)]);
       logResult("usage", "forget");
       return json(200, { ok: true }, ch);
     }
@@ -104,6 +130,7 @@ export async function people(req: Request, env: Env, now: number, day: string, s
       add(env, day, sub, 1),
       env.DB.prepare("INSERT INTO people (id, name, kind, dev, first, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?5) ON CONFLICT(id) DO UPDATE SET name = ?2, kind = ?3, dev = ?4, seen = ?5").bind(r.id, r.name, r.kind, r.dev, now),
       ...r.days.flatMap(([d, u]) => u.map(([k, n]) => env.DB.prepare("INSERT INTO uselog (day, id, k, n) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(day, id, k) DO UPDATE SET n = MAX(n, ?4)").bind(d, r.id, k, n))),
+      ...keepDevice(env, r.id, r.gm),
       ...(Math.random() < 0.05 ? purgePeople(env, now) : []),
     ]);
     return json(200, { ok: true }, ch);

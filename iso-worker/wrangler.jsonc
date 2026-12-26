@@ -11,7 +11,11 @@
       // `wrangler d1 create tabimap-iso --location=apac` で作成。UUID は秘密ではない
       "database_id": "02655cbc-46a9-4b7b-835d-8e369be29193",
       "migrations_dir": "migrations"
-    }
+    },
+    // ほかの中継サーバーの記録。今月の費用のために読むだけ（bill.ts）
+    { "binding": "AI_DB", "database_name": "tabimap-advisor", "database_id": "b6b28c4e-6bbf-4315-b4ca-8c06de0e0e5b" },
+    { "binding": "FLY_DB", "database_name": "tabimap-flight", "database_id": "41800fe3-a701-4904-88e1-ef175b3f949a" },
+    { "binding": "TRA_DB", "database_name": "tabimap-transit", "database_id": "64980506-ac78-4a61-b49f-dae57d2d0efe" }
   ],
   "vars": {
     // 呼び出しを許すページの Origin（カンマ区切り）
@@ -25,7 +29,7 @@
     "WX_TOTAL": "400",
     "WX_MONTH": "9000"
   },
-  // 期限の切れた予報を消す
+  // 期限の切れた予報を消す・月の初めの為替を控える
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

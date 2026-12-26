@@ -217,7 +217,7 @@ async function festP3dOpen(){
     const mapEl=document.getElementById('map');mapEl.parentNode.insertBefore(fest3dBox,mapEl.nextSibling);
     fest3d=new Map3DElement(Object.assign({mode:'HYBRID'},FEST_P3D_CAM,{heading:festP3dHeading()}));
     try{fest3d.addEventListener('gmp-tiltchange',festTiltUi);}catch(e){}
-    fest3dBox.appendChild(fest3d);
+    fest3dBox.appendChild(fest3d);if(typeof gmAdd==='function')gmAdd('im');
     const P=a=>a.map(p=>({lat:p[0],lng:p[1]}));
     const line=(path,color,w,outer)=>{const o={path,strokeColor:color,strokeWidth:w,altitudeMode:'CLAMP_TO_GROUND',drawsOccludedSegments:true};
       if(outer){o.outerColor=outer;o.outerWidth=0.6;}fest3d.append(new Polyline3DElement(o));};

@@ -222,6 +222,7 @@ function render(){
   log.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>undo(b.dataset.undo));
   log.querySelectorAll('[data-fl]').forEach(b=>b.onclick=async()=>{if(busy||S.flOn===b.dataset.fl||!window.flightSearch)return;busy=true;b.disabled=true;try{await addFlight({flight_id:b.dataset.fl});}finally{busy=false;render();}});
   log.querySelectorAll('[data-fls]').forEach(b=>b.onclick=()=>{if(busy)return;close();flightSearch.ai.show(b.dataset.fls);});
+  log.querySelectorAll('.ai-card img').forEach(img=>{if(img.complete&&img.naturalWidth)gmPhoto(img.src);else img.addEventListener('load',()=>gmPhoto(img.src),{once:true});});
   log.querySelectorAll('.ai-card img').forEach(img=>img.onerror=()=>{const ph=img.parentNode;img.remove();if(ph)ph.classList.add('none');});
   log.querySelectorAll('.ai-card').forEach(c=>{const go=e=>{if(e.target.closest('a'))return;const n=+c.dataset.n;if(!S.pins.some(p=>p.number===n))return;if(window.innerWidth<700)close();window.aiAdvisor.focus(n);};c.onclick=go;c.onkeydown=e=>{if(e.key==='Enter')go(e);};});
   log.querySelectorAll('[data-show]').forEach(b=>b.onclick=showRoute);
@@ -398,6 +399,7 @@ async function driveTimes(inp){
     body:JSON.stringify({origins:[wp(o)],destinations:dests.map(wp),travelMode:'DRIVE',routingPreference:'TRAFFIC_AWARE',languageCode:'ja'})});
   const j=await r.json().catch(()=>null);
   if(!r.ok||!Array.isArray(j))return {error:'所要時間を取得できませんでした'};
+  gmAdd('mx',j.length);
   const out=dests.map(d=>({place_id:d.place_id,name:d.name,minutes:null,km:null}));
   j.forEach(x=>{const k=x.destinationIndex||0;if(!out[k])return;if(x.condition&&x.condition!=='ROUTE_EXISTS'){out[k].note='車で行けるルートが見つかりません';return;}
     out[k].minutes=Math.round(parseDur(x.duration)/60);out[k].km=Math.round((x.distanceMeters||0)/100)/10;});
