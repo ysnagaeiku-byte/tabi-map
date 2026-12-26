@@ -1,6 +1,7 @@
 // たびマップ アイソクロンマップと、その先の天気・利用回数の記録：Google Isochrones API・Weather API への中継（Cloudflare Workers + D1）の入口。処理は app.ts
 import { handle, json, logResult, type Env } from "./app";
 import { billCron, purgeBill } from "./bill";
+import { bqCron } from "./gcp";
 import { purge } from "./weather";
 import { purgeInvites } from "./pass";
 import { purgePeople } from "./people";
@@ -19,5 +20,6 @@ export default {
     await purge(env, Date.now());
     await env.DB.batch([...purgePeople(env, Date.now()), ...purgeInvites(env, Date.now()), ...purgeBill(env, Date.now())]);
     await billCron(env, Date.now());
+    await bqCron(env, Date.now());
   },
 } satisfies ExportedHandler<Env>;

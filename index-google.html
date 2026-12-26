@@ -3479,7 +3479,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.17.0';
+const APP_VERSION='1.18.0';
 if(!FEST&&!RAIL){const own='<i class="p-'+PLAN+'">'+PLAN_NAME[PLAN]+'</i>';   // バージョンの直前に、版の札（管理者・試供・通常版・試供・無料版）を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -9834,7 +9834,7 @@ function taxiToggleEnabled(){
 </script>
 <script>if(!FEST&&!RAIL)document.write('<script src="pass.js?v=1"><\/script>');if(!FEST&&!RAIL&&!GATE)document.write('<script src="ai-advisor.js?v=29"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=14"><\/script><script src="transit-search.js?v=7"><\/script><script src="road-wx.js?v=12"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
-if(!FEST&&!RAIL&&!GATE)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=19','img-export.js?v=36'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
+if(!FEST&&!RAIL&&!GATE)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=20','img-export.js?v=36'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=7"><\/script>');</script>
 </body>
 </html>

@@ -1,13 +1,14 @@
 // 今月の費用（概算）：Google が請求する品目（SKU）ごとの、全員の1か月の回数をまとめる。管理者だけが見る
 //
 //   GET /api/v1/bill   Authorization: Bearer <管理用の合言葉か、端末の印>
-//     → {from, start0, now, months:[今月, 先月], flightAll, fx}
+//     → {from, start0, now, months:[今月, 先月], flightAll, bq}   bq＝Google の請求データ（gcp.ts）
 //
 // 月の区切りは Google の請求と同じ、太平洋時間の1日0時（日本時間の17時。夏は16時）。無料枠もこの時刻に戻る。
 // 端末で数えた分（地図・ルート・検索など）は people.ts が受け取る。ここで数えるのは、中継サーバーが直接 Google に聞く分（到達圏・天気）。
 // AI・航空券・列車・バスは、それぞれの中継サーバーの記録（D1）を読むだけで、書き込まない。
 import { json, type Env } from "./app";
 import { gate } from "./caps";
+import { bqOf } from "./gcp";
 
 /** 端末から受け取る品目：地図・実写3D・ルート・所要時間・経路（ふつう／渋滞つき）・場所の検索・周辺の検索・詳細（基本だけ／電話や評価つき）・写真・住所 */
 export const SKUS = ["map", "im", "rt", "mx", "dir", "dirA", "ts", "ns", "pd", "pdA", "ph", "geo"] as const;
@@ -107,5 +108,5 @@ export async function bill(req: Request, env: Env, now: number, day: string, sub
       }),
     );
   const fa = await one<{ n: number }>(env.FLY_DB, "SELECT COALESCE(SUM(n), 0) AS n FROM usage WHERE subject = 'all'");
-  return json(200, { from: FROM, start0: startOf(FROM), now, months, flightAll: fa?.n ?? null }, ch);
+  return json(200, { from: FROM, start0: startOf(FROM), now, months, flightAll: fa?.n ?? null, bq: await bqOf(env) }, ch);
 }

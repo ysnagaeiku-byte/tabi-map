@@ -26,6 +26,7 @@ export interface Env {
   FLY_DB?: D1Database;
   TRA_DB?: D1Database;
   GOOGLE_ISO_KEY?: string;
+  GOOGLE_BILLING_KEY?: string; // 請求データを読むだけのサービスアカウントの鍵（JSON の中身。gcp.ts）
   ADMIN_KEY?: string; // 管理用の合言葉（12文字以上）：管理者の表示・全員の上限・利用回数の一覧・招待リンク
   ALLOWED_ORIGINS?: string;
   DAILY_PER_IP?: string;
