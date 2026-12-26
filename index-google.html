@@ -511,7 +511,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   .wx-hr:last-child{border-bottom:none;}
   .wx-hr-t{flex:0 0 42px;font-weight:800;color:var(--fg);} .wx-hr-w{flex:1;font-weight:700;} .wx-hr-tm{flex:0 0 40px;text-align:right;font-weight:800;color:var(--fg);} .wx-hr-p{flex:0 0 46px;text-align:right;color:#1c7ed6;font-weight:700;}
   .wx-src{font-size:10.5px;color:var(--muted);margin-top:8px;text-align:right;}
-  #rsHold{display:none;width:100%;min-height:42px;margin:8px 0 10px;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;cursor:pointer;} #rsHold.show{display:block;}
+  #rsHold{display:none;width:100%;min-height:46px;margin:10px 0 2px;position:sticky;bottom:0;z-index:2;border:none;border-radius:12px;background:var(--accent);color:#fff;font-size:14px;font-weight:700;cursor:pointer;} #rsHold.show{display:block;} #rsHold:disabled,#calcFab:disabled{opacity:.6;cursor:default;} #calcFab{display:none;position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:1002;white-space:nowrap;} #calcFab.show{display:flex;} html:not(.fest):not(.rail) #calcFab{background:var(--accent) !important;color:#fff !important;} #rsHold.show{box-shadow:0 -6px 10px 4px var(--surface),0 14px 0 0 var(--surface);} #rsDetails.pre>*:not(.rs-opts):not(.dep-row):not(#timeModeHint){display:none !important;}
   #capNote{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 116px);transform:translateX(-50%);z-index:3500;display:none;align-items:center;gap:10px;box-sizing:border-box;width:max-content;max-width:min(580px,calc(100vw - 24px));padding:11px 8px 11px 15px;border-radius:14px;background:var(--bg);color:var(--fg);box-shadow:0 6px 24px rgba(0,0,0,.24);font-size:13px;line-height:1.45;}
   #capNote.show{display:flex;} #capNote b{display:block;font-weight:700;} #capNote small{color:var(--muted);font-size:11.5px;} #capNote button{flex:none;border:none;border-radius:9px;background:var(--fill,rgba(120,120,128,.14));color:var(--fg);font:inherit;font-size:12px;font-weight:600;min-height:32px;padding:0 11px;cursor:pointer;} #capNote [data-x]{background:none;padding:0 8px;color:var(--muted);}
   #nokey{position:fixed;inset:0;z-index:3000;display:none;align-items:center;justify-content:center;background:var(--bg);padding:24px;text-align:center;}
@@ -2194,6 +2194,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <button class="fab ghost" id="locBtn" title="現在地へ"><svg class="svgi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.6"/><path d="M12 1.6V4M12 20v2.4M1.6 12H4M20 12h2.4"/></svg></button>
   <button class="fab primary" id="researchBtn">このエリアを検索</button>
 </div>
+<button type="button" class="fab primary" id="calcFab">ルートを計算する</button>
 <button id="bufClear">◎ 距離円を消去</button>
 <button id="isoClearFab">アイソクロンマップを消去</button>
 <div id="spBar" aria-hidden="true"></div>
@@ -2276,7 +2277,6 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <div id="ptList" class="pt-list"></div>
   <div class="rs-btns"><button id="useLoc">現在地を追加</button><button id="reverse">⇅ 反転</button><button id="optBtn" title="複数経由地を最も効率の良い順に並べ替え">最適順</button></div>
   <div class="rs-hint">検索・<span class="tap2">ダブルタップ</span>・現在地で地点を追加</div>
-  <button type="button" id="rsHold">ルートを計算する</button>
   <div id="rsDetails" style="display:none;">
   <div id="altSel" style="display:none;margin-bottom:10px;"></div>
   <div class="rs-section" style="border-top:none;padding-top:0;margin-top:0;">
@@ -2345,6 +2345,7 @@ addEventListener('storage',function(e){if(e.key==='tabimap_reset'&&e.newValue&&!
   <div class="rs-section" id="rwxSec" style="display:none;"><div id="rwxBox"></div></div>
   <div class="rs-section" id="itinSec" style="display:none;"><div id="itinerary"></div></div>
   </div>
+  <button type="button" id="rsHold">ルートを計算する</button>
   </div>
 </div>
 
@@ -3405,7 +3406,7 @@ const tabsEl=document.getElementById('tabs');
 const TAP2=(!FEST&&matchMedia('(hover:hover) and (pointer:fine)').matches)?'ダブルクリック':'ダブルタップ';   // PC は「ダブルクリック」と案内する
 if(!FEST&&!RAIL&&innerWidth<=480)document.getElementById('topSearch').placeholder='場所・道路を検索';   // 狭い画面で「検…」と切れるのを防ぐ
 // アプリのバージョン（セマンティックバージョニング：互換が切れる変更.機能の追加.修正）。上げるときはここだけを直し、CHANGELOG.md に書き足す
-const APP_VERSION='1.13.0';
+const APP_VERSION='1.14.0';
 if(!FEST&&!RAIL){const own=OWNER?'<i>管理者</i>':'';   // 管理者の表示では、バージョンの直前に「管理者」の札を付ける
   document.getElementById('appVer').innerHTML=own+'V'+APP_VERSION;document.getElementById('spMark').innerHTML=own+'V'+APP_VERSION+' for smartphone';}
 const isSp=()=>document.documentElement.classList.contains('sp');   // スマホ版（使える機能を絞った画面）
@@ -3588,7 +3589,7 @@ function toggleIsoVisible(){isoVisible=!isoVisible;isoShapes.forEach(s=>s.setMap
   b.addEventListener('click',()=>{try{const ta=document.getElementById('topActions');if(ta)ta.classList.remove('open');}catch(e){}
     try{localStorage.setItem('tabi_help_hint','1');const h=document.getElementById('helpHint');if(h)h.remove();}catch(e){}
     if(window.tabiHelp){tabiHelp.open();return;}
-    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=48';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
+    if(!ld)ld=new Promise((ok,ng)=>{const sc=document.createElement('script');sc.src='help.js?v=49';sc.onload=ok;sc.onerror=()=>{ld=null;ng();};document.head.appendChild(sc);});
     ld.then(()=>window.tabiHelp&&tabiHelp.open()).catch(()=>{showStatus('ヘルプを読み込めませんでした。通信を確かめてください',false);hideStatusLater();});});
   // 初めて開いた人に1回だけ：ヘルプの場所を短く知らせる（PC＝？ボタン／スマホ＝≡メニューの中）
   if(FEST||RAIL)return;let seen=null,said='1';try{seen=localStorage.getItem('tabi_help_hint');said=localStorage.getItem('tabi_sp_notice');}catch(e){}
@@ -4462,7 +4463,7 @@ document.getElementById('isoClearFab').onclick=clearIso;
 // ===== ルート =====
 const routeSheet=document.getElementById('routeSheet');
 function lonePending(){return points.length===1&&points[0].role==='dest';}   // 目的地だけが決まっている（出発地は未設定）
-function addPoint(lat,lng,label){touchDepTime();const np={lat:+lat.toFixed(6),lng:+lng.toFixed(6),label:label||null,stay:0};if(lonePending())points.unshift(np);else if(!flyPut(np,true))points.push(np);renderPoints();if(points.length>=2)computeRoute();else map.panTo({lat,lng});}
+function addPoint(lat,lng,label){touchDepTime();const np={lat:+lat.toFixed(6),lng:+lng.toFixed(6),label:label||null,stay:0};if(lonePending())points.unshift(np);else if(!flyPut(np,true))points.push(np);renderPoints();if(points.length>=2)routeEdit();else map.panTo({lat,lng});}
 // 地図ダブルタップからの追加：逆ジオコーディングで陸地判定（海上・領域外はピンを立てさせない）
 function addPointMap(lat,lng){
   showStatus('地点を確認中…',true);
@@ -4525,7 +4526,7 @@ function flyPut(p,end){if(!flyOn())return null;const n=points.length,gs=[];let s
   return p;}
 function dropPoint(i){if(FLYX&&window.flightSearch&&(flyAt(i)||flyAt(i-1)))flightSearch.unlink(points,i,true);else points.splice(i,1);
   if(i===0&&points.length===1)points[0].role='dest';}   // 出発地を消して1件だけ残ったら目的地
-window.flyOff=function(i){if(!flyAt(i))return;infoWindow.close();flightSearch.unlink(points,i,false);renderPoints();if(points.length>=2)computeRoute();else computeRoute();showStatus('行程から外しました。レイヤーから、もう一度ルートに追加できます',false);hideStatusLater();};
+window.flyOff=function(i){if(!flyAt(i))return;infoWindow.close();flightSearch.unlink(points,i,false);renderPoints();routeEdit();showStatus('行程から外しました。レイヤーから、もう一度ルートに追加できます',false);hideStatusLater();};
 // 並べ替え：便でつながった空港どうしは、ひとまとまりで動かす
 function movePoint(i,dr){const bl=[];points.forEach((p,k)=>{if(k&&flyAt(k-1))bl[bl.length-1].push(p);else bl.push([p]);});
   const b=bl.findIndex(x=>x.includes(points[i])),j=b+dr;if(j<0||j>=bl.length)return false;[bl[b],bl[j]]=[bl[j],bl[b]];points=bl.flat();return true;}
@@ -4577,7 +4578,7 @@ function renderPoints(){
     else if(isOrig){m=zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:pinIcon(color,1.3),label:{text:roleShort(label),fontSize:'10px',color:'#fff',fontWeight:'700'},title:IS_TOUCH?'':'ドラッグで移動',zIndex:30}));} // タッチ端末は誤操作防止でドラッグ無効
     else{const num=label.replace('経由地','').replace('目的地','').replace('宿泊地','');   // 経由地・目的地は番号だけを真円に
       m=zoomPin(new google.maps.Marker({position:{lat:p.lat,lng:p.lng},map,draggable:!IS_TOUCH,icon:stopIcon(color),label:{text:num,fontSize:(num.length>1?'9.5px':'11px'),color:'#fff',fontWeight:'700'},title:IS_TOUCH?label:label+'（ドラッグで移動）',zIndex:31}),false,.78);}
-    if(!IS_TOUCH)m.addListener('dragend',ev=>{points[i]=Object.assign({lat:+ev.latLng.lat().toFixed(6),lng:+ev.latLng.lng().toFixed(6),label:p.label,stay:p.stay||0,role:p.role},p.fly?{fly:p.fly}:{});renderPoints();computeRoute();});
+    if(!IS_TOUCH)m.addListener('dragend',ev=>{points[i]=Object.assign({lat:+ev.latLng.lat().toFixed(6),lng:+ev.latLng.lng().toFixed(6),label:p.label,stay:p.stay||0,role:p.role},p.fly?{fly:p.fly}:{});renderPoints();routeEdit();});
     m.addListener('click',()=>openRoutePointPopup(i,m)); // 出発/経由/目的ピンをクリック→情報・距離円・アイソクロンマップ
     routeMarkers.push(m);
     const isMid=(i>0&&!isLast); // 中間地点＝滞在時間＋経由/目的の切替が可能
@@ -4587,11 +4588,11 @@ function renderPoints(){
     list.appendChild(row);
     const fl=!isLast&&flyAt(i);if(fl){const t=flyTxt(fl),fr=document.createElement('div');fr.className='pt-fly';fr.innerHTML=`${FLY_SVG}<span><b>${t.dep} → ${t.arr}</b><small>${t.day} ${escapeHtml(fl.n)}</small></span><button type="button" class="pt-fx" data-i="${i}" aria-label="この便を行程から外す" title="この便を行程から外す">✕</button>`;list.appendChild(fr);}
   });
-  list.querySelectorAll('.pt-del').forEach(b=>b.onclick=()=>{dropPoint(+b.dataset.i);renderPoints();computeRoute();});
+  list.querySelectorAll('.pt-del').forEach(b=>b.onclick=()=>{dropPoint(+b.dataset.i);renderPoints();routeEdit();});
   list.querySelectorAll('.pt-fx').forEach(b=>b.onclick=()=>flyOff(+b.dataset.i));
   list.querySelectorAll('.pt-buf').forEach(inp=>inp.onchange=()=>{const f=flyAt(+inp.dataset.i);if(!f)return;f.b=Math.max(5,Math.min(600,parseInt(inp.value)||60));inp.value=f.b;updateCost();persistState();});
   list.querySelectorAll('.pt-role').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(!points[i])return;const cur=computePointRoles()[i];points[i].role=(FEST||RAIL)?((cur.indexOf('目的')===0)?'via':'dest'):(cur.indexOf('宿泊')===0?'via':cur.indexOf('目的')===0?'lodge':'dest');if(points[i].role==='lodge'||cur.indexOf('宿泊')===0)points[i].depOv=null;renderPoints();renderItinerary();updateCost();persistState();});
-  list.querySelectorAll('.pt-mv').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,dr=+b.dataset.d,j=i+dr;if(j<0||j>=points.length)return;if(flyOn()){if(!movePoint(i,dr))return;}else{const t=points[i];points[i]=points[j];points[j]=t;}renderPoints();computeRoute();});
+  list.querySelectorAll('.pt-mv').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,dr=+b.dataset.d,j=i+dr;if(j<0||j>=points.length)return;if(flyOn()){if(!movePoint(i,dr))return;}else{const t=points[i];points[i]=points[j];points[j]=t;}renderPoints();routeEdit();});
   list.querySelectorAll('.pt-stay-in').forEach(inp=>inp.onchange=()=>{const i=+inp.dataset.i;if(points[i]){points[i].stay=Math.max(0,Math.min(600,parseInt(inp.value)||0));points[i].depOv=null;renderItinerary();updateCost();persistState();}});
   persistState();
 }
@@ -4604,9 +4605,9 @@ function openRoutePointPopup(i,m){
   const html=`<div class="popup"><h3>${escapeHtml(nm)}</h3><div class="meta"><span class="${roleCls(role)}" style="display:inline-block;background:${color};color:#fff;font-weight:800;font-size:10px;border-radius:4px;padding:1px 6px;margin-right:4px;">${role}</span> ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</div><div class="links">${circleIsoBtns(p.lat,p.lng,p.label||role)}<button class="pin-del-btn" onclick="window.delRoutePoint(${i})">この地点を削除</button></div></div>`;
   openInfo(m,html);
 }
-window.delRoutePoint=function(i){infoWindow.close();dropPoint(i);renderPoints();if(points.length>=2)computeRoute();else{clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');document.getElementById('rsPeek').classList.remove('show');}};
+window.delRoutePoint=function(i){infoWindow.close();dropPoint(i);renderPoints();if(points.length>=2)routeEdit();else{clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');document.getElementById('rsPeek').classList.remove('show');}};
 let routeCas2=[];   // 2つ目以降の車の区間の縁取り（便を挟む行程）
-function clearRouteLine(){clearArr(routeCas2);if(routeLine){routeLine.setMap(null);routeLine=null;}if(routeCasing){routeCasing.setMap(null);routeCasing=null;}clearArr(routeSegs);clearArr(altShapes);try{if(window.roadWx)roadWx.hide();}catch(e){}}   // 雪と気温の帯・印も一緒に消す（新しいルートでは描き直す）
+function clearRouteLine(){clearArr(routeGhost);clearArr(routeCas2);if(routeLine){routeLine.setMap(null);routeLine=null;}if(routeCasing){routeCasing.setMap(null);routeCasing=null;}clearArr(routeSegs);clearArr(altShapes);try{if(window.roadWx)roadWx.hide();}catch(e){}}   // 雪と気温の帯・印も一緒に消す（新しいルートでは描き直す）
 function stepClass(s){const n=s.name||'',r=s.ref||'';if(/首都高/.test(n)||/\bC[12]\b/.test(r))return 'shutoko';if(/(高速道路|自動車道|有料道路|スカイライン)/.test(n)||/\bE\d/.test(r)||/\bC\d/.test(r))return 'nexco';return null;}
 async function routeOSRM(pts){const path=pts.map(p=>`${p.lng},${p.lat}`).join(';');const d=await (await fetch(`https://router.project-osrm.org/route/v1/driving/${path}?overview=full&geometries=geojson&steps=true`)).json();if(d.code!=='Ok')throw new Error(d.message||'OSRM');const r=d.routes[0];let nexco=0,shu=0;const legs=[];(r.legs||[]).forEach(lg=>{let ln=0,ls=0;(lg.steps||[]).forEach(s=>{const c=stepClass(s);if(c==='nexco')ln+=s.distance;else if(c==='shutoko')ls+=s.distance;});nexco+=ln;shu+=ls;legs.push({km:lg.distance/1000,sec:lg.duration,nexcoKm:ln/1000,shutokoKm:ls/1000});});return{km:r.distance/1000,sec:r.duration,line:r.geometry.coordinates.map(c=>({lat:c[1],lng:c[0]})),nexcoKm:nexco/1000,shutokoKm:shu/1000,legs};}
 async function routeORS(pts,avoid,key){const body={coordinates:pts.map(p=>[p.lng,p.lat]),extra_info:['waycategory']};if(avoid.length)body.options={avoid_features:avoid};const res=await fetch('https://api.openrouteservice.org/v2/directions/driving-car/geojson',{method:'POST',headers:{'Authorization':key,'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await res.json();if(!d.features||!d.features.length)throw new Error((d.error&&(d.error.message||d.error))||('ORS HTTP '+res.status));const f=d.features[0];let hwKm=0;const ex=f.properties.extras&&f.properties.extras.waycategory;if(ex&&ex.summary){let m=0;ex.summary.forEach(s=>{if((s.value&3)!==0)m+=s.distance;});hwKm=m/1000;}const legs=(f.properties.segments||[]).map(sg=>({km:sg.distance/1000,sec:sg.duration,nexcoKm:0,shutokoKm:0}));return{km:f.properties.summary.distance/1000,sec:f.properties.summary.duration,line:f.geometry.coordinates.map(c=>({lat:c[1],lng:c[0]})),nexcoKm:hwKm,shutokoKm:0,legs};}
@@ -4650,34 +4651,54 @@ function pointInPoly(x,y,poly){let inside=false;for(let i=0,j=poly.length-1;i<po
 function isKinko(lat,lng){return pointInPoly(lng,lat,KINKO_TOKYO)||pointInPoly(lng,lat,KINKO_OSAKA);}
 function kinkoFrac(sp){if(!sp||!sp.length)return 0;let inN=0;for(const v of sp){if(isKinko(v.lat(),v.lng()))inN++;}return inN/sp.length;} // ポリライン頂点のうち近郊区間に入る割合
 // ===== ルート計算：Routes API(v2) を優先（実渋滞 TRAFFIC_ON_POLYLINE）→失敗時はDirectionsにフォールバック =====
-// 起動したときや、1日の上限に達したときは、ルートを計算せずに地点だけを出す（計算は Google の利用料がかかる）。ボタンを押すか、地点や条件を変えると計算する
-let routeHeld=false;
-function holdUi(){const e=document.getElementById('rsHold');if(e)e.classList.toggle('show',routeHeld&&points.length>1);}
-function routeHold(fit){routeAlts=[];renderAltSelector();clearRouteLine();flyMsg='';lastDistanceKm=lastDurationSec=null;lastPointT=[];lastLegs=[];lastRests=[];lastEvents=[];lastNexRuns=[];lastShuRuns=[];clearArr(restMarkers);
+// 起動したときや、1日の上限に達したときは、ルートを計算せずに地点だけを出す（計算は Google の利用料がかかる）。計算は「ルートを計算する」を押したとき
+let routeHeld=false,routeBusy=false,routeSeq=0,routeGhost=[],routeEdSet=null;   // routeSeq＝いちばん新しい計算の番号（途中で地点が変わったら、前の計算の結果は使わない）
+// 計算前：条件（高速優先・日時）と「ルートを計算する」だけを出す。パネルを畳んでいるときや、ほかのタブでは、地図の上のボタンを出す
+function holdUi(){const e=document.getElementById('rsHold'),d=document.getElementById('rsDetails'),busy=!FEST&&!RAIL&&routeBusy&&lastDistanceKm==null,on=(routeHeld||busy)&&points.length>1;if(!e)return;
+  e.classList.toggle('show',on);e.disabled=busy;e.textContent=busy?'計算しています…':'ルートを計算する';
+  if(!FEST&&!RAIL&&d){d.classList.toggle('pre',on);if(on)d.style.display='block';else if(lastDistanceKm==null)d.style.display='none';}
+  const sh=routeSheet,op=sh.classList.contains('open'),co=sh.classList.contains('collapsed');
+  if(!FEST&&!RAIL&&on&&lastDistanceKm==null){const k=document.getElementById('rsPeek');k.classList.toggle('show',co);if(co)k.innerHTML=`<span class="pk-main">${points.length}地点・計算前<small>${sh.classList.contains('side')&&!IS_TOUCH?'クリック':'タップ'}で開く</small></span><span class="pk-x">▲</span>`;}
+  const f=document.getElementById('calcFab');if(!f)return;const show=on&&!FEST&&!RAIL&&!(op&&!co)&&activeTab!=='edit';
+  f.classList.toggle('show',show);if(!show)return;f.disabled=busy;f.textContent=e.textContent;
+  const cb=document.getElementById('controls'),rb=document.getElementById('researchBtn').getBoundingClientRect(),H=innerHeight;   // 下の帯・畳んだパネル・「このエリアを検索」のすぐ上に置く
+  f.style.bottom=op&&!sh.classList.contains('side')?Math.round(H-sh.getBoundingClientRect().top+12)+'px':cb.style.display!=='none'&&rb.height?Math.round(H-rb.top+10)+'px':'calc(var(--tmoff) + '+Math.round(H-mapBtm()+(isSp()?40:26))+'px)';}
+// 地点を変えただけでは計算しない（そろえてから、ボタンで1回だけ計算する＝Googleの利用料をおさえる）。直前のルートは、計算するまで薄い灰色で残す。
+// 本祭支援ツール・鉄道マップと、車の区間が無い行程（便だけ＝Googleを呼ばない）は、そのまま計算する
+function routeEdit(){
+  if(FEST||RAIL||points.length<2||!points.some((p,i)=>i<points.length-1&&!flyAt(i))){computeRoute();return;}
+  const m=flyMsg,key=p=>p.lat+','+p.lng,was=routeEdSet||new Set(),nw=points.filter(p=>!was.has(key(p)));routeEdSet=new Set(points.map(key));
+  const old=routeSegs.length?null:routeGhost.splice(0),pp=routeSegs.map(l=>l.getPath());routeHold();
+  routeGhost=old||pp.map(path=>new google.maps.Polyline({path,strokeColor:'#7c8694',strokeOpacity:.5,strokeWeight:4,map,zIndex:0,clickable:false}));
+  try{const b=map.getBounds();if(b&&nw.some(p=>!b.contains({lat:p.lat,lng:p.lng})))spStartFit(()=>map.fitBounds(llBounds(points),routeFitPad()));}catch(e){}   // 足した地点が画面の外なら、全体が見えるように合わせる
+  persistState();if(m){showStatus(m,false);hideStatusLater();}}
+function routeHold(fit){routeSeq++;routeBusy=false;restReqId++;routeAlts=[];renderAltSelector();clearRouteLine();flyMsg='';lastDistanceKm=lastDurationSec=null;lastPointT=[];lastLegs=[];lastRests=[];lastEvents=[];lastNexRuns=[];lastShuRuns=[];clearArr(restMarkers);
   document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');
   try{if(window.roadWx)roadWx.clear();}catch(e){}renderItinerary();statusEl.classList.remove('show');routeHeld=true;holdUi();
   if(fit){spStart.rest=true;spStartFit(()=>map.fitBounds(llBounds(points),routeFitPad()));}}
 function computeRoute(opts){
-  routeHeld=false;holdUi();
+  const sq=++routeSeq;routeHeld=false;routeBusy=points.length>1;holdUi();
   if(points.length<2){clearRouteLine();clearArr(restMarkers);try{if(window.roadWx)roadWx.clear();}catch(e){}routeAlts=[];if(document.getElementById('altSel'))renderAltSelector();lastDistanceKm=lastDurationSec=null;lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');updatePrefHint();try{if(window.roadWx)roadWx.clear();}catch(e){}return;}
   updatePrefHint();showStatus(opts&&opts.optimize?'経由地を最適順に計算中…':'Googleでルート計算中…',true);
   let localOpt=false;
   if(opts&&opts.optimize&&points.length-2>MAX_INTERMEDIATES){localOpt=localOptimizeOrder();renderPoints();opts=Object.assign({},opts,{optimize:false});}
   routeViaRoutesAPI(opts||{}).then(res=>{
+    if(sq!==routeSeq)return;routeBusy=false;   // 計算の途中で地点が変わった
     if(opts&&opts.optimize&&res.optimizedOrder&&res.optimizedOrder.length){
       const inter=points.slice(1,-1);const newInter=res.optimizedOrder.map(idx=>inter[idx]).filter(Boolean);
       points=[points[0],...newInter,points[points.length-1]];renderPoints();
       showStatus('経由地を最も効率の良い順に並べ替えました',false);hideStatusLater();
     }else if(localOpt){showStatus('経由地を並べ替えました（26箇所以上は距離ベースの近似最適化）',false);hideStatusLater();}
-    routeAlts=res.routes;altIndex=0;applyRoute(routeAlts[0]);renderAltSelector();
+    routeAlts=res.routes;altIndex=0;applyRoute(routeAlts[0]);renderAltSelector();routeEdSet=new Set(points.map(p=>p.lat+','+p.lng));holdUi();
     if(res.chunked&&(FEST||RAIL))showStatus(`ルートを${res.chunked}区間に分けて計算・連結しました（区間別の高速/下道・長距離分割）`,false),hideStatusLater();
     if(opts&&opts.doneMsg){showStatus(opts.doneMsg,false);hideStatusLater();}
     if(flyMsg){showStatus(flyMsg,false);hideStatusLater();flyMsg='';}
   }).catch(err=>{
+    if(sq!==routeSeq)return;routeBusy=false;const again=!FEST&&!RAIL&&lastDistanceKm==null;   // 失敗したら、もう一度押せるようにする
     if(err&&err.cap){routeHold();return;}
-    if(flyOn()){routeAlts=[];renderAltSelector();clearRouteLine();flyMsg='';lastDistanceKm=lastDurationSec=null;lastPointT=[];lastLegs=[];lastRests=[];lastEvents=[];lastNexRuns=[];lastShuRuns=[];clearArr(restMarkers);document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsDetails').style.display='none';document.getElementById('rsPeek').classList.remove('show');try{if(window.roadWx)roadWx.clear();}catch(e){}renderItinerary();showStatus((err&&err.message)||'ルートを計算できませんでした',false);hideStatusLater();return;}   // 便を挟む行程は、旧APIでは計算できない
-    if(points.length-2>MAX_INTERMEDIATES){showStatus('長距離ルートの取得に失敗: '+(err&&err.message||err),false);hideStatusLater();return;} // 分割時は旧API(上限25)へのフォールバック不可
-    console.warn('Routes API失敗→Directionsにフォールバック:',err&&err.message);routeAlts=[];renderAltSelector();computeRouteLegacy(true);
+    if(flyOn()){routeHold();showStatus((err&&err.message)||'ルートを計算できませんでした',false);hideStatusLater();return;}   // 便を挟む行程は、旧APIでは計算できない
+    if(points.length-2>MAX_INTERMEDIATES){if(again)routeHold();showStatus('長距離ルートの取得に失敗: '+(err&&err.message||err),false);hideStatusLater();return;} // 分割時は旧API(上限25)へのフォールバック不可
+    console.warn('Routes API失敗→Directionsにフォールバック:',err&&err.message);routeAlts=[];renderAltSelector();routeBusy=true;computeRouteLegacy(true);
   });
 }
 function applyRoute(d){
@@ -4800,7 +4821,7 @@ function editSavedRoute(i){const r=savedRoutes[i];if(!r)return;
   if(r.depTime){const dt=document.getElementById('depTime');if(dt)dt.value=r.depTime;depTimeManual=true;} // 行程ごとの出発時間を復元（直近設定に置き換わらない）
   if(r.depTimeMode==='arrive'||r.depTimeMode==='depart'){timeMode=r.depTimeMode;if(typeof updateTimeModeUI==='function')updateTimeModeUI();}
   if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');
-  renderPoints();computeRoute();renderLayerPanel();renderSettlePanel();
+  renderPoints();routeEdit();if(!FEST&&!RAIL&&points.length>1)spStartFit(()=>map.fitBounds(llBounds(points),routeFitPad()));renderLayerPanel();renderSettlePanel();
   showStatus('行程「'+window.editingVehicle.name+'」を編集中。変更後『保存』で更新されます',false);hideStatusLater();
 }
 function renameSavedRoute(i){const r=savedRoutes[i];if(!r)return;const v=prompt('行程の名前（例: 1号車／田中さんの車）',r.name||r.label);if(v!=null){r.name=v.trim()||r.label;renderLayerPanel();renderSettlePanel();persistState();}}
@@ -5545,11 +5566,12 @@ function segColor(spdKmh,hw){if(spdKmh<20)return COL_JAM;if(spdKmh<40)return COL
 function computeRouteLegacy(fellback){
   if(points.length<2){clearRouteLine();lastDistanceKm=lastDurationSec=null;document.getElementById('rsResult').classList.remove('show');updatePrefHint();return;}
   if(!capTake('route')){routeHold();return;}
-  updatePrefHint();showStatus('Googleでルート計算中…',true);
+  const sq=routeSeq;updatePrefHint();showStatus('Googleでルート計算中…',true);
   const svc=new google.maps.DirectionsService();
   const LL=p=>{const q=rtLL(p);return {lat:q.lat,lng:q.lng};},wp=points.slice(1,-1).map(p=>({location:LL(p),stopover:true}));
   svc.route({origin:LL(points[0]),destination:LL(points[points.length-1]),waypoints:wp,travelMode:google.maps.TravelMode.DRIVING,drivingOptions:{departureTime:gDeparture(),trafficModel:google.maps.TrafficModel.BEST_GUESS},avoidHighways:routePref==='avoid',avoidTolls:routePref==='avoid',provideRouteAlternatives:false},(res,status)=>{
-    if(status!=='OK'||!res.routes||!res.routes[0]){showStatus('ルート取得失敗: '+status,false);hideStatusLater();return;}
+    if(sq!==routeSeq)return;routeBusy=false;
+    if(status!=='OK'||!res.routes||!res.routes[0]){if(!FEST&&!RAIL&&lastDistanceKm==null)routeHold();showStatus('ルート取得失敗: '+status,false);hideStatusLater();return;}
     const r=res.routes[0],legs=r.legs;
     let dist=0,base=0,traf=0;const legArr=[],legTraf=[],legStepArr=[];
     let flatTotal=0;const flatNames=new Set();const segs=[];const fullPath=[];let cum=0;const timeline=[],events=[],pointT=[0];let prevHw=false;
@@ -6596,23 +6618,28 @@ function sapaPass(la,ln){const fp=buildRestPath()||[],kx=111320*Math.cos(la*Math
     const t=a.t+(b.t-a.t)*u,o={d:m,t,left:vy*x-vx*y>0,on:[+(la+y/ky).toFixed(6),+(ln+x/kx).toFixed(6)]},c=C[C.length-1];
     if(c&&t-c.e<600){c.e=t;if(m<c.d)Object.assign(c,o);}else C.push(Object.assign(o,{e:t}));}
   return C;}
+// 計算前に、選んだSA/PAが走る向きの反対側でないかを、上下の施設の並びから見当をつける（左側通行なので、施設は進む向きの左）。反対側らしいときは、もう一方を返す
+function sapaOpp(d,A,B){const k=parseSapaKey(d.name),g=sapaLocate(d);if(!A||!B||!g||!g.dir||!SAPA_OPP[g.dir])return null;
+  const q=sapaObjs().find(x=>x.road===d.road&&!x.sh&&x.lat!=null&&parseSapaKey(x.name).core===k.core&&parseSapaKey(x.name).dir===SAPA_OPP[g.dir]);if(!q)return null;
+  const c=Math.cos(d.lat*Math.PI/180),x=(d.lng-q.lng)*c*111320,y=(d.lat-q.lat)*110574,L=Math.hypot(x,y);if(L<60||L>600)return null;
+  const bx=(B.lng-A.lng)*c,by=B.lat-A.lat,M=Math.hypot(bx,by);return M&&(y*bx-x*by)/(L*M)<-.5?q:null;}
 function sapaAct(d,act){
   const g=sapaLocate(d);
   if(!g){showStatus('このSA/PAの位置が見つかりませんでした。「詳細をWeb検索」で確かめてください',false);hideStatusLater();return;}
   const dir=parseSapaKey(d.name).dir,sure=!!dir&&g.dir===dir,nmT=x=>escapeHtml(x.name.replace(/（(.*?)）/,' $1')),ov=document.getElementById('sapaOverlay');
   if(act==='map'){ov.classList.remove('open');placeTempPin(g.lat,g.lng,d.name,d.road+'・'+d.pref+(dir&&g.dir&&!sure?'（'+g.dir+'の施設の位置）':''));return;}
-  const n=points.length,C=n>1?sapaPass(g.lat,g.lng):[],hw=C.filter(c=>isHwyAt(c.t)),P=hw.length?hw:C,opp=c=>sure&&hw.length&&!c.left&&c.d>12&&c.d<320,ok=P.filter(c=>!opp(c)).sort((a,b)=>a.d-b.d)[0];
+  const was=routeHeld;const n=points.length,C=n>1?sapaPass(g.lat,g.lng):[],hw=C.filter(c=>isHwyAt(c.t)),P=hw.length?hw:C,opp=c=>sure&&hw.length&&!c.left&&c.d>12&&c.d<320,ok=P.filter(c=>!opp(c)).sort((a,b)=>a.d-b.d)[0];
   if(P.length&&!ok){   // 走る向きの反対側：入れると、次の出入口で折り返す遠回りになる
     const k=parseSapaKey(d.name).core,q=sapaObjs().find(x=>x.road===d.road&&parseSapaKey(x.name).core===k&&parseSapaKey(x.name).dir===SAPA_OPP[dir]);
     showStatus('走る向きの反対側にあるため、入れませんでした'+(q?'。「'+nmT(q)+'」を選んでください':''),false);hideStatusLater();return;}
-  ov.classList.remove('open');const enc=encodeURIComponent(d.name);
+  ov.classList.remove('open');const enc=encodeURIComponent(d.name);let opQ=null;
   if(n<2||!ok&&flyOn())routeUse(g.lat,g.lng,enc,'via');
   else{if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');
     const np={lat:+g.lat.toFixed(6),lng:+g.lng.toFixed(6),label:d.name,stay:restStay||15};let i=0;
-    if(ok){const pT=ptTimes();for(let k=0;k<n-1;k++)if(pT[k]<=ok.t)i=k;if(hw.length&&ok.d<320)np.on=ok.on;}
+    if(ok&&!routeHeld){const pT=ptTimes();for(let k=0;k<n-1;k++)if(pT[k]<=ok.t)i=k;if(hw.length&&ok.d<320)np.on=ok.on;}
     else{let b=1e12;for(let k=0;k<n-1;k++){const e=distMeters(points[k],np)+distMeters(np,points[k+1])-distMeters(points[k],points[k+1]);if(e<b){b=e;i=k;}}}   // ルートの近くを通らない：遠回りがいちばん少ない所へ
-    if(flyAt(i))flyPut(np,false);else points.splice(i+1,0,np);removeTempPin();infoWindow.close();renderPoints();computeRoute();}
-  const t='「'+nmT(d)+'」を'+(n?'経由地':'目的地')+'に入れました'+(n>1&&!P.length?'。いまのルートからは離れた所です':'');showStatus(t,false);hideStatusLater();if(points.length>1)flyMsg=t;   // ルートの計算が終わったときにも出す
+    if(routeHeld)opQ=sapaOpp(d,points[i],points[i+1]);if(flyAt(i))flyPut(np,false);else points.splice(i+1,0,np);removeTempPin();infoWindow.close();renderPoints();routeEdit();}
+  const t='「'+nmT(d)+'」を'+(n?'経由地':'目的地')+'に入れました'+(opQ?'。走る向きの反対側かもしれません（「'+nmT(opQ)+'」が反対側です）':n>1&&!P.length&&!was?'。いまのルートからは離れた所です':'');showStatus(t,false);hideStatusLater();if(points.length>1&&!routeHeld)flyMsg=t;   // ルートの計算が終わったときにも出す
 }
 function renderSapaResults(){
   const q=(document.getElementById('sapaQ').value||'').trim();
@@ -6829,19 +6856,19 @@ function finalizeRests(list,box){
   box.innerHTML=restHead()+`${cnt>0?(FEST?`<div class="rest-note">${cnt}件の休憩を行程に反映（休ピン）。高速はSA/PA・下道はコンビニ/道の駅。各休憩時間は下の「行程」で変更できます。</div>`:''):'<div class="rest-note">周辺に休憩スポットが見つかりませんでした。</div>'}`;
   wireRestCtl();renderItinerary();updateCost();
 }
-window.insertWp=function(lat,lng,enc){const np={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null};if(!flyPut(np,false))points.splice(Math.max(points.length-1,1),0,np);infoWindow.close();renderPoints();computeRoute();};
+window.insertWp=function(lat,lng,enc){const np={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null};if(!flyPut(np,false))points.splice(Math.max(points.length-1,1),0,np);infoWindow.close();renderPoints();routeEdit();};
 // 自動で提案した休憩地を、ルートの地点（宿泊地・経由地）にする。入れる所は、その休憩の時刻に走っている区間。高速優先・下道優先も引き継ぐ
 window.restToPoint=function(t,role){const r=lastRests.find(x=>x.t===t),n=points.length;if(!r||n<2)return;const pT=ptTimes();let i=0;for(let k=0;k<n-1;k++)if(pT[k]<=restT(r))i=k;
   const np={lat:+(+r.lat).toFixed(6),lng:+(+r.lng).toFixed(6),label:r.name,segPref:points[i].segPref||null};if(r.on&&!FEST)np.on=r.on;if(role)np.role=role;if(role==='lodge'&&!FEST&&!RAIL)np.rst={t:r.t,k:r.kind,s:restStayOv[t]!=null?restStayOv[t]:null};
   restKeep=restKeep.filter(k=>!(Math.abs(k.lat-r.lat)<1e-4&&Math.abs(k.lng-r.lng)<1e-4));
   if(flyAt(i)){const q=flyPut(np,false);if(!q)points.splice(i+1,0,np);else if(role){q.role=role;if(np.rst)q.rst=np.rst;}}else points.splice(i+1,0,np);
-  delete restStayOv[t];infoWindow.close();renderPoints();computeRoute();if(role==='lodge'){showStatus('「'+escapeHtml(r.name)+'」を宿泊地にしました・翌朝9:00発',false);hideStatusLater();}};
+  delete restStayOv[t];infoWindow.close();renderPoints();routeEdit();if(role==='lodge'){showStatus('「'+escapeHtml(r.name)+'」を宿泊地にしました・翌朝9:00発',false);hideStatusLater();}};
 // 宿泊地にした休憩地を、もとの休憩地に戻す（同じ場所が休憩として行程に残る）
 window.lodgeToRest=function(i){const p=points[i],r=p&&p.rst;if(!r)return;
-  if(!(restMin>0)){p.role='via';p.stay=restStay||15;p.depOv=null;delete p.rst;renderPoints();computeRoute();persistState();showStatus('「休憩なし」の設定なので、経由地（滞在'+p.stay+'分）に変えました',false);hideStatusLater();return;}
+  if(!(restMin>0)){p.role='via';p.stay=restStay||15;p.depOv=null;delete p.rst;renderPoints();routeEdit();persistState();showStatus('「休憩なし」の設定なので、経由地（滞在'+p.stay+'分）に変えました',false);hideStatusLater();return;}
   const near=points.some((q,j)=>j!==i&&distMeters(p,q)<300);
   points.splice(i,1);restKeep.push({t:r.t,name:p.label||'休憩地',kind:r.k,lat:p.lat,lng:p.lng,on:p.on||null});deletedRestTs=deletedRestTs.filter(d=>Math.abs(d-r.t)>=1);if(r.s!=null)restStayOv[r.t]=r.s;
-  closeInfo();renderPoints();computeRoute();persistState();showStatus('「'+escapeHtml(p.label||'この場所')+'」を休憩地に戻しました'+(near?'（近くに地点があるため、休憩は省略します）':''),false);hideStatusLater();};
+  closeInfo();renderPoints();routeEdit();persistState();showStatus('「'+escapeHtml(p.label||'この場所')+'」を休憩地に戻しました'+(near?'（近くに地点があるため、休憩は省略します）':''),false);hideStatusLater();};
 // ===== 機能メニュー（レンチ）：雨雲・光害・防災（津波・地震）の集約 =====
 function removeOverlay(layer){if(layer&&map){const i=map.overlayMapTypes.getArray().indexOf(layer);if(i>=0)map.overlayMapTypes.removeAt(i);}}
 // タイルオーバーレイ（オーバーズーム対応）：配信が飛び飛びのズーム(step)や最大(maxNative)を超えたズームでも
@@ -8538,7 +8565,7 @@ window.delPin=function(id){infoWindow.close();removeSavedPin(id);showStatus('ピ
 function routeActionsHtml(lat,lng,name){const e=encodeURIComponent(name||'');return `<div class="route-act"><span class="ra-lab">このピンをルートに：</span><button onclick="window.routeUse(${lat},${lng},'${e}','start')">出発地</button><button onclick="window.routeUse(${lat},${lng},'${e}','via')">経由地</button><button onclick="window.routeUse(${lat},${lng},'${e}','end')">目的地</button></div>`;}
 // 距離円＋アイソクロンマップ ボタン（各ポップアップ共通。距離円はレイヤー名に施設名を使うので name を渡す）
 function circleIsoBtns(lat,lng,name){const e=encodeURIComponent(name||'');return `<button onclick="window.buffer(${lat},${lng},'${e}')">距離円</button><button onclick="window.isoAt(${lat},${lng})">アイソクロンマップ</button>`;}
-window.routeUse=function(lat,lng,enc,role){if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');let p={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null,stay:0};if(role==='start')points.unshift(p);else if(points.length===0){p.role='dest';points.push(p);}else if(role!=='start'&&flyOn()){const q=flyPut(p,role!=='via');if(q!==p){infoWindow.close();removeTempPin();renderPoints();computeRoute();flyMsg=(q.label||'この空港')+' は、もう行程に入っています';return;}}else if(role==='via')points.splice(points.length-1,0,p);else if(lonePending()){p.role='dest';points[0]=p;}else points.push(p);   /* 地点が無いときの経由地・目的地は「目的地」として置く（出発地のピンにしない）。目的地だけのときに目的地を選び直したら置き換え */infoWindow.close();removeTempPin();renderPoints();if(points.length>=2)computeRoute();else map.panTo({lat:p.lat,lng:p.lng});const rn=lonePending()?'目的地':(points.indexOf(p)===0?'出発地':{start:'出発地',via:'経由地',end:'目的地'}[role]);showStatus((p.label||'地点')+' を'+rn+'に設定'+(lonePending()?'（出発地は検索・地図ダブルタップ・現在地で追加）':''),false);hideStatusLater();};
+window.routeUse=function(lat,lng,enc,role){if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');let p={lat:+(+lat).toFixed(6),lng:+(+lng).toFixed(6),label:enc?decodeURIComponent(enc):null,stay:0};if(role==='start')points.unshift(p);else if(points.length===0){p.role='dest';points.push(p);}else if(role!=='start'&&flyOn()){const q=flyPut(p,role!=='via');if(q!==p){infoWindow.close();removeTempPin();renderPoints();flyMsg=(q.label||'この空港')+' は、もう行程に入っています';if(routeHeld){showStatus(flyMsg,false);hideStatusLater();flyMsg='';}return;}}else if(role==='via')points.splice(points.length-1,0,p);else if(lonePending()){p.role='dest';points[0]=p;}else points.push(p);   /* 地点が無いときの経由地・目的地は「目的地」として置く（出発地のピンにしない）。目的地だけのときに目的地を選び直したら置き換え */infoWindow.close();removeTempPin();renderPoints();if(points.length>=2)routeEdit();else map.panTo({lat:p.lat,lng:p.lng});const rn=lonePending()?'目的地':(points.indexOf(p)===0?'出発地':{start:'出発地',via:'経由地',end:'目的地'}[role]);showStatus((p.label||'地点')+' を'+rn+'に設定'+(lonePending()?'（出発地は検索・地図ダブルタップ・現在地で追加）':''),false);hideStatusLater();};
 window.routeTo=function(lat,lng,enc){if(activeTab!=='route')selectTab('route');routeSheet.classList.remove('collapsed');addPoint(lat,lng,enc?decodeURIComponent(enc):null);infoWindow.close();};
 window.addFav2=function(enc,lat,lng){addFav(decodeURIComponent(enc),lat,lng);};
 function getFavs(){try{return JSON.parse(localStorage.getItem('tabi_favs')||'[]');}catch(e){return [];}}
@@ -8623,7 +8650,8 @@ document.getElementById('rsPeek').onclick=e=>{e.stopPropagation();toggleRouteShe
   if(mq.addEventListener)mq.addEventListener('change',ap);ap();
 })();
 routeSheet.addEventListener('click',e=>{if(routeSheet.classList.contains('collapsed')&&!e.target.closest('button,input,a,#rsPeek,#rsGrab')){routeSheet.classList.remove('collapsed');if(lastDistanceKm!=null)updateCost();}});
-document.getElementById('rsHold').onclick=()=>computeRoute();
+document.getElementById('rsHold').onclick=document.getElementById('calcFab').onclick=()=>{if(!routeBusy)computeRoute();};
+(function(){const o=new MutationObserver(holdUi);o.observe(routeSheet,{attributes:true,attributeFilter:['class']});o.observe(document.getElementById('controls'),{attributes:true,attributeFilter:['style']});o.observe(tabsEl,{childList:true});addEventListener('resize',holdUi);})();   // パネルの開け閉めに合わせて、地図の上のボタンを出し入れする
 document.getElementById('rsClear').onclick=()=>{if(points.length>=2&&!confirm('ルートの地点と計算結果をクリアします。よろしいですか？'))return;didAutoCollapse=false;points=[];lastDistanceKm=lastDurationSec=null;lastFlatYen=0;lastFlatNames=[];lastLegSteps=[];lastRouteTimeline=[];lastRests=[];lastEvents=[];lastPointT=[];lastNexRuns=[];lastShuRuns=[];routeAlts=[];renderAltSelector();tollKmAuto=true;document.getElementById('tollKm').value='';document.getElementById('kinkoKm').value='0';clearArr(routeMarkers);clearArr(restMarkers);clearRouteLine();document.getElementById('rsResult').classList.remove('show');document.getElementById('restSec').style.display='none';document.getElementById('rsPeek').classList.remove('show');document.getElementById('rsDetails').style.display='none';routeSheet.classList.remove('collapsed');const lg=document.getElementById('routeLegend');if(lg)lg.style.display='none';renderPoints();};
 // 機能メニュー（レンチ）：雨雲・光害・防災の集約
 (function(){
@@ -8693,7 +8721,7 @@ document.getElementById('trackFab').onclick=()=>{
     setTimeout(()=>location.reload(),500);
   };
 })();
-document.getElementById('reverse').onclick=()=>{if(points.length<2)return;if(flyOn()){showStatus('飛行機の便が入っている行程は、順番を逆にできません',false);hideStatusLater();return;}points.reverse();renderPoints();computeRoute();};
+document.getElementById('reverse').onclick=()=>{if(points.length<2)return;if(flyOn()){showStatus('飛行機の便が入っている行程は、順番を逆にできません',false);hideStatusLater();return;}points.reverse();renderPoints();routeEdit();};
 document.getElementById('optBtn').onclick=async()=>{
   if(!FEST&&!RAIL){
     if(points.length<4){showStatus('最適化には経由地が2つ以上必要です',false);hideStatusLater();return;}
@@ -8962,7 +8990,7 @@ document.getElementById('lsClose').onclick=()=>document.getElementById('lsOverla
 })();
 document.getElementById('lsOverlay').addEventListener('click',e=>{if(e.target.id==='lsOverlay')document.getElementById('lsOverlay').classList.remove('open');});
 document.getElementById('useLoc').onclick=()=>{if(!navigator.geolocation){showStatus('現在地に対応していません',false);hideStatusLater();return;}showStatus('現在地を取得中…',true);navigator.geolocation.getCurrentPosition(pos=>{statusEl.classList.remove('show');showCurrentLoc(pos.coords.latitude,pos.coords.longitude,pos.coords.accuracy);addPoint(pos.coords.latitude,pos.coords.longitude,'現在地');},err=>{showStatus(geoErrMsg(err),false);hideStatusLater();},{enableHighAccuracy:true,timeout:8000});};
-document.getElementById('prefSeg').addEventListener('click',(e)=>{const btn=e.target.closest('button');if(!btn)return;routePref=btn.dataset.p;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===btn));points.forEach(p=>{if(p)delete p.segPref;});updatePrefHint();if(points.length>=2)computeRoute();}); // 全体ボタンは区間別の上書きを解除して全区間に適用
+document.getElementById('prefSeg').addEventListener('click',(e)=>{const btn=e.target.closest('button');if(!btn)return;routePref=btn.dataset.p;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===btn));points.forEach(p=>{if(p)delete p.segPref;});updatePrefHint();if(points.length>=2){if(routeHeld)persistState();else computeRoute();}}); // 計算前は選ぶだけ。全体ボタンは区間別の上書きを解除して全区間に適用
 document.getElementById('fuelSeg').addEventListener('click',(e)=>{const btn=e.target.closest('button');if(!btn)return;fuelType=btn.dataset.f;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===btn));const np=priceManual?fuelPrices[fuelType]:fuelAvg(fuelType);document.getElementById('price').value=np;fuelPrices[fuelType]=np;updateGasNote();updateCost();});
 document.getElementById('vehSeg').addEventListener('click',(e)=>{const btn=e.target.closest('button');if(!btn)return;vehType=btn.dataset.v;[...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===btn));updateCost();});
 document.getElementById('price').addEventListener('input',()=>{priceManual=true;fuelPrices[fuelType]=parseFloat(document.getElementById('price').value)||0;updateGasNote();updateCost();});
@@ -9707,7 +9735,7 @@ function taxiToggleEnabled(){
   if(IS_TOUCH){const st=document.createElement('style');st.textContent='html,body{touch-action:pan-x pan-y;}';document.head.appendChild(st);}
 })();
 </script>
-<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=26"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=10"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=11"><\/script><script src="road-search.js?v=4"><\/script>');</script>
+<script>if(!FEST&&!RAIL)document.write('<script src="ai-advisor.js?v=27"><\/script><script src="track-log.js?v=4"><\/script><script src="map-edit.js?v=23"><\/script><script src="flight-search.js?v=11"><\/script><script src="transit-search.js?v=5"><\/script><script src="road-wx.js?v=11"><\/script><script src="road-search.js?v=4"><\/script>');</script>
 <script>/* 画像出力と設定画面の部品は、起動のじゃまにならないよう、地図が出たあとに読み込む */
 if(!FEST&&!RAIL)addEventListener('load',function(){(window.requestIdleCallback||setTimeout)(function(){['rail-watch.js?v=1','settings-ui.js?v=16','img-export.js?v=32'].forEach(function(u){var s=document.createElement('script');s.src=u;s.async=false;document.body.appendChild(s);});},window.requestIdleCallback?{timeout:1500}:300);});</script>
 <script>if(RAIL)document.write('<script src="rail-fare.js?v=4"><\/script><script src="rail/rail-svc.js?v=1"><\/script><script src="rail-dia.js?v=1"><\/script><script src="rail-mode.js?v=8"><\/script><script src="rail-schem.js?v=9"><\/script><script src="transit-search.js?v=5"><\/script>');</script>

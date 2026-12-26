@@ -484,7 +484,7 @@ function snap(){return {pts:JSON.parse(JSON.stringify(points)),dep:($('depTime')
 function restore(s){
   if(s.fl&&window.flightSearch&&flightSearch.ai){flightSearch.ai.undo(s.fl);S.flOn=null;}
   points=s.pts;const dt=$('depTime');if(dt)dt.value=s.dep;depTimeManual=s.man;timeMode=s.mode;
-  if(typeof updateTimeModeUI==='function')updateTimeModeUI();renderPoints();computeRoute();if(typeof persistState==='function')persistState();
+  if(typeof updateTimeModeUI==='function')updateTimeModeUI();renderPoints();routeEdit();if(typeof persistState==='function')persistState();
 }
 function waitRoute(prev,ms){return new Promise(res=>{const t0=Date.now();(function tick(){
   if(points.length<2)return res(false);

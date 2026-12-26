@@ -444,14 +444,14 @@
     }
     if (!was) { if (depTimeManual && dt && dt.value.slice(0, 10) !== depOf(f.out).slice(0, 10)) depTimeManual = false; if (timeMode === 'arrive') { timeMode = 'depart'; depTimeManual = false; if (typeof updateTimeModeUI === 'function') updateTimeModeUI(); } }   // 出発日時は、便に合わせて決め直す
     wantId = f.id; try { renderPoints(); if (!linked(f) && depTimeManual) { depTimeManual = false; renderPoints(); } } finally { wantId = null; }
-    saveF(); computeRoute(); return { rep, why: linked(f) ? '' : 'no' };
+    saveF(); routeEdit(); return { rep, why: linked(f) ? '' : 'no' };
   }
   function undoAdd() {
     const f = added, d = done; if (!f || !d) return; const same = sigP() === d.sig;   // 入れた後にルートを直していたら、便だけを外す
     if (d.fresh) take(f.id); else if (d.sk) f.sk = d.sk; if (d.old) { flights.push(d.old.f); if (d.old.cost) savedRoutes.push(d.old.cost); paint(d.old.f); }
     (d.rep || []).forEach(o => { delete o.sk; const q = costRow(o); if (q) q.split = true; });
     if (same) { points = d.snap.p; depTimeManual = d.snap.m; if (d.snap.m && $('depTime')) $('depTime').value = d.snap.d; }
-    saveF(); renderPoints(); if (points.length > 1) computeRoute(); else { clearRouteLine(); lastDistanceKm = null; } renderSettlePanel(); renderLayerPanel(); persistState();
+    saveF(); renderPoints(); if (points.length > 1) routeEdit(); else { clearRouteLine(); lastDistanceKm = null; } renderSettlePanel(); renderLayerPanel(); persistState();
   }
   // レイヤーの「便を選び直す」：同じ区間・日付でさがし直した一覧を出す
   function edit(id) {
@@ -471,7 +471,7 @@
   function remove(id) {
     const n = flights.findIndex(f => f.id === id); if (n < 0) return; const f = flights[n]; if (lines.has(id)) wipe(lines.get(id)); lines.delete(id); flights.splice(n, 1); saveF();
     const c = savedRoutes.findIndex(r => r.manual && r.id === f.cost); if (c >= 0) savedRoutes.splice(c, 1);
-    if (points.some(p => p.fly && p.fly.id === id)) { points.forEach(p => { if (p.fly && p.fly.id === id) delete p.fly; }); tidy(points); renderPoints(); computeRoute(); }   // つながっていた便を外す
+    if (points.some(p => p.fly && p.fly.id === id)) { points.forEach(p => { if (p.fly && p.fly.id === id) delete p.fly; }); tidy(points); renderPoints(); routeEdit(); }   // つながっていた便を外す
     renderSettlePanel(); renderLayerPanel(); persistState();
   }
   /* ---------- 便と車のルートをつなぐ ----------
@@ -530,7 +530,7 @@
     return n || ch ? { n, msg: n ? '航空便（' + [...new Set(names)].join('・') + '）を行程につなげました' : '' } : null;
   }
   // 便を足した・空港の一覧を読み終えたとき
-  function relink(cb) { airLoad().then(() => { const k = P => P.map(p => p.lat + ',' + p.lng + (p.fly ? p.fly.id + p.fly.k : '')).join('|'), q = points.map(p => Object.assign({}, p)), b = k(points), r = q.length > 1 && link(q); if (r && k(q) !== b) { const o = k(q); renderPoints(); if (k(points) === o || points.length) computeRoute(); } if (cb) cb(); }).catch(() => { if (cb) cb(); }); }
+  function relink(cb) { airLoad().then(() => { const k = P => P.map(p => p.lat + ',' + p.lng + (p.fly ? p.fly.id + p.fly.k : '')).join('|'), q = points.map(p => Object.assign({}, p)), b = k(points), r = q.length > 1 && link(q); if (r && k(q) !== b) { const o = k(q); renderPoints(); if (k(points) === o || points.length) routeEdit(); } if (cb) cb(); }).catch(() => { if (cb) cb(); }); }
   // 地点 i の前後の便を外す。whole＝地点そのものも消す（地点の✕）
   function unlink(P, i, whole) {
     const hit = whole ? [i, i - 1] : [i], me = P[i];
@@ -600,7 +600,7 @@
     const n = flights.findIndex(f => f.id === id); if (n < 0) return null; const f = flights[n]; if (lines.has(id)) wipe(lines.get(id)); lines.delete(id); flights.splice(n, 1); saveF();
     const c = savedRoutes.findIndex(r => r.manual && r.id === f.cost), cost = c >= 0 ? savedRoutes.splice(c, 1)[0] : null; points.forEach(p => { if (p.fly && p.fly.id === id) delete p.fly; }); tidy(points); renderSettlePanel(); renderLayerPanel(); persistState(); return { f, cost };
   }
-  function cut(id) { closeInfo(); let i; while ((i = points.findIndex((p, j) => p.fly && p.fly.id === id && j < points.length - 1)) >= 0) unlink(points, i, false); renderPoints(); computeRoute(); say('行程から外しました'); }
+  function cut(id) { closeInfo(); let i; while ((i = points.findIndex((p, j) => p.fly && p.fly.id === id && j < points.length - 1)) >= 0) unlink(points, i, false); renderPoints(); routeEdit(); say('行程から外しました'); }
   let lySig = ''; const all2 = f => linked(f, 'out') && (!f.in || linked(f, 'in'));   // 往復は、両方が入っているか
   function layerHtml() { return flights.map(f => `<div class="ly-item"><span class="ly-sw fl-lsw${f.on !== false ? ' on' : ''}" data-id="${f.id}" style="border:1px solid ${COL};"></span><span class="ly-name fl-lgo" data-id="${f.id}" style="cursor:pointer;">航空便 ${esc(title(f))}<br><small style="color:var(--muted);font-weight:500;">${jd(depOf(f.out).slice(0, 10), true)} ${hm(depOf(f.out))}発・${esc(alName(f.out.s[0].c, f.out.s[0].cn))}・${yen(f.p)}</small><span class="fl-la">${linked(f) ? `<em>${sv(IC.ok)}${all2(f) ? 'ルートに入っています' : linked(f, 'out') ? '行きだけ入っています' : '帰りだけ入っています'}</em>` : ''}${all2(f) ? '' : `<button type="button" class="ly-btn ly-reedit fl-lin" data-id="${f.id}">${sv(IC.plus)}ルートに追加</button>`}<button type="button" class="ly-btn fl-led" data-id="${f.id}">${sv(IC.swap)}便を選び直す</button></span></span><button class="ly-del fl-ldel" data-id="${f.id}" title="この便を削除">${sv(IC.del)}</button></div>`).join(''); }
   function layerBind(list) {
