@@ -152,7 +152,7 @@
   }
   function placeHtml(n, sub, d, lat, lng) {
     const q = encodeURIComponent(n), es = encodeURIComponent(sub);
-    return `<div class="popup"><h3>${esc(n)}</h3><div class="meta">${esc(sub)}</div>${d ? `<div class="meta" style="margin-top:4px;line-height:1.6;">${esc(d)}</div>` : ''}${routeActionsHtml(lat, lng, n)}<div class="links"><button class="dest keep-pin" onclick="window.keepPin(${lat},${lng},'${q}','${es}')">ピンを残す</button>${circleIsoBtns(lat, lng, n)}<a class="official" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(n + (sub && !sub.includes('首都') ? ' ' + sub : ''))}">詳細</a></div></div>`;
+    return `<div class="popup"><h3>${esc(n)}</h3><div class="meta">${esc(sub)}</div>${d ? `<div class="meta" style="margin-top:4px;line-height:1.6;">${esc(d)}</div>` : ''}${routeActionsHtml(lat, lng, n)}<div class="links"><button class="dest keep-pin" onclick="window.keepPin(${lat},${lng},'${q}','${es}')">ピンを残す</button>${circleIsoBtns(lat, lng, n)}</div></div>`;
   }
   const spotHtml = s => placeHtml(s.n, by[s.c].n, s.d, s.lat, s.lng);
 

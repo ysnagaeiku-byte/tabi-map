@@ -46,6 +46,7 @@ function buildCatalog(){
   // その他
   add('other','iso','アイソクロンマップ',safe(()=>isoShapes.length?[{name:'アイソクロンマップ',objs:isoShapes}]:[]));
   add('other','buf','距離円',safe(()=>bufferLayers.map(b=>({name:b.name,objs:b.shapes}))));
+  if(window.prefHl)add('other','hl','ハイライト表示',safe(()=>prefHl.exportList()));
   return G;
 }
 function hideItem(it){
